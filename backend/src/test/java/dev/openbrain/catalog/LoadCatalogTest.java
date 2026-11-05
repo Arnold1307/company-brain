@@ -80,6 +80,44 @@ class LoadCatalogTest {
     }
 
     @Test
+    void partiallySetSecretsReportOnlyTheMissingVariable() {
+        Map<String, String> partial = Map.of(
+                "OPEN_BRAIN_GITLAB_SERVICE_TOKEN", "glpat-secret-token",
+                "OPEN_BRAIN_WEBHOOK_SECRET", "hook-secret");
+
+        assertThatThrownBy(() -> load("open-brain.example.yaml", partial))
+                .hasMessageContaining("OPEN_BRAIN_AI_KEY")
+                .hasMessageNotContaining("OPEN_BRAIN_WEBHOOK_SECRET")
+                .hasMessageNotContaining("glpat-secret-token")
+                .hasMessageNotContaining("hook-secret");
+    }
+
+    @Test
+    void rejectsMalformedYaml() {
+        assertThatThrownBy(() -> load("malformed.yaml")).hasMessageContaining("Cannot parse");
+    }
+
+    @Test
+    void rejectsEmptyFile() {
+        assertThatThrownBy(() -> load("empty.yaml")).hasMessageContaining("empty");
+    }
+
+    @Test
+    void rejectsWrongTypesWithOneMessagePerProblem() {
+        assertThatThrownBy(() -> load("wrong-type.yaml"))
+                .hasMessageContaining("vault.project must be a string")
+                .hasMessageNotContaining("vault.project is required")
+                .hasMessageContaining("projects[0].docs must be a list of strings")
+                .hasMessageContaining("projects[1] must be a mapping");
+    }
+
+    @Test
+    void rejectsNonPositiveEmbeddingDimensions() {
+        assertThatThrownBy(() -> load("bad-dimensions.yaml"))
+                .hasMessageContaining("ai.embeddingDimensions must be a positive integer");
+    }
+
+    @Test
     void settingsDoNotPrintSecrets() {
         Catalog catalog = load("open-brain.example.yaml");
 

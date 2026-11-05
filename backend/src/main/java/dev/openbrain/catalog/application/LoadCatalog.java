@@ -165,12 +165,16 @@ public class LoadCatalog {
 
     /** A mandatory, non-blank string. Returns "" after recording a problem. */
     private static String required(Map<String, Object> node, String path, String key, Problems problems) {
-        String value = text(node, path, key, "", problems);
-        if (value.isBlank()) {
+        Object value = node.get(key);
+        if (value == null || (value instanceof String s && s.isBlank())) {
             problems.add(path + " is required");
             return "";
         }
-        return value;
+        if (!(value instanceof String s)) {
+            problems.add(path + " must be a string");
+            return "";
+        }
+        return s;
     }
 
     private static String text(Map<String, Object> node, String path, String key, String fallback, Problems problems) {
