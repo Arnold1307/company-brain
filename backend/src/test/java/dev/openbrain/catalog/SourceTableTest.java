@@ -7,6 +7,7 @@ import dev.openbrain.catalog.application.LoadCatalog;
 import dev.openbrain.catalog.application.SyncSourcesTable;
 import java.nio.file.Path;
 import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -22,6 +23,11 @@ class SourceTableTest extends PostgresTestBase {
 
     @Autowired
     SyncSourcesTable sync;
+
+    @BeforeEach
+    void cleanSourceTable() {
+        jdbc.update("delete from source");
+    }
 
     @Test
     void migrationV2CreatesSourceTable() {

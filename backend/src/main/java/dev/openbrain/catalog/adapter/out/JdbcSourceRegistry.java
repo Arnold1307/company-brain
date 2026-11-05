@@ -26,10 +26,11 @@ class JdbcSourceRegistry implements SourceRegistry {
     private static final String DEACTIVATE = "update source set active = false where active and not (gitlab_path = any (?))";
 
     private final JdbcTemplate jdbc;
-    private final JsonMapper json = JsonMapper.builder().build();
+    private final JsonMapper json;
 
-    JdbcSourceRegistry(JdbcTemplate jdbc) {
+    JdbcSourceRegistry(JdbcTemplate jdbc, JsonMapper json) {
         this.jdbc = jdbc;
+        this.json = json;
     }
 
     @Override
