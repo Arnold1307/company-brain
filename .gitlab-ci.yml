@@ -4,7 +4,7 @@ stages:
 
 variables:
   MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
-  TRIVY_IMAGE: "aquasec/trivy:latest"
+  TRIVY_IMAGE: "aquasec/trivy:0.76.2"
 
 backend:
   stage: verify
