@@ -1,0 +1,23 @@
+FROM node:24-alpine AS frontend
+WORKDIR /build
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
+FROM eclipse-temurin:25-jdk AS backend
+WORKDIR /build
+COPY backend/ ./
+COPY --from=frontend /build/dist ./src/main/resources/static
+RUN chmod +x mvnw && ./mvnw -B -q -DskipTests package
+
+FROM eclipse-temurin:25-jre
+# git is needed to read the configured repositories
+RUN apt-get update && apt-get install -y --no-install-recommends git \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --create-home openbrain
+USER openbrain
+WORKDIR /app
+COPY --from=backend /build/target/open-brain-*.jar app.jar
+EXPOSE 8080
+ENTRYPOINT ["java", "-jar", "app.jar"]

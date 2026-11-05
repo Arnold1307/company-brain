@@ -1,0 +1,19 @@
+spring:
+  application:
+    name: open-brain
+  datasource:
+    url: ${OPEN_BRAIN_DB_URL:jdbc:postgresql://localhost:5432/openbrain}
+    username: ${OPEN_BRAIN_DB_USER:openbrain}
+    password: ${OPEN_BRAIN_DB_PASSWORD:openbrain}
+  flyway:
+    enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+logging:
+  pattern:
+    level: "%5p [%X{correlationId:-}]"
