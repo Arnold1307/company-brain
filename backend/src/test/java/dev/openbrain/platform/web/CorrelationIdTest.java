@@ -2,6 +2,7 @@ package dev.openbrain.platform.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -70,5 +71,27 @@ class CorrelationIdTest {
         String header = result.getResponse().getHeader(CorrelationFilter.HEADER);
         assertThat(result.getResponse().getContentAsString()).contains("\"correlationId\":\"" + header + "\"");
         assertThat(result.getResponse().getContentAsString()).doesNotContain("boom");
+    }
+
+    @Test
+    void unknownRouteKeepsNotFoundStatusAndCarriesCorrelationId() throws Exception {
+        var result = mvc.perform(get("/probe/does-not-exist"))
+                .andExpect(status().isNotFound())
+                .andReturn();
+
+        String header = result.getResponse().getHeader(CorrelationFilter.HEADER);
+        assertThat(header).isNotBlank();
+        assertThat(result.getResponse().getContentAsString()).contains("\"correlationId\":\"" + header + "\"");
+    }
+
+    @Test
+    void wrongMethodKeepsMethodNotAllowedStatusAndCarriesCorrelationId() throws Exception {
+        var result = mvc.perform(post("/probe/ok"))
+                .andExpect(status().isMethodNotAllowed())
+                .andReturn();
+
+        String header = result.getResponse().getHeader(CorrelationFilter.HEADER);
+        assertThat(header).isNotBlank();
+        assertThat(result.getResponse().getContentAsString()).contains("\"correlationId\":\"" + header + "\"");
     }
 }
