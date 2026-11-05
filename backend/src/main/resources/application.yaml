@@ -7,9 +7,17 @@ spring:
     password: ${OPEN_BRAIN_DB_PASSWORD:openbrain}
   flyway:
     enabled: true
+  session:
+    # idle limit of the session store; the 7-day absolute limit is enforced by the identity module
+    timeout: 12h
+    jdbc:
+      # tables come from Flyway (V3__user.sql)
+      initialize-schema: never
 
 open-brain:
   config: ${OPEN_BRAIN_CONFIG:}
+  # base of one-time links, e.g. https://brain.example.com; empty gives a relative link
+  public-url: ${OPEN_BRAIN_PUBLIC_URL:}
 
 management:
   endpoints:

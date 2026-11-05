@@ -1,6 +1,7 @@
 package dev.openbrain.catalog.application;
 
 import dev.openbrain.catalog.AiSettings;
+import dev.openbrain.catalog.AuthSettings;
 import dev.openbrain.catalog.Catalog;
 import dev.openbrain.catalog.GitLabSettings;
 import dev.openbrain.catalog.InvalidCatalogException;
@@ -69,6 +70,8 @@ public class LoadCatalog {
                 positiveInt(
                         ai, "ai.dailyDriftCheckLimit", "dailyDriftCheckLimit", DEFAULT_DAILY_DRIFT_CHECK_LIMIT, problems));
 
+        AuthSettings auth = readAuth(root, problems);
+
         if (!problems.isEmpty()) {
             throw InvalidCatalogException.of(file.toString(), problems.all());
         }
@@ -77,7 +80,28 @@ public class LoadCatalog {
                 vaultSettings,
                 projects,
                 aiSettings,
-                new GitLabSettings(gitlabBaseUrl, serviceToken, webhookSecret));
+                new GitLabSettings(gitlabBaseUrl, serviceToken, webhookSecret),
+                auth);
+    }
+
+    /** {@code auth} is optional; without it local sign-in is enabled. */
+    private static AuthSettings readAuth(Map<String, Object> root, Problems problems) {
+        if (root.get("auth") == null) {
+            return new AuthSettings(true);
+        }
+        Map<String, Object> auth = section(root, "auth", problems);
+        if (auth.get("local") == null) {
+            return new AuthSettings(true);
+        }
+        Object enabled = section(auth, "local", problems).get("enabled");
+        if (enabled == null) {
+            return new AuthSettings(true);
+        }
+        if (!(enabled instanceof Boolean flag)) {
+            problems.add("auth.local.enabled must be true or false");
+            return new AuthSettings(true);
+        }
+        return new AuthSettings(flag);
     }
 
     private ProjectSource readProject(Map<String, Object> node, String path, Set<String> seen, Problems problems) {

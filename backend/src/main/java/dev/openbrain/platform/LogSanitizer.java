@@ -11,6 +11,8 @@ import java.util.regex.Pattern;
 public final class LogSanitizer {
 
     private static final Pattern URL_CREDENTIALS = Pattern.compile("(?<=://)[^/\\s:@]+:[^/\\s@]+(?=@)");
+    /** One-time links ({@code /konto-einrichten?token=...}) are credentials until used. */
+    private static final Pattern LINK_TOKEN = Pattern.compile("(?i)(?<=\\btoken=)[^&\\s\"'<>]+");
     private static final SecretScanner SCANNER = new SecretScanner();
 
     private LogSanitizer() {}
@@ -19,7 +21,9 @@ public final class LogSanitizer {
         if (message == null) {
             return "";
         }
-        return SCANNER.mask(URL_CREDENTIALS.matcher(message).replaceAll(SecretScanner.REDACTED));
+        String withoutUrlCredentials = URL_CREDENTIALS.matcher(message).replaceAll(SecretScanner.REDACTED);
+        String withoutLinkTokens = LINK_TOKEN.matcher(withoutUrlCredentials).replaceAll(SecretScanner.REDACTED);
+        return SCANNER.mask(withoutLinkTokens);
     }
 
     /** Logback converter for the message words {@code m}, {@code msg} and {@code message}. */

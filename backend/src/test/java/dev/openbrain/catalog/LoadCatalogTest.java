@@ -140,4 +140,20 @@ class LoadCatalogTest {
         assertThat(catalog.byId(new SourceId(2))).map(SourceRef::project).contains("shop/backend");
         assertThat(catalog.byId(new SourceId(99))).isEmpty();
     }
+
+    @Test
+    void localLoginIsEnabledByDefault() {
+        assertThat(load("minimal.yaml").auth().localEnabled()).isTrue();
+        assertThat(load("open-brain.example.yaml").auth().localEnabled()).isTrue();
+    }
+
+    @Test
+    void localLoginCanBeSwitchedOff() {
+        assertThat(load("local-login-disabled.yaml").auth().localEnabled()).isFalse();
+    }
+
+    @Test
+    void rejectsNonBooleanLocalLoginFlag() {
+        assertThatThrownBy(() -> load("bad-auth.yaml")).hasMessageContaining("auth.local.enabled must be true or false");
+    }
 }
