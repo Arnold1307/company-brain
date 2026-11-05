@@ -7,7 +7,12 @@ import java.util.Optional;
 
 /** The sources and settings from the central configuration. Immutable. */
 public record Catalog(
-        SourceRef vault, VaultSettings vaultSettings, List<ProjectSource> projects, AiSettings ai, GitLabSettings gitlab) {
+        SourceRef vault,
+        VaultSettings vaultSettings,
+        List<ProjectSource> projects,
+        AiSettings ai,
+        GitLabSettings gitlab,
+        AuthSettings auth) {
 
     public Catalog {
         projects = List.copyOf(projects);
@@ -36,7 +41,7 @@ public record Catalog(
                     p.vaultPaths(),
                     p.driftIgnorePaths()));
         }
-        return new Catalog(withId(vault, idsByPath), vaultSettings, updated, ai, gitlab);
+        return new Catalog(withId(vault, idsByPath), vaultSettings, updated, ai, gitlab, auth);
     }
 
     private static SourceRef withId(SourceRef ref, Map<String, SourceId> idsByPath) {

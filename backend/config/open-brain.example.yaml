@@ -1,4 +1,8 @@
 # Beispiel fuer open-brain.yaml. Enthaelt keine Geheimnisse, nur Namen von Umgebungsvariablen.
+auth:
+  local:
+    enabled: true                         # false schaltet Passwoerter ab
+
 gitlab:
   baseUrl: https://gitlab.example.com
   serviceTokenEnv: OPEN_BRAIN_GITLAB_SERVICE_TOKEN   # nur Lesen

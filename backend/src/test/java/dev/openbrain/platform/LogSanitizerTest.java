@@ -26,6 +26,12 @@ class LogSanitizerTest {
     }
 
     @Test
+    void removesOneTimeLinkTokens() {
+        String out = LogSanitizer.clean("GET /konto-einrichten?token=abc_DEF-123&x=1 and token=zzz9");
+        assertThat(out).doesNotContain("abc_DEF-123").doesNotContain("zzz9").contains("token=[REDACTED]&x=1");
+    }
+
+    @Test
     void leavesNormalTextAndNullAlone() {
         assertThat(LogSanitizer.clean("Synced 3 sources")).isEqualTo("Synced 3 sources");
         assertThat(LogSanitizer.clean("")).isEmpty();
