@@ -8,6 +8,9 @@ spring:
   flyway:
     enabled: true
 
+open-brain:
+  config: ${OPEN_BRAIN_CONFIG:}
+
 management:
   endpoints:
     web:
