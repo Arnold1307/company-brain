@@ -1,0 +1,101 @@
+<style>
+  .ob-cards{grid-template-columns:1fr!important;gap:24px}
+  .ob{font:13px/1.4 system-ui,sans-serif;color:#1f2933;background:#f5f6f8;text-align:left;display:flex;min-height:390px;width:100%}
+  .ob *{box-sizing:border-box}
+  .ob-nav{width:128px;background:#1f2a37;color:#cbd5e1;padding:12px 10px;flex:none}
+  .ob-nav b{color:#fff;display:block;margin-bottom:12px;font-size:14px}
+  .ob-nav div{padding:5px 7px;border-radius:5px;margin-bottom:2px}
+  .ob-nav .on{background:#374151;color:#fff}
+  .ob-main{flex:1;padding:14px;min-width:0}
+  .ob-main h4{margin:0 0 8px;font-size:15px;color:#1f2933}
+  .ob-sec{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:#64748b;margin:12px 0 6px}
+  .ob-box{background:#fff;border:1px solid #e2e8f0;border-radius:7px;padding:9px 10px;margin-bottom:7px}
+  .ob-row{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+  .ob-mut{color:#64748b;font-size:12px}
+  .ob-tag{font-size:11px;border-radius:9px;padding:1px 7px;white-space:nowrap}
+  .t-red{background:#fee2e2;color:#991b1b}.t-amb{background:#fef3c7;color:#92400e}.t-grn{background:#dcfce7;color:#166534}.t-blu{background:#dbeafe;color:#1e40af}
+  .ob-ai{width:265px;flex:none;background:#fff;border-left:1px solid #e2e8f0;padding:12px;display:flex;flex-direction:column}
+  .ob-msg{background:#eef2ff;border-radius:7px;padding:8px;margin-bottom:7px;color:#1f2933}
+  .ob-cite{font-size:11px;color:#1e40af;display:block;margin-top:4px}
+  .ob-input{border:1px solid #cbd5e1;border-radius:7px;padding:8px;color:#64748b;background:#fff;margin-top:auto}
+  .ob-center{max-width:620px;margin:22px auto 0}
+  .ob-big{border:1px solid #94a3b8;border-radius:10px;padding:13px;color:#64748b;background:#fff;font-size:14px;margin-bottom:9px}
+  .ob-chip{display:inline-block;border:1px solid #cbd5e1;border-radius:12px;padding:2px 9px;margin:0 4px 5px 0;font-size:12px;background:#fff;color:#334155}
+  .ob-tl{border-left:2px solid #cbd5e1;margin-left:48px;padding-left:12px}
+  .ob-tli{position:relative;margin-bottom:8px}
+  .ob-tli time{position:absolute;left:-62px;width:42px;font-size:11px;color:#64748b;text-align:right;top:9px}
+</style>
+
+<h2>Wie soll die Oberfläche grundsätzlich aufgebaut sein?</h2>
+<p class="subtitle">Drei Richtungen mit denselben Beispieldaten. Klick auf deinen Favoriten oder schreib im Terminal, was du mischen würdest.</p>
+
+<div class="cards ob-cards">
+
+  <div class="card" data-choice="a-cockpit" onclick="toggleSelect(this)">
+    <div class="card-image" style="height:auto;display:block;padding:0">
+      <div class="ob">
+        <div class="ob-nav"><b>Open Brain</b><div class="on">Start</div><div>Änderungen</div><div>Projekte</div><div>Vault</div><div>Befunde</div><div>Vorschläge</div><div>Status</div></div>
+        <div class="ob-main">
+          <h4>Guten Morgen, das hat sich getan</h4>
+          <div class="ob-sec">Geht bald live</div>
+          <div class="ob-box"><div class="ob-row"><b>Shop Backend</b><span class="ob-tag t-red">2 Widersprüche</span></div><div class="ob-mut">4 Changelog-Einträge noch nicht in prod</div></div>
+          <div class="ob-box"><div class="ob-row"><b>Kundenportal</b><span class="ob-tag t-grn">keine Befunde</span></div><div class="ob-mut">1 Changelog-Eintrag noch nicht in prod</div></div>
+          <div class="ob-sec">Neueste Änderungen</div>
+          <div class="ob-box"><div class="ob-row"><span>Retourenfrist auf 30 Tage geändert</span><span class="ob-tag t-blu">Vault</span></div><div class="ob-mut">heute, 09:12 · M. Weber</div></div>
+          <div class="ob-box"><div class="ob-row"><span>Neue Versandart Express</span><span class="ob-tag t-amb">noch nicht live</span></div><div class="ob-mut">gestern · Changelog Shop Backend 2.14.0</div></div>
+        </div>
+        <div class="ob-ai">
+          <b style="margin-bottom:8px">KI-Assistent</b>
+          <div class="ob-mut" style="margin-bottom:8px">Kennt die aktuelle Seite</div>
+          <div class="ob-msg">Was ist beim Shop Backend das Problem?</div>
+          <div class="ob-msg" style="background:#f1f5f9">Das Vault nennt 14 Tage Retourenfrist, der Changelog 30 Tage.<span class="ob-cite">Retouren.md · Changelog 2.14.0 · beide Stände prüfbar</span></div>
+          <div class="ob-input">Frag etwas zu dieser Seite …</div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body"><h3>A · Cockpit mit KI an der Seite</h3><p>Der Start zeigt sofort Änderungen und Drift. Die KI ist überall rechts dabei und kennt die Seite, auf der du gerade bist. Das passt am direktesten zu deinem primären Ziel.</p></div>
+  </div>
+
+  <div class="card" data-choice="b-fragen" onclick="toggleSelect(this)">
+    <div class="card-image" style="height:auto;display:block;padding:0">
+      <div class="ob">
+        <div class="ob-nav"><b>Open Brain</b><div class="on">Fragen</div><div>Änderungen</div><div>Projekte</div><div>Vault</div><div>Befunde</div><div>Vorschläge</div><div>Status</div></div>
+        <div class="ob-main">
+          <div class="ob-center">
+            <h4 style="text-align:center;font-size:18px;margin-bottom:12px">Was möchtest du wissen?</h4>
+            <div class="ob-big">Frag oder suche in Vault und Projekten …</div>
+            <div style="text-align:center;margin-bottom:12px"><span class="ob-chip">Frage</span><span class="ob-chip">Fehler untersuchen</span><span class="ob-chip">Brainstorming</span></div>
+            <div class="ob-sec">Vorschläge für dich</div>
+            <div class="ob-box"><div class="ob-row"><span>Was ändert sich beim nächsten Go-live im Shop Backend?</span><span class="ob-tag t-red">2 Widersprüche</span></div></div>
+            <div class="ob-box"><div class="ob-row"><span>Was wurde diese Woche fachlich geändert?</span><span class="ob-tag t-blu">3 Änderungen</span></div></div>
+            <div class="ob-box"><div class="ob-row"><span>Wie lange gilt die Retourenfrist?</span><span class="ob-tag t-amb">gerade geändert</span></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body"><h3>B · Fragen zuerst</h3><p>Der Einstieg ist ein einziges Eingabefeld wie bei einer Suchmaschine. Das ist am einfachsten für Nicht-Entwickler, aber Drift fällt nur auf, wenn man danach fragt oder die Vorschläge anklickt.</p></div>
+  </div>
+
+  <div class="card" data-choice="c-zeitachse" onclick="toggleSelect(this)">
+    <div class="card-image" style="height:auto;display:block;padding:0">
+      <div class="ob">
+        <div class="ob-nav"><b>Open Brain</b><div class="on">Zeitachse</div><div>Projekte</div><div>Vault</div><div>Befunde</div><div>Vorschläge</div><div>Chat</div><div>Status</div></div>
+        <div class="ob-main">
+          <div class="ob-row"><h4>Was hat sich wann geändert?</h4><span class="ob-mut">Alle Projekte · 7 Tage</span></div>
+          <div class="ob-sec" style="margin-bottom:8px">Noch nicht live</div>
+          <div class="ob-tl">
+            <div class="ob-tli"><time>gestern</time><div class="ob-box"><div class="ob-row"><span>Neue Versandart Express</span><span class="ob-tag t-amb">noch nicht live</span></div><div class="ob-mut">Shop Backend 2.14.0 · <span style="color:#991b1b">widerspricht Versand.md</span></div></div></div>
+          </div>
+          <div class="ob-sec" style="margin-bottom:8px">Live und Vault</div>
+          <div class="ob-tl">
+            <div class="ob-tli"><time>heute</time><div class="ob-box"><div class="ob-row"><span>Retourenfrist auf 30 Tage geändert</span><span class="ob-tag t-blu">Vault</span></div><div class="ob-mut">M. Weber · Retouren.md</div></div></div>
+            <div class="ob-tli"><time>Mo</time><div class="ob-box"><div class="ob-row"><span>Login mit Passkey</span><span class="ob-tag t-grn">live seit Mo</span></div><div class="ob-mut">Kundenportal 1.8.0 · passt zum Vault</div></div></div>
+            <div class="ob-tli"><time>letzte Wo.</time><div class="ob-box"><div class="ob-row"><span>Rechnungsexport erweitert</span><span class="ob-tag t-grn">live</span></div><div class="ob-mut">Shop Backend 2.13.2</div></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body"><h3>C · Zeitachse im Mittelpunkt</h3><p>Alles läuft in einer chronologischen Liste, Befunde hängen direkt an der jeweiligen Änderung. Sehr klar für „wann hat sich was geändert“, die KI ist aber ein eigener Bereich und weniger präsent.</p></div>
+  </div>
+
+</div>
