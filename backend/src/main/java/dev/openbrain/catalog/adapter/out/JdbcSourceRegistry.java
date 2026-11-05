@@ -1,0 +1,56 @@
+package dev.openbrain.catalog.adapter.out;
+
+import dev.openbrain.catalog.SourceId;
+import dev.openbrain.catalog.application.port.SourceRegistry;
+import java.sql.Array;
+import java.util.Collection;
+import java.util.Objects;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+import tools.jackson.databind.json.JsonMapper;
+
+@Repository
+class JdbcSourceRegistry implements SourceRegistry {
+
+    private static final String UPSERT = """
+            insert into source (kind, gitlab_path, display_name, config, active)
+            values (?, ?, ?, ?::jsonb, true)
+            on conflict (gitlab_path) do update
+               set kind = excluded.kind,
+                   display_name = excluded.display_name,
+                   config = excluded.config,
+                   active = true
+            returning id
+            """;
+
+    private static final String DEACTIVATE = "update source set active = false where active and not (gitlab_path = any (?))";
+
+    private final JdbcTemplate jdbc;
+    private final JsonMapper json = JsonMapper.builder().build();
+
+    JdbcSourceRegistry(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    @Override
+    public SourceId upsert(Entry entry) {
+        Long id = jdbc.queryForObject(
+                UPSERT,
+                Long.class,
+                entry.kind().name(),
+                entry.gitlabPath(),
+                entry.displayName(),
+                json.writeValueAsString(entry.config()));
+        return new SourceId(Objects.requireNonNull(id));
+    }
+
+    @Override
+    public void deactivateAllExcept(Collection<String> gitlabPaths) {
+        jdbc.update(con -> {
+            var statement = con.prepareStatement(DEACTIVATE);
+            Array paths = con.createArrayOf("text", gitlabPaths.toArray());
+            statement.setArray(1, paths);
+            return statement;
+        });
+    }
+}
