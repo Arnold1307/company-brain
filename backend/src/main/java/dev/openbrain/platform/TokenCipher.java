@@ -39,7 +39,7 @@ public final class TokenCipher {
         Map<String, SecretKeySpec> keys = new LinkedHashMap<>();
         for (String entry : spec.split(",")) {
             int colon = entry.indexOf(':');
-            if (colon <= 0) {
+            if (colon <= 0 || entry.substring(0, colon).isBlank()) {
                 throw invalid("an entry is not in the form id:base64");
             }
             String id = entry.substring(0, colon).trim();

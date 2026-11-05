@@ -4,6 +4,9 @@
     <conversionRule conversionWord="m" converterClass="dev.openbrain.platform.LogSanitizer$Converter"/>
     <conversionRule conversionWord="msg" converterClass="dev.openbrain.platform.LogSanitizer$Converter"/>
     <conversionRule conversionWord="message" converterClass="dev.openbrain.platform.LogSanitizer$Converter"/>
+    <conversionRule conversionWord="wEx" converterClass="dev.openbrain.platform.LogSanitizer$ThrowableConverter"/>
+    <conversionRule conversionWord="wex" converterClass="dev.openbrain.platform.LogSanitizer$ThrowableConverter"/>
+    <conversionRule conversionWord="exception" converterClass="dev.openbrain.platform.LogSanitizer$ThrowableConverter"/>
     <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
     <root level="INFO">
         <appender-ref ref="CONSOLE"/>
