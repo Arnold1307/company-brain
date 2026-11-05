@@ -88,6 +88,11 @@ class TokenCipherTest {
     }
 
     @Test
+    void blankKeyIdRejected() {
+        assertThatThrownBy(() -> cipher(" :" + key(1))).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
     void duplicateKeyIdRejected() {
         assertThatThrownBy(() -> cipher("k1:" + key(1) + ",k1:" + key(2)))
                 .isInstanceOf(IllegalStateException.class);

@@ -3,6 +3,7 @@ package dev.openbrain.platform;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import ch.qos.logback.classic.spi.LoggingEvent;
+import ch.qos.logback.classic.spi.ThrowableProxy;
 import org.junit.jupiter.api.Test;
 
 class LogSanitizerTest {
@@ -28,6 +29,7 @@ class LogSanitizerTest {
     void leavesNormalTextAndNullAlone() {
         assertThat(LogSanitizer.clean("Synced 3 sources")).isEqualTo("Synced 3 sources");
         assertThat(LogSanitizer.clean("")).isEmpty();
+        assertThat(LogSanitizer.clean(null)).isEmpty();
     }
 
     @Test
@@ -35,5 +37,17 @@ class LogSanitizerTest {
         var event = new LoggingEvent();
         event.setMessage("pull https://oauth2:glpat-abc@git.example/x");
         assertThat(new LogSanitizer.Converter().convert(event)).doesNotContain("glpat-abc");
+    }
+
+    @Test
+    void throwableConverterCleansExceptionMessageAndStackTrace() {
+        var converter = new LogSanitizer.ThrowableConverter();
+        converter.start();
+        var event = new LoggingEvent();
+        event.setMessage("failed");
+        event.setThrowableProxy(new ThrowableProxy(
+                new IllegalStateException("clone https://oauth2:glpat-abc@git.example/x failed")));
+        String out = converter.convert(event);
+        assertThat(out).contains("IllegalStateException").doesNotContain("glpat-abc");
     }
 }
