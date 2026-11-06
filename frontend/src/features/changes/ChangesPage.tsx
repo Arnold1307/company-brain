@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../../shared/api/client'
 import type { StreamChange } from '../start/streamLayout'
+import PlainLanguage from './PlainLanguage'
 
 type ChangePage = { items: Array<StreamChange & { projectName?: string; path?: string; version?: string | null }>; page: number; size: number; total: number }
 
@@ -14,6 +15,6 @@ export default function ChangesPage() {
   return <section className="page changes-page">
     <p className="eyebrow">WISSENSSTROM</p><h1>Änderungen</h1>
     <button type="button" aria-pressed={notLive} onClick={() => setNotLive((current) => !current)}>Noch nicht live</button>
-    {query.data.items.length === 0 ? <div className="empty-next-step"><h2>Noch nichts offen</h2><p>Dokumentation und Änderungen erscheinen hier, sobald sie erfasst wurden.</p><Link to="/projects">Projekt-Dokumentation ansehen</Link></div> : <ul className="change-list">{query.data.items.map((change) => <li key={change.id}><Link to={`/projects/${change.source}?tab=changes&change=${change.id}`}><b>{change.projectName ?? `Projekt ${change.source}`}</b><span>{change.text}</span><small>{change.stage === 'LIVE' ? 'Live' : 'Noch nicht live'} · {new Date(change.occurredAt).toLocaleDateString('de-DE')}</small></Link></li>)}</ul>}
+    {query.data.items.length === 0 ? <div className="empty-next-step"><h2>Noch nichts offen</h2><p>Dokumentation und Änderungen erscheinen hier, sobald sie erfasst wurden.</p><Link to="/projects">Projekt-Dokumentation ansehen</Link></div> : <ul className="change-list">{query.data.items.map((change) => <li key={change.id}><Link to={`/projects/${change.source}?tab=changes&change=${change.id}`}><b>{change.projectName ?? `Projekt ${change.source}`}</b><span>{change.text}</span><small>{change.stage === 'LIVE' ? 'Live' : 'Noch nicht live'} · {new Date(change.occurredAt).toLocaleDateString('de-DE')}</small></Link><PlainLanguage changeId={change.id} original={change.text} /></li>)}</ul>}
   </section>
 }

@@ -4,9 +4,9 @@ import type { ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { api, apiPaths, ApiError } from '../api/client'
 import type { Session } from '../api/client'
-import { texts } from '../texts.de'
 import Logo from './Logo'
 import type { FindingPage } from '../../features/findings/types'
+import AssistantPanel from '../../features/assistant/AssistantPanel'
 
 type Props = { children: ReactNode }
 
@@ -68,7 +68,7 @@ export default function AppShell({ children }: Props) {
     </main>
     <aside className={`assistant-panel${assistantOpen ? ' open' : ''}`} aria-label="KI-Assistent">
       <div className="assistant-header"><span className="assistant-mark" aria-hidden="true">✳</span><div><b>Dein Denkraum</b><small>KI-Assistent</small></div><button className="assistant-close" type="button" onClick={() => setAssistantOpen(false)} aria-label="Assistent schließen">×</button></div>
-      <div className="assistant-empty"><span aria-hidden="true">✦</span><p>{texts.assistantComingSoon}</p><small>Hier entsteht ein Gespräch mit deinem Wissen.</small></div>
+      <AssistantPanel />
     </aside>
     <button type="button" className="assistant-toggle" onClick={() => setAssistantOpen((open) => !open)} aria-expanded={assistantOpen}>KI-Assistent</button>
   </div>
