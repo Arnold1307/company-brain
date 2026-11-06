@@ -2,6 +2,8 @@ package dev.openbrain.identity.adapter.in;
 
 import dev.openbrain.identity.CurrentUser;
 import dev.openbrain.identity.UserId;
+import dev.openbrain.identity.application.GitLabConnectionView;
+import dev.openbrain.identity.application.ShowGitLabConnection;
 import dev.openbrain.identity.application.SignIn;
 import dev.openbrain.identity.application.SignOut;
 import jakarta.servlet.http.HttpServletRequest;
@@ -35,6 +37,7 @@ class SessionController {
 
     private final SignIn signIn;
     private final SignOut signOut;
+    private final ShowGitLabConnection gitlab;
     /** Where Spring Security reads the sign-in from on later requests: the session. */
     private final SecurityContextRepository contexts = new HttpSessionSecurityContextRepository();
 
@@ -44,10 +47,12 @@ class SessionController {
     SessionController(
             SignIn signIn,
             SignOut signOut,
+            ShowGitLabConnection gitlab,
             Clock clock,
             @Value("${open-brain.server.trusted-proxies:}") List<String> trustedProxies) {
         this.signIn = signIn;
         this.signOut = signOut;
+        this.gitlab = gitlab;
         this.clock = clock;
         this.clientAddress = new ClientAddress(trustedProxies);
     }
@@ -59,7 +64,15 @@ class SessionController {
         }
     }
 
-    record GitLabJson(String state, @Nullable String username, @Nullable String expiresAt, boolean canPropose) {}
+    record GitLabJson(String state, @Nullable String username, @Nullable String expiresAt, boolean canPropose) {
+        static GitLabJson of(GitLabConnectionView v) {
+            return new GitLabJson(
+                    v.state().name(),
+                    v.username(),
+                    v.expiresAt() == null ? null : v.expiresAt().toString(),
+                    v.canPropose());
+        }
+    }
 
     record OnboardingJson(boolean completed, int step) {}
 
@@ -74,14 +87,14 @@ class SessionController {
             OnboardingJson onboarding,
             @Nullable SsoJson sso) {
 
-        /** GitLab connection (Task 5) and onboarding (Task 13) are not built yet; until then the neutral start state. */
-        static SessionJson of(CurrentUser user) {
+        /** Onboarding (Task 13) is not built yet; until then its neutral start state. */
+        static SessionJson of(CurrentUser user, GitLabConnectionView connection) {
             return new SessionJson(
                     user.id().value(),
                     user.name(),
                     user.email(),
                     user.role().name(),
-                    new GitLabJson("NOT_CONNECTED", null, null, false),
+                    GitLabJson.of(connection),
                     new OnboardingJson(false, 1),
                     null);
         }
@@ -92,12 +105,12 @@ class SessionController {
             @Valid @RequestBody SignInRequest body, HttpServletRequest request, HttpServletResponse response) {
         CurrentUser user = signIn.signIn(body.email(), body.password(), clientAddress.of(request));
         start(user, request, response);
-        return SessionJson.of(user);
+        return SessionJson.of(user, gitlab.show(user.id()));
     }
 
     @GetMapping
     SessionJson current(CurrentUser user) {
-        return SessionJson.of(user);
+        return SessionJson.of(user, gitlab.show(user.id()));
     }
 
     @DeleteMapping

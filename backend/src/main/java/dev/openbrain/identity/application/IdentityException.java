@@ -22,7 +22,15 @@ public final class IdentityException extends RuntimeException {
         EMAIL_TAKEN,
         USER_NOT_FOUND,
         ACCOUNT_DEACTIVATED,
-        LAST_ADMIN
+        LAST_ADMIN,
+        PAT_INVALID,
+        PAT_EXPIRED,
+        SCOPE_MISSING,
+        EMAIL_MISMATCH,
+        GITLAB_ACCOUNT_TAKEN,
+        GITLAB_UNAVAILABLE,
+        GITLAB_CONNECTION_REQUIRED,
+        GITLAB_USERNAME_INVALID
     }
 
     private final Code code;

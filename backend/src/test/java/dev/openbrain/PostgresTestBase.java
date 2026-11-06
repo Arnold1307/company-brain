@@ -28,7 +28,9 @@ public abstract class PostgresTestBase {
             return () -> Map.of(
                     "OPEN_BRAIN_GITLAB_SERVICE_TOKEN", "test-token",
                     "OPEN_BRAIN_WEBHOOK_SECRET", "test-hook",
-                    "OPEN_BRAIN_AI_KEY", "test-key");
+                    "OPEN_BRAIN_AI_KEY", "test-key",
+                    // 32 bytes of 0x01, a test-only AES key for stored PATs
+                    "OPEN_BRAIN_TOKEN_KEYS", "test-k1:AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=");
         }
     }
 

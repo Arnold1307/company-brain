@@ -1,22 +1,32 @@
 package dev.openbrain.identity;
 
 import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.EnvSource;
 import dev.openbrain.identity.application.ActivateAccount;
+import dev.openbrain.identity.application.AssignGitLabUsername;
 import dev.openbrain.identity.application.ChangePassword;
+import dev.openbrain.identity.application.ConnectGitLab;
+import dev.openbrain.identity.application.DisconnectGitLab;
 import dev.openbrain.identity.application.InviteUser;
 import dev.openbrain.identity.application.IssueResetLink;
 import dev.openbrain.identity.application.ListUsers;
+import dev.openbrain.identity.application.PurgeInactivePats;
 import dev.openbrain.identity.application.ResumeSession;
 import dev.openbrain.identity.application.SetAccountStatus;
+import dev.openbrain.identity.application.ShowGitLabConnection;
 import dev.openbrain.identity.application.SignIn;
 import dev.openbrain.identity.application.SignOut;
 import dev.openbrain.identity.application.port.AccountRepository;
 import dev.openbrain.identity.application.port.AuthEventLog;
+import dev.openbrain.identity.application.port.GitLabConnections;
 import dev.openbrain.identity.application.port.PasswordHasher;
+import dev.openbrain.identity.application.port.PatGateway;
 import dev.openbrain.identity.domain.AttemptLimit;
 import dev.openbrain.identity.domain.PasswordPolicy;
+import dev.openbrain.platform.TokenCipher;
 import java.time.Clock;
 import java.time.Duration;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
@@ -104,5 +114,41 @@ class IdentityConfig {
     @Bean
     ListUsers listUsers() {
         return new ListUsers(accounts);
+    }
+
+    @Bean
+    AssignGitLabUsername assignGitLabUsername() {
+        return new AssignGitLabUsername(accounts, log, clock);
+    }
+
+    /** Keys for stored PATs from OPEN_BRAIN_TOKEN_KEYS; missing or invalid keys fail the application start. */
+    @Bean
+    TokenCipher tokenCipher(ObjectProvider<EnvSource> env) {
+        return TokenCipher.fromEnvironment(env.getIfAvailable(() -> System::getenv).variables());
+    }
+
+    @Bean
+    ConnectGitLab connectGitLab(PatGateway gitlab, GitLabConnections connections, TokenCipher cipher) {
+        return new ConnectGitLab(gitlab, connections, cipher, log, clock, tx);
+    }
+
+    @Bean
+    DisconnectGitLab disconnectGitLab(GitLabConnections connections) {
+        return new DisconnectGitLab(connections, log, clock);
+    }
+
+    @Bean
+    ShowGitLabConnection showGitLabConnection(GitLabConnections connections) {
+        return new ShowGitLabConnection(connections, clock);
+    }
+
+    @Bean
+    PurgeInactivePats purgeInactivePats(GitLabConnections connections) {
+        return new PurgeInactivePats(connections, log, clock, tx);
+    }
+
+    @Bean
+    PatVault patVault(GitLabConnections connections, TokenCipher cipher) {
+        return new PatVault(connections, cipher, clock);
     }
 }

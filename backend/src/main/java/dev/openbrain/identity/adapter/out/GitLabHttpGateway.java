@@ -1,0 +1,141 @@
+package dev.openbrain.identity.adapter.out;
+
+import dev.openbrain.catalog.Catalog;
+import dev.openbrain.identity.application.port.PatGateway;
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
+import org.jspecify.annotations.Nullable;
+import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * GitLab REST API v4 with the person's PAT in the {@code PRIVATE-TOKEN} header. 10 s time limit per call, redirects
+ * are not followed (the header must not travel to another host). Nothing about the request or response is logged, and
+ * no failure carries the token, the URL or the body.
+ */
+@Component
+class GitLabHttpGateway implements PatGateway {
+
+    static final Duration TIMEOUT = Duration.ofSeconds(10);
+
+    private final String apiBase;
+    private final JsonMapper json;
+    private final HttpClient http;
+
+    GitLabHttpGateway(Catalog catalog, JsonMapper json) {
+        String base = catalog.gitlab().baseUrl();
+        this.apiBase = (base.endsWith("/") ? base.substring(0, base.length() - 1) : base) + "/api/v4";
+        this.json = json;
+        this.http = HttpClient.newBuilder()
+                .connectTimeout(TIMEOUT)
+                .followRedirects(HttpClient.Redirect.NEVER)
+                .build();
+    }
+
+    @Override
+    public GitLabAccount account(String pat) {
+        HttpResponse<String> response = get("/user", pat);
+        if (response.statusCode() != 200) {
+            throw new GitLabCallFailed(failureOf(response));
+        }
+        JsonNode user = parse(response.body());
+        JsonNode id = user.path("id");
+        String username = text(user, "username");
+        if (!id.isIntegralNumber() || username == null) {
+            throw new GitLabCallFailed(Failure.UNAVAILABLE);
+        }
+        String name = text(user, "name");
+        return new GitLabAccount(id.asLong(), username, name == null ? username : name, text(user, "email"));
+    }
+
+    @Override
+    public Optional<TokenInfo> tokenInfo(String pat) {
+        HttpResponse<String> response = get("/personal_access_tokens/self", pat);
+        if (response.statusCode() == 403) {
+            return Optional.empty();
+        }
+        if (response.statusCode() != 200) {
+            throw new GitLabCallFailed(failureOf(response));
+        }
+        JsonNode token = parse(response.body());
+        Set<String> scopes = new HashSet<>();
+        for (JsonNode scope : token.path("scopes")) {
+            if (scope.isString()) {
+                scopes.add(scope.stringValue());
+            }
+        }
+        boolean active = token.path("active").asBoolean(true) && !token.path("revoked").asBoolean(false);
+        return Optional.of(new TokenInfo(date(text(token, "expires_at")), scopes, active));
+    }
+
+    private HttpResponse<String> get(String path, String pat) {
+        HttpRequest request = HttpRequest.newBuilder(URI.create(apiBase + path))
+                .timeout(TIMEOUT)
+                .header("PRIVATE-TOKEN", pat)
+                .header("Accept", "application/json")
+                .GET()
+                .build();
+        try {
+            return http.send(request, HttpResponse.BodyHandlers.ofString());
+        } catch (IOException e) {
+            throw new GitLabCallFailed(Failure.UNAVAILABLE);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new GitLabCallFailed(Failure.UNAVAILABLE);
+        }
+    }
+
+    /** 401 means the token is not accepted; GitLab says in the body when it has expired. */
+    private Failure failureOf(HttpResponse<String> response) {
+        return switch (response.statusCode()) {
+            case 401 -> saysExpired(response.body()) ? Failure.EXPIRED : Failure.INVALID;
+            case 403 -> Failure.FORBIDDEN;
+            default -> Failure.UNAVAILABLE;
+        };
+    }
+
+    private boolean saysExpired(String body) {
+        try {
+            String description = text(json.readTree(body), "error_description");
+            return description != null && description.toLowerCase(Locale.ROOT).contains("expired");
+        } catch (JacksonException e) {
+            return false;
+        }
+    }
+
+    private JsonNode parse(String body) {
+        try {
+            return json.readTree(body);
+        } catch (JacksonException e) {
+            throw new GitLabCallFailed(Failure.UNAVAILABLE);
+        }
+    }
+
+    private static @Nullable String text(JsonNode node, String field) {
+        JsonNode value = node.path(field);
+        return value.isString() ? value.stringValue() : null;
+    }
+
+    private static @Nullable LocalDate date(@Nullable String value) {
+        if (value == null) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(value);
+        } catch (DateTimeParseException e) {
+            throw new GitLabCallFailed(Failure.UNAVAILABLE);
+        }
+    }
+}

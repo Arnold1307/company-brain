@@ -108,6 +108,15 @@ class UserJdbcRepository implements AccountRepository, AuthEventLog {
     }
 
     @Override
+    public void setGitLabUsername(UserId id, @Nullable String username, Instant now) {
+        jdbc.sql("update app_user set gitlab_username = ?, updated_at = ? where id = ?")
+                .param(username)
+                .param(ts(now))
+                .param(id.value())
+                .update();
+    }
+
+    @Override
     public List<Account> page(int offset, int limit) {
         return jdbc.sql("select " + COLUMNS + " from app_user order by email limit ? offset ?")
                 .params(limit, offset)

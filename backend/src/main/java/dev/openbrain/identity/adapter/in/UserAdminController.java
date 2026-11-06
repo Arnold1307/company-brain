@@ -3,6 +3,8 @@ package dev.openbrain.identity.adapter.in;
 import dev.openbrain.identity.CurrentUser;
 import dev.openbrain.identity.Role;
 import dev.openbrain.identity.UserId;
+import dev.openbrain.identity.application.AssignGitLabUsername;
+import dev.openbrain.identity.application.IdentityException;
 import dev.openbrain.identity.application.Invitation;
 import dev.openbrain.identity.application.InviteUser;
 import dev.openbrain.identity.application.IssueResetLink;
@@ -14,6 +16,7 @@ import dev.openbrain.identity.domain.Account;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -25,7 +28,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Account management for administrators: list, invite, deactivate or reactivate, reset link. */
+/**
+ * Account management for administrators: list, invite, deactivate or reactivate, assign the GitLab username, reset
+ * link.
+ */
 @RestController
 @RequestMapping("/api/admin/users")
 class UserAdminController {
@@ -34,13 +40,19 @@ class UserAdminController {
     private final InviteUser inviteUser;
     private final SetAccountStatus setStatus;
     private final IssueResetLink resetLink;
+    private final AssignGitLabUsername assignUsername;
 
     UserAdminController(
-            ListUsers listUsers, InviteUser inviteUser, SetAccountStatus setStatus, IssueResetLink resetLink) {
+            ListUsers listUsers,
+            InviteUser inviteUser,
+            SetAccountStatus setStatus,
+            IssueResetLink resetLink,
+            AssignGitLabUsername assignUsername) {
         this.listUsers = listUsers;
         this.inviteUser = inviteUser;
         this.setStatus = setStatus;
         this.resetLink = resetLink;
+        this.assignUsername = assignUsername;
     }
 
     record UserJson(long id, String email, String name, String role, String status) {
@@ -56,7 +68,8 @@ class UserAdminController {
     /** The link is handed over by the administrator. It is a secret until used. */
     record InvitationJson(long id, String email, String name, String role, String status, String link) {}
 
-    record StatusRequest(@NotNull Account.Status status) {}
+    /** Exactly one change per call: the status, or the GitLab username (empty removes it). */
+    record UpdateRequest(Account.@Nullable Status status, @Nullable String gitlabUsername) {}
 
     record LinkJson(String link) {}
 
@@ -79,8 +92,16 @@ class UserAdminController {
     }
 
     @PatchMapping("/{id}")
-    UserJson setStatus(CurrentUser user, @PathVariable long id, @Valid @RequestBody StatusRequest body) {
-        return UserJson.of(setStatus.set(user, new UserId(id), body.status()));
+    UserJson update(CurrentUser user, @PathVariable long id, @RequestBody UpdateRequest body) {
+        Account.Status status = body.status();
+        String gitlabUsername = body.gitlabUsername();
+        if (status != null && gitlabUsername == null) {
+            return UserJson.of(setStatus.set(user, new UserId(id), status));
+        }
+        if (status == null && gitlabUsername != null) {
+            return UserJson.of(assignUsername.assign(user, new UserId(id), gitlabUsername));
+        }
+        throw new IdentityException(IdentityException.Code.STATUS_INVALID);
     }
 
     @PostMapping("/{id}/reset-link")
