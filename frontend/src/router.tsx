@@ -15,6 +15,8 @@ import ChangesPage from './features/changes/ChangesPage'
 import GoLiveTab from './features/projects/GoLiveTab'
 import FindingsPage from './features/findings/FindingsPage'
 import FindingDetail from './features/findings/FindingDetail'
+import ProposalsPage from './features/proposals/ProposalsPage'
+import ProposalEditor from './features/proposals/ProposalEditor'
 
 function ProtectedLayout() { return <AppShell><Outlet /></AppShell> }
 const router = createBrowserRouter([
@@ -30,6 +32,8 @@ const router = createBrowserRouter([
     { path: '/changes', element: <ChangesPage /> },
     { path: '/findings', element: <FindingsPage /> },
     { path: '/findings/:id', element: <FindingDetail /> },
+    { path: '/proposals', element: <ProposalsPage /> },
+    { path: '/proposals/new', element: <ProposalEditor /> },
     { path: '/vault', element: <VaultPage /> },
     { path: '/projects', element: <ProjectList /> },
     { path: '/projects/:id', element: <ProjectPage /> },

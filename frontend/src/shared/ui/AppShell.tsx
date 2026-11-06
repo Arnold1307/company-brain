@@ -56,6 +56,7 @@ export default function AppShell({ children }: Props) {
       <NavLink to="/projects" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Projekte</NavLink>
       <NavLink to="/changes" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Änderungen</NavLink>
       <NavLink to="/findings" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Befunde{(findingsQuery.data?.items.length ?? 0) > 0 && <span className="finding-count">{findingsQuery.data?.items.length}</span>}</NavLink>
+      <NavLink to="/proposals" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Vorschläge</NavLink>
       <NavLink to="/status" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Systemstatus</NavLink>
       <NavLink to="/profile" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Profil</NavLink>
       {session.role === 'ADMIN' && <NavLink to="/admin/users" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Benutzerverwaltung</NavLink>}
@@ -68,7 +69,7 @@ export default function AppShell({ children }: Props) {
     </main>
     <aside className={`assistant-panel${assistantOpen ? ' open' : ''}`} aria-label="KI-Assistent">
       <div className="assistant-header"><span className="assistant-mark" aria-hidden="true">✳</span><div><b>Dein Denkraum</b><small>KI-Assistent</small></div><button className="assistant-close" type="button" onClick={() => setAssistantOpen(false)} aria-label="Assistent schließen">×</button></div>
-      <AssistantPanel />
+      <AssistantPanel canPropose={session.gitlab.canPropose} />
     </aside>
     <button type="button" className="assistant-toggle" onClick={() => setAssistantOpen((open) => !open)} aria-expanded={assistantOpen}>KI-Assistent</button>
   </div>

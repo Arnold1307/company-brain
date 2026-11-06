@@ -31,6 +31,14 @@ describe('FindingDetail', () => {
     expect(screen.getByText(/Rückgaben sind innerhalb von 30 Tagen möglich/)).toBeVisible()
   })
 
+  it('offers a note draft only when the session can propose', async () => {
+    apiMock.mockImplementation((path: string) => path === '/api/session'
+      ? Promise.resolve({ gitlab: { canPropose: true } })
+      : Promise.resolve({ items: [finding] }))
+    renderDetail()
+    expect(await screen.findByRole('link', { name: 'Notizentwurf aus Befund erstellen' })).toHaveAttribute('href', '/proposals/new?kind=FINDING&id=5')
+  })
+
   it('shows searched areas and makes clear when a gap was not found', async () => {
     apiMock.mockResolvedValue({ items: [{ ...finding, type: 'FACHLICH_FEHLT', evidence: [
       { type: 'Quote', source: 2, path: 'README.md', ref: 'DEVELOP', commit: 'abc', text: 'Shop handles returns.' },

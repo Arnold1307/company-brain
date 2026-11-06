@@ -4,7 +4,7 @@ import { useChatStream } from './useChatStream'
 import type { ChatMode } from './types'
 import Answer from './Answer'
 
-export default function AssistantPanel() {
+export default function AssistantPanel({ canPropose = false }: { canPropose?: boolean }) {
   const page = usePageContext()
   const chat = useChatStream()
   const [prompt, setPrompt] = useState('')
@@ -19,7 +19,7 @@ export default function AssistantPanel() {
     <p className="assistant-page-context">Sieht gerade: {page.label}{page.id ? ` ${page.id}` : ''}</p>
     <div className="assistant-thread" aria-live="polite">
       {chat.steps.map((step, index) => <p className="assistant-step" key={`${step}-${index}`}>{step}</p>)}
-      {(chat.text || chat.citations.length > 0) && <Answer text={chat.text} citations={chat.citations} />}
+      {(chat.text || chat.citations.length > 0) && <Answer text={chat.text} citations={chat.citations} canPropose={canPropose} chatId={chat.chatId} />}
       {chat.error && <p role="alert" className="assistant-error">{chat.error}</p>}
     </div>
     <form className="assistant-compose" onSubmit={submit}>
