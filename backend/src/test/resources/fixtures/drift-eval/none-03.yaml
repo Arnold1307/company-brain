@@ -1,0 +1,4 @@
+﻿id: 'none-03'
+change: 'Dependency update example 3'
+notes: 'No user-visible behavior change.'
+expected: none

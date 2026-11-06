@@ -276,6 +276,24 @@
   </build>
 
   <profiles>
+    <!-- Offline synthetic drift-eval harness; no provider credentials or network calls. -->
+    <profile>
+      <id>eval</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-surefire-plugin</artifactId>
+            <configuration>
+              <systemPropertyVariables>
+                <drift.eval.enabled>true</drift.eval.enabled>
+              </systemPropertyVariables>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+
     <!-- Mutation testing: ./mvnw verify -Pmutation -->
     <profile>
       <id>mutation</id>
