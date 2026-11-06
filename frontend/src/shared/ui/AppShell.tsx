@@ -49,8 +49,10 @@ export default function AppShell({ children }: Props) {
     <nav className="sidebar" aria-label="Hauptnavigation">
       <Link className="brand" to="/vault"><Logo /><span>Open Brain</span></Link>
       <p className="nav-label">ARBEITSBEREICH</p>
+      <NavLink to="/" end className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Start</NavLink>
       <NavLink to="/vault" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Wissensraum</NavLink>
       <NavLink to="/projects" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Projekte</NavLink>
+      <NavLink to="/changes" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Änderungen</NavLink>
       <NavLink to="/status" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Systemstatus</NavLink>
       <NavLink to="/profile" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Profil</NavLink>
       {session.role === 'ADMIN' && <NavLink to="/admin/users" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Benutzerverwaltung</NavLink>}
