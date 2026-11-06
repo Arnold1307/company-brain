@@ -46,7 +46,6 @@ import org.springframework.web.bind.annotation.RestController;
  * Spring Security chain and the token cipher are real. Needs Docker (Testcontainers).
  */
 @ExtendWith(OutputCaptureExtension.class)
-@Import(ConnectGitLabIT.StandInRoutes.class)
 class ConnectGitLabIT extends IdentityTestBase {
 
     private static final String MARA = "mara@firma.de";
@@ -74,31 +73,6 @@ class ConnectGitLabIT extends IdentityTestBase {
             return file.toString();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
-        }
-    }
-
-    /**
-     * Ruling R5: {@code /api/onboarding} (Task 13) and {@code /api/changes} (Task 17) do not exist yet. These test-only
-     * routes stand in for them so the connection filter can be checked; the real endpoints are tested in their tasks.
-     */
-    @TestConfiguration(proxyBeanMethods = false)
-    static class StandInRoutes {
-        @Bean
-        Routes standInRoutes() {
-            return new Routes();
-        }
-    }
-
-    @RestController
-    static class Routes {
-        @GetMapping("/api/onboarding")
-        Map<String, Object> onboarding() {
-            return Map.of("step", 1);
-        }
-
-        @GetMapping("/api/changes")
-        Map<String, Object> changes() {
-            return Map.of("items", java.util.List.of());
         }
     }
 
