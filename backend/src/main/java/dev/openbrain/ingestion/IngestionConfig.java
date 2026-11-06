@@ -2,6 +2,7 @@ package dev.openbrain.ingestion;
 
 import dev.openbrain.catalog.Catalog;
 import dev.openbrain.ingestion.application.GetSourceStatus;
+import dev.openbrain.ingestion.application.EmbedPendingChunks;
 import dev.openbrain.ingestion.application.HandleWebhook;
 import dev.openbrain.ingestion.application.ReconcileAll;
 import dev.openbrain.ingestion.application.RecoverInterruptedSyncs;
@@ -10,6 +11,8 @@ import dev.openbrain.ingestion.application.port.GitRepositoryReader;
 import dev.openbrain.ingestion.application.port.SyncStates;
 import dev.openbrain.knowledge.KnowledgeWriter;
 import dev.openbrain.platform.StatusContributor;
+import dev.openbrain.platform.SecretScanner;
+import dev.openbrain.platform.ai.EmbeddingGateway;
 import dev.openbrain.platform.jobs.JobQueue;
 import java.time.Clock;
 import java.util.List;
@@ -65,6 +68,13 @@ class IngestionConfig {
     @Bean
     RecoverInterruptedSyncs recoverInterruptedSyncs(KnowledgeWriter writer) {
         return new RecoverInterruptedSyncs(writer);
+    }
+
+    @Bean SecretScanner secretScanner() { return new SecretScanner(); }
+
+    @Bean EmbedPendingChunks embedPendingChunks(
+            Catalog catalog, KnowledgeWriter writer, EmbeddingGateway gateway, SecretScanner scanner, Clock clock) {
+        return new EmbedPendingChunks(catalog, writer, gateway, scanner, clock);
     }
 
     /** Runs when all beans exist and before lifecycle beans such as the job worker start. */

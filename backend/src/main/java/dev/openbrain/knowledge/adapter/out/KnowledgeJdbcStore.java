@@ -8,6 +8,7 @@ import dev.openbrain.knowledge.DocumentInput;
 import dev.openbrain.knowledge.DocumentType;
 import dev.openbrain.knowledge.KnowledgeWriter;
 import dev.openbrain.knowledge.LinkInput;
+import dev.openbrain.knowledge.PendingEmbedding;
 import dev.openbrain.knowledge.SectionInput;
 import dev.openbrain.knowledge.SnapshotId;
 import dev.openbrain.knowledge.application.DocumentView;
@@ -228,6 +229,91 @@ class KnowledgeJdbcStore implements KnowledgeWriter, KnowledgeStore {
                     .param("reason", cut)
                     .update();
         }));
+    }
+
+    @Override
+    public List<PendingEmbedding> pendingEmbeddings(int limit) {
+        if (limit < 1 || limit > 500) throw new IllegalArgumentException("limit must be between 1 and 500");
+        Boolean rebuilding = jdbc.sql("select rebuilding from embedding_state where singleton = true")
+                .query(Boolean.class).optional().orElse(false);
+        String column = rebuilding ? "pending_embedding" : "embedding";
+        return jdbc.sql("""
+                        select c.id, c.text from chunk c join document d on d.id = c.document_id
+                        join source_snapshot s on s.id = d.snapshot_id
+                        where s.status = 'ACTIVE' and c.COLUMN_PLACEHOLDER is null order by c.id limit :limit
+                        """.replace("COLUMN_PLACEHOLDER", column))
+                .param("limit", limit)
+                .query((rs, row) -> new PendingEmbedding(rs.getLong("id"), rs.getString("text")))
+                .list();
+    }
+
+    @Override
+    public void beginEmbeddingReindex(String model, int dimensions) {
+        if (model == null || model.isBlank() || dimensions < 1) throw new IllegalArgumentException("model/dimensions required");
+        tx.executeWithoutResult(status -> {
+            var state = jdbc.sql("select active_model, active_dimensions, target_model, target_dimensions, rebuilding from embedding_state where singleton = true")
+                    .query((rs, row) -> new Object[] {rs.getString(1), rs.getObject(2), rs.getString(3), rs.getInt(4), rs.getBoolean(5)})
+                    .optional();
+            if (state.isPresent()) {
+                Object[] current = state.get();
+                String active = (String) current[0];
+                Integer activeDimensions = (Integer) current[1];
+                String target = (String) current[2];
+                int targetDimensions = (int) current[3];
+                boolean rebuilding = (boolean) current[4];
+                if ((!rebuilding && model.equals(active) && activeDimensions != null && dimensions == activeDimensions)
+                        || (rebuilding && model.equals(target) && dimensions == targetDimensions)) return;
+            }
+            jdbc.sql("""
+                    insert into embedding_state(singleton, active_model, active_dimensions, target_model, target_dimensions, rebuilding)
+                    values (true, null, null, :model, :dimensions, true)
+                    on conflict (singleton) do update set target_model = excluded.target_model,
+                      target_dimensions = excluded.target_dimensions, rebuilding = true
+                    """).param("model", model).param("dimensions", dimensions).update();
+            jdbc.sql("update chunk set pending_embedding = null, pending_embedding_model = null").update();
+        });
+    }
+
+    @Override
+    public void saveEmbedding(long chunkId, float[] vector, String model) {
+        if (vector.length == 0) throw new IllegalArgumentException("embedding must not be empty");
+        String literal = vectorLiteral(vector);
+        boolean rebuilding = jdbc.sql("select rebuilding from embedding_state where singleton = true")
+                .query(Boolean.class).optional().orElse(false);
+        if (rebuilding) {
+            jdbc.sql("update chunk set pending_embedding = cast(:vector as vector), pending_embedding_model = :model where id = :id")
+                    .param("vector", literal).param("model", model).param("id", chunkId).update();
+        } else {
+            jdbc.sql("update chunk set embedding = cast(:vector as vector), embedding_model = :model where id = :id")
+                    .param("vector", literal).param("model", model).param("id", chunkId).update();
+        }
+    }
+
+    @Override
+    public boolean finishEmbeddingReindex() {
+        return Objects.requireNonNull(tx.execute(status -> {
+            Optional<Boolean> rebuilding = jdbc.sql("select rebuilding from embedding_state where singleton = true")
+                    .query(Boolean.class).optional();
+            if (rebuilding.isEmpty() || !rebuilding.get()) return true;
+            Long pending = jdbc.sql("""
+                    select count(*) from chunk c join document d on d.id = c.document_id
+                    join source_snapshot s on s.id = d.snapshot_id where s.status = 'ACTIVE' and c.pending_embedding is null
+                    """).query(Long.class).single();
+            if (pending != 0) return false;
+            jdbc.sql("update chunk set embedding = pending_embedding, embedding_model = pending_embedding_model, pending_embedding = null, pending_embedding_model = null where pending_embedding is not null").update();
+            jdbc.sql("update embedding_state set active_model = target_model, active_dimensions = target_dimensions, rebuilding = false where singleton = true").update();
+            return true;
+        }));
+    }
+
+    private static String vectorLiteral(float[] vector) {
+        StringBuilder out = new StringBuilder("[");
+        for (int i = 0; i < vector.length; i++) {
+            if (!Float.isFinite(vector[i])) throw new IllegalArgumentException("embedding contains a non-finite value");
+            if (i > 0) out.append(',');
+            out.append(vector[i]);
+        }
+        return out.append(']').toString();
     }
 
     private record Building(long sourceId, String ref) {}

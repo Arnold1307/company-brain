@@ -85,7 +85,7 @@ public class FindingJdbcRepository {
                           select id, status from drift_finding
                           where type = 'DOKU_NICHT_GEPFLEGT' and source_ids = array[:source]::bigint[]
                             and status in ('OFFEN', 'IN_BEARBEITUNG', 'AKZEPTIERT')
-                            and (:fingerprint is null or fingerprint <> :fingerprint)
+                            and (cast(:fingerprint as text) is null or fingerprint <> cast(:fingerprint as text))
                         ), changed as (
                           update drift_finding f set status = 'BEHOBEN', status_reason = 'Dokumentationsstand aktualisiert', updated_at = now()
                           from candidates c where f.id = c.id
