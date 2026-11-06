@@ -58,4 +58,11 @@ public interface PatGateway {
      * {@link GitLabCallFailed} for every other failure.
      */
     Optional<TokenInfo> tokenInfo(String pat);
+
+    /**
+     * {@code GET /api/v4/projects/:path/repository/tree?per_page=1}: true only when GitLab answers 200, so the PAT can
+     * read the repository's files. 403 (for example the role Guest) and 404 (unknown, hidden or empty repository) give
+     * false. Throws {@link GitLabCallFailed} for every other answer, including 401 (token no longer accepted).
+     */
+    boolean canReadRepository(String pat, String projectPath);
 }

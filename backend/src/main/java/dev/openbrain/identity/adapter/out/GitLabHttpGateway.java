@@ -3,9 +3,11 @@ package dev.openbrain.identity.adapter.out;
 import dev.openbrain.catalog.Catalog;
 import dev.openbrain.identity.application.port.PatGateway;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -88,6 +90,17 @@ class GitLabHttpGateway implements PatGateway {
         }
         boolean active = token.path("active").asBoolean(true) && !token.path("revoked").asBoolean(false);
         return Optional.of(new TokenInfo(date(text(token, "expires_at")), scopes, active));
+    }
+
+    @Override
+    public boolean canReadRepository(String pat, String projectPath) {
+        String project = URLEncoder.encode(projectPath, StandardCharsets.UTF_8).replace("+", "%20");
+        HttpResponse<String> response = get("/projects/" + project + "/repository/tree?per_page=1", pat);
+        return switch (response.statusCode()) {
+            case 200 -> true;
+            case 403, 404 -> false;
+            default -> throw new GitLabCallFailed(failureOf(response));
+        };
     }
 
     private HttpResponse<String> get(String path, String pat) {
