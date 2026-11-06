@@ -15,7 +15,8 @@ import org.testcontainers.utility.DockerImageName;
 
 /** Base for tests that need a real PostgreSQL with pgvector. Skipped when Docker is not available. */
 @SpringBootTest
-@TestPropertySource(properties = "open-brain.config=config/open-brain.example.yaml")
+// no background job workers in tests: a cached context of another test class must not claim jobs of this one
+@TestPropertySource(properties = {"open-brain.config=config/open-brain.example.yaml", "open-brain.jobs.enabled=false"})
 @Import(PostgresTestBase.TestEnv.class)
 @Testcontainers(disabledWithoutDocker = true)
 public abstract class PostgresTestBase {
