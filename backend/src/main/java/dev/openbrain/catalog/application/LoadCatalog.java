@@ -39,6 +39,9 @@ public class LoadCatalog {
 
         Map<String, Object> gitlab = section(root, "gitlab", problems);
         String gitlabBaseUrl = required(gitlab, "gitlab.baseUrl", "baseUrl", problems);
+        if (hasCredentials(gitlabBaseUrl)) {
+            problems.add("gitlab.baseUrl must not contain credentials (user:token@); the token comes from serviceTokenEnv");
+        }
         String serviceToken = secret(gitlab, "gitlab.serviceTokenEnv", "serviceTokenEnv", env, problems);
         String webhookSecret = secret(gitlab, "gitlab.webhookSecretEnv", "webhookSecretEnv", env, problems);
 
@@ -82,6 +85,14 @@ public class LoadCatalog {
                 aiSettings,
                 new GitLabSettings(gitlabBaseUrl, serviceToken, webhookSecret),
                 auth);
+    }
+
+    private static boolean hasCredentials(String url) {
+        try {
+            return java.net.URI.create(url).getRawUserInfo() != null;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
     }
 
     /** {@code auth} is optional; without it local sign-in is enabled. */
