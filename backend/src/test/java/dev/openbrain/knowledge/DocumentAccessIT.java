@@ -156,6 +156,26 @@ class DocumentAccessIT extends PostgresTestBase {
     }
 
     @Test
+    void vaultNoteWithoutRefIsMain() {
+        userWith(vault);
+        Res res = get("/api/documents?source=" + vault.value() + "&path=fachlich/Retoure.md");
+        assertThat(res.status()).isEqualTo(200);
+        assertThat(res.json("ref")).isEqualTo("MAIN");
+    }
+
+    @Test
+    void foreignVaultWithoutRefLooksLikeAMissingNote() {
+        userWithoutVault();
+        Res foreign = get("/api/documents?source=" + vault.value() + "&path=fachlich/Retoure.md");
+        userWith(vault);
+        Res missing = get("/api/documents?source=" + vault.value() + "&path=fachlich/Fehlt.md");
+
+        assertThat(missing.status()).isEqualTo(404);
+        assertThat(foreign.status()).isEqualTo(404);
+        assertThat(withoutCorrelation(foreign.body())).isEqualTo(withoutCorrelation(missing.body()));
+    }
+
+    @Test
     void backlinksOfForeignVaultReturn404() {
         userWithoutVault();
         assertThat(get("/api/vault/backlinks?path=fachlich/Versand.md").status()).isEqualTo(404);
@@ -206,6 +226,11 @@ class DocumentAccessIT extends PostgresTestBase {
     }
 
     // --- helpers ---
+
+    /** The body without its correlation id, which differs per request. */
+    private static String withoutCorrelation(String body) {
+        return body.replaceAll("\"correlationId\":\"[^\"]*\"", "\"correlationId\":\"-\"");
+    }
 
     private void userWith(SourceId... readable) {
         when(scopes.resolve(any())).thenReturn(scopeOf(readable));
