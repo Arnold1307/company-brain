@@ -204,6 +204,32 @@ class KnowledgeJdbcStore implements KnowledgeWriter, KnowledgeStore {
         });
     }
 
+    @Override
+    public Optional<CommitSha> activeCommit(SourceId source, RefKind ref) {
+        return jdbc.sql("select commit_sha from source_snapshot where source_id = :source and ref = :ref"
+                        + " and status = 'ACTIVE'")
+                .param("source", source.value())
+                .param("ref", ref.name())
+                .query(String.class)
+                .optional()
+                .map(CommitSha::new);
+    }
+
+    @Override
+    public int failInterruptedBuilds(String reason) {
+        String cut = reason.length() > MAX_REASON_LENGTH ? reason.substring(0, MAX_REASON_LENGTH) : reason;
+        return Objects.requireNonNull(tx.execute(status -> {
+            jdbc.sql("delete from document where snapshot_id in (select id from source_snapshot where status = 'BUILDING')")
+                    .update();
+            return jdbc.sql("""
+                            update source_snapshot set status = 'FAILED', failure_reason = :reason, finished_at = now()
+                             where status = 'BUILDING'
+                            """)
+                    .param("reason", cut)
+                    .update();
+        }));
+    }
+
     private record Building(long sourceId, String ref) {}
 
     /** Locks the snapshot row; only a snapshot still being built may change. */

@@ -53,12 +53,17 @@ class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, JsonMapper json)
             throws Exception {
-        http.csrf(c -> c.spa().csrfTokenRepository(csrfTokens()))
+        http.csrf(c -> c.spa()
+                        .csrfTokenRepository(csrfTokens())
+                        // GitLab cannot hold a browser session; this endpoint authenticates the shared webhook secret.
+                        .ignoringRequestMatchers("/hooks/gitlab"))
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
                 .requestCache(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(a -> a.requestMatchers(HttpMethod.POST, "/api/session")
+                        .permitAll()
+                        .requestMatchers(HttpMethod.POST, "/hooks/gitlab")
                         .permitAll()
                         .requestMatchers(HttpMethod.DELETE, "/api/session")
                         .permitAll()
