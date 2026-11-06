@@ -2,7 +2,6 @@ package dev.openbrain.identity.adapter.out;
 
 import dev.openbrain.catalog.Catalog;
 import dev.openbrain.identity.application.port.PatGateway;
-import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -14,7 +13,12 @@ import java.util.HashSet;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -32,14 +36,20 @@ class GitLabHttpGateway implements PatGateway {
 
     private final String apiBase;
     private final JsonMapper json;
+    private final Duration timeout;
     private final HttpClient http;
 
+    @Autowired
     GitLabHttpGateway(Catalog catalog, JsonMapper json) {
-        String base = catalog.gitlab().baseUrl();
-        this.apiBase = (base.endsWith("/") ? base.substring(0, base.length() - 1) : base) + "/api/v4";
+        this(catalog.gitlab().baseUrl(), json, TIMEOUT);
+    }
+
+    GitLabHttpGateway(String baseUrl, JsonMapper json, Duration timeout) {
+        this.apiBase = (baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl) + "/api/v4";
         this.json = json;
+        this.timeout = timeout;
         this.http = HttpClient.newBuilder()
-                .connectTimeout(TIMEOUT)
+                .connectTimeout(timeout)
                 .followRedirects(HttpClient.Redirect.NEVER)
                 .build();
     }
@@ -82,16 +92,20 @@ class GitLabHttpGateway implements PatGateway {
 
     private HttpResponse<String> get(String path, String pat) {
         HttpRequest request = HttpRequest.newBuilder(URI.create(apiBase + path))
-                .timeout(TIMEOUT)
+                .timeout(timeout)
                 .header("PRIVATE-TOKEN", pat)
                 .header("Accept", "application/json")
                 .GET()
                 .build();
+        // The request timeout ends at the response headers; the overall limit also covers a body that trickles in.
+        CompletableFuture<HttpResponse<String>> answer = http.sendAsync(request, HttpResponse.BodyHandlers.ofString());
         try {
-            return http.send(request, HttpResponse.BodyHandlers.ofString());
-        } catch (IOException e) {
+            return answer.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (TimeoutException | ExecutionException e) {
+            answer.cancel(true);
             throw new GitLabCallFailed(Failure.UNAVAILABLE);
         } catch (InterruptedException e) {
+            answer.cancel(true);
             Thread.currentThread().interrupt();
             throw new GitLabCallFailed(Failure.UNAVAILABLE);
         }

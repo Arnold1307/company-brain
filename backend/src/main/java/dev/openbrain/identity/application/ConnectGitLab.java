@@ -72,7 +72,8 @@ public class ConnectGitLab {
             throw new IdentityException(Code.SCOPE_MISSING);
         }
         String assigned = connections.assignedUsername(user.id()).orElse(null);
-        if (!PatRules.belongsTo(user.email(), assigned, account.email(), account.username())) {
+        boolean byEmail = PatRules.emailMatches(user.email(), account.email());
+        if (!byEmail && !PatRules.usernameMatches(assigned, account.username())) {
             throw new IdentityException(Code.EMAIL_MISMATCH);
         }
         Connection connection = new Connection(
@@ -83,8 +84,14 @@ public class ConnectGitLab {
                 scopes,
                 expiresAt,
                 PatRules.canPropose(scopes),
-                now);
+                now,
+                !byEmail);
         Objects.requireNonNull(tx.execute(status -> {
+            // checked again under the account lock: an administrator may have changed the username meanwhile
+            if (!byEmail && !PatRules.usernameMatches(
+                    connections.assignedUsername(user.id()).orElse(null), account.username())) {
+                throw new IdentityException(Code.EMAIL_MISMATCH);
+            }
             if (!connections.save(user.id(), connection, now)) {
                 throw new IdentityException(Code.GITLAB_ACCOUNT_TAKEN);
             }

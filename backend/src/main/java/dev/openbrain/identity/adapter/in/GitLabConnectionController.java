@@ -43,7 +43,9 @@ class GitLabConnectionController {
             @Nullable String name,
             @Nullable List<String> scopes,
             @Nullable String expiresAt,
-            boolean canPropose) {
+            boolean canPropose,
+            boolean scopesBroad,
+            @Nullable String scopeHint) {
 
         static ConnectionJson of(GitLabConnectionView v) {
             return new ConnectionJson(
@@ -52,7 +54,9 @@ class GitLabConnectionController {
                     v.name(),
                     v.scopes(),
                     v.expiresAt() == null ? null : v.expiresAt().toString(),
-                    v.canPropose());
+                    v.canPropose(),
+                    v.scopesBroad(),
+                    v.scopeHint());
         }
     }
 

@@ -42,21 +42,32 @@ class PatRulesTest {
 
     @Test
     void emailMatchIgnoresCaseAndSpaces() {
-        assertThat(PatRules.belongsTo("mara@firma.de", null, " MARA@Firma.de ", "mara")).isTrue();
-        assertThat(PatRules.belongsTo("mara@firma.de", null, "fremd@firma.de", "mara")).isFalse();
+        assertThat(PatRules.emailMatches("mara@firma.de", " MARA@Firma.de ")).isTrue();
+        assertThat(PatRules.emailMatches("mara@firma.de", "fremd@firma.de")).isFalse();
     }
 
     @Test
     void missingEmailDoesNotMatch() {
-        assertThat(PatRules.belongsTo("mara@firma.de", null, null, "mara")).isFalse();
-        assertThat(PatRules.belongsTo("mara@firma.de", null, "", "mara")).isFalse();
+        assertThat(PatRules.emailMatches("mara@firma.de", null)).isFalse();
+        assertThat(PatRules.emailMatches("mara@firma.de", "")).isFalse();
+        assertThat(PatRules.emailMatches("mara@firma.de", "  ")).isFalse();
     }
 
     @Test
-    void assignedUsernameMatchesWhateverTheEmail() {
-        assertThat(PatRules.belongsTo("mara@firma.de", "mweber", "anders@firma.de", "mweber")).isTrue();
-        assertThat(PatRules.belongsTo("mara@firma.de", "MWeber", null, "mweber")).isTrue();
-        assertThat(PatRules.belongsTo("mara@firma.de", "mweber", "anders@firma.de", "jemand")).isFalse();
+    void assignedUsernameMatchesCaseInsensitively() {
+        assertThat(PatRules.usernameMatches("mweber", "mweber")).isTrue();
+        assertThat(PatRules.usernameMatches("MWeber", "mweber")).isTrue();
+        assertThat(PatRules.usernameMatches("mweber", "jemand")).isFalse();
+        assertThat(PatRules.usernameMatches(null, "mweber")).isFalse();
+        assertThat(PatRules.usernameMatches("mweber", null)).isFalse();
+    }
+
+    @Test
+    void onlyTheFullApiScopeIsBroad() {
+        assertThat(PatRules.isBroad(Set.of("api"))).isTrue();
+        assertThat(PatRules.isBroad(Set.of("read_api", "api"))).isTrue();
+        assertThat(PatRules.isBroad(Set.of("read_api", "write_repository"))).isFalse();
+        assertThat(PatRules.isBroad(null)).isFalse();
     }
 
     @Test

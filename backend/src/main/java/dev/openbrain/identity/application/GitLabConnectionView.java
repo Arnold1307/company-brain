@@ -16,7 +16,12 @@ public record GitLabConnectionView(
         @Nullable String name,
         @Nullable List<String> scopes,
         @Nullable LocalDate expiresAt,
-        boolean canPropose) {
+        boolean canPropose,
+        boolean scopesBroad,
+        @Nullable String scopeHint) {
+
+    /** Shown when the PAT has the full {@code api} scope. */
+    public static final String BROAD_SCOPE_HINT = "Der Zugang hat mehr Rechte als nötig";
 
     public enum State {
         NOT_CONNECTED,
@@ -26,13 +31,22 @@ public record GitLabConnectionView(
     }
 
     static GitLabConnectionView notConnected() {
-        return new GitLabConnectionView(State.NOT_CONNECTED, null, null, null, null, false);
+        return new GitLabConnectionView(State.NOT_CONNECTED, null, null, null, null, false, false, null);
     }
 
     static GitLabConnectionView of(Connection c, LocalDate today) {
         State state = PatRules.isExpired(c.expiresAt(), today) ? State.EXPIRED : State.CONNECTED;
         List<String> scopes = c.scopes() == null ? null : c.scopes().stream().sorted().toList();
-        return new GitLabConnectionView(state, c.username(), c.name(), scopes, c.expiresAt(), c.canPropose());
+        boolean broad = PatRules.isBroad(c.scopes());
+        return new GitLabConnectionView(
+                state,
+                c.username(),
+                c.name(),
+                scopes,
+                c.expiresAt(),
+                c.canPropose(),
+                broad,
+                broad ? BROAD_SCOPE_HINT : null);
     }
 
     public boolean isConnected() {
