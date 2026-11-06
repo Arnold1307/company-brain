@@ -57,14 +57,18 @@ function csrfToken() {
   return document.cookie.split('; ').find((part) => part.startsWith('XSRF-TOKEN='))?.split('=').slice(1).join('=')
 }
 
-export async function api<T>(path: keyof paths | string, init: RequestInit = {}): Promise<T> {
+export async function fetchWithCsrf(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers)
   if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
   const token = csrfToken()
   if (token && !['GET', 'HEAD', 'OPTIONS'].includes((init.method ?? 'GET').toUpperCase())) {
     headers.set('X-XSRF-TOKEN', decodeURIComponent(token))
   }
-  const response = await fetch(path, { ...init, headers, credentials: 'same-origin' })
+  return fetch(path, { ...init, headers, credentials: 'same-origin' })
+}
+
+export async function api<T>(path: keyof paths | string, init: RequestInit = {}): Promise<T> {
+  const response = await fetchWithCsrf(path, init)
   if (!response.ok) {
     let problem: ApiProblem = {}
     try { problem = await response.json() as ApiProblem } catch { /* response may have no body */ }

@@ -2,8 +2,9 @@ import { useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import { api } from '../../shared/api/client'
 import GoLiveRail from './GoLiveRail'
+import PlainLanguage from '../changes/PlainLanguage'
 
-type GoLiveView = { source: number; name: string; notLive: Array<{ text: string; path?: string }>; findingCounts: Record<string, number>; liveMergeRequestOpen: boolean; readmeFreshness: number | null }
+type GoLiveView = { source: number; name: string; notLive: Array<{ id: number; text: string; path?: string }>; findingCounts: Record<string, number>; liveMergeRequestOpen: boolean; readmeFreshness: number | null }
 
 export default function GoLiveTab() {
   const { id } = useParams()
@@ -15,7 +16,7 @@ export default function GoLiveTab() {
     <h2>{query.data.name}</h2>
     <GoLiveRail projects={[{ id: query.data.source, name: query.data.name, liveMergeRequestOpen: query.data.liveMergeRequestOpen, readmeFreshness: query.data.readmeFreshness ?? 0 }]} />
     <h3>Noch nicht live</h3>
-    {query.data.notLive.length ? <ul>{query.data.notLive.map((change, index) => <li key={`${change.path ?? ''}-${index}`}>{change.text}</li>)}</ul> : <p>Keine offenen Änderungen.</p>}
+    {query.data.notLive.length ? <ul>{query.data.notLive.map((change) => <li key={change.id}><p>{change.text}</p><PlainLanguage changeId={change.id} original={change.text} /></li>)}</ul> : <p>Keine offenen Änderungen.</p>}
     <p>{query.data.readmeFreshness == null ? 'Aktualität der README nicht verfügbar.' : `README zuletzt vor ${query.data.readmeFreshness} Commits geändert.`}</p>
   </section>
 }
