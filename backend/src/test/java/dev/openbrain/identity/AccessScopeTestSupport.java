@@ -17,4 +17,8 @@ public final class AccessScopeTestSupport {
     public static AccessScope scopeOf(SourceId... readable) {
         return new AccessScope(TEST_USER, Set.of(readable));
     }
+
+    public static AccessScope scopeOfAs(UserId user, SourceId... readable) {
+        return new AccessScope(user, Set.of(readable));
+    }
 }

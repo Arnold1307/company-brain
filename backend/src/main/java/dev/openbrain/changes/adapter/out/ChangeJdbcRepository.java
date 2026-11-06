@@ -158,4 +158,29 @@ public class ChangeJdbcRepository {
                         LiveStage.valueOf(rs.getString("stage")),
                         rs.getTimestamp("live_since") == null ? null : rs.getTimestamp("live_since").toInstant()));
     }
+
+    public Optional<ChangeView> findReadableById(AccessScope scope, ChangeId id) {
+        List<SourceId> readable = scope.readable().stream().toList();
+        if (readable.isEmpty()) return Optional.empty();
+        return named.query("""
+                select c.id, c.source_id, c.kind, c.occurred_at, c.author, c.commit_sha,
+                       c.path, c.version, c.text, c.stage, c.live_since
+                from change_entry c
+                where c.id = :id and c.source_id in (:readable)
+                """, new MapSqlParameterSource("id", id.value())
+                .addValue("readable", readable.stream().map(SourceId::value).toList()),
+                (rs, row) -> new ChangeView(
+                        new ChangeId(rs.getLong("id")),
+                        new SourceId(rs.getLong("source_id")),
+                        ChangeKind.valueOf(rs.getString("kind")),
+                        rs.getTimestamp("occurred_at").toInstant(),
+                        rs.getString("author"),
+                        rs.getString("commit_sha"),
+                        rs.getString("path"),
+                        Optional.ofNullable(rs.getString("version")),
+                        rs.getString("text"),
+                        LiveStage.valueOf(rs.getString("stage")),
+                        rs.getTimestamp("live_since") == null ? null : rs.getTimestamp("live_since").toInstant()))
+                .stream().findFirst();
+    }
 }
