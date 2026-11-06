@@ -11,10 +11,12 @@ public record GoLiveView(
         String name,
         List<ChangeView> notLive,
         Map<String, Long> findingCounts,
+        List<String> findingOwners,
         boolean liveMergeRequestOpen,
         @Nullable Integer readmeFreshness) {
     public GoLiveView {
         notLive = List.copyOf(notLive);
         findingCounts = Map.copyOf(findingCounts);
+        findingOwners = List.copyOf(findingOwners);
     }
 }

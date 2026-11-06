@@ -9,6 +9,7 @@ import dev.openbrain.drift.domain.FindingOrigin;
 import dev.openbrain.drift.domain.FindingStatus;
 import dev.openbrain.identity.AccessScope;
 import dev.openbrain.identity.CurrentUser;
+import dev.openbrain.identity.GitLabUsernameLookup;
 import java.util.Locale;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
@@ -30,10 +31,12 @@ class FindingController {
 
     private final ListFindings listFindings;
     private final ChangeFindingStatus changeStatus;
+    private final GitLabUsernameLookup usernames;
 
-    FindingController(ListFindings listFindings, ChangeFindingStatus changeStatus) {
+    FindingController(ListFindings listFindings, ChangeFindingStatus changeStatus, GitLabUsernameLookup usernames) {
         this.listFindings = listFindings;
         this.changeStatus = changeStatus;
+        this.usernames = usernames;
     }
 
     @GetMapping
@@ -41,8 +44,13 @@ class FindingController {
             AccessScope scope,
             @RequestParam(name = "status", required = false) @Nullable String status,
             @RequestParam(name = "project", required = false) @Nullable String project,
-            @RequestParam(name = "origin", required = false) @Nullable String origin) {
-        return listFindings.list(scope, new FindingFilter(parse(status, FindingStatus.class), project, parse(origin, FindingOrigin.class)));
+            @RequestParam(name = "origin", required = false) @Nullable String origin,
+            @RequestParam(name = "owner", required = false) @Nullable String owner,
+            CurrentUser user) {
+        String resolvedOwner = owner == null || owner.isBlank() ? null
+                : owner.equalsIgnoreCase("me") ? usernames.username(user.id()).orElse("") : owner.trim();
+        return listFindings.list(scope,
+                new FindingFilter(parse(status, FindingStatus.class), project, parse(origin, FindingOrigin.class), resolvedOwner));
     }
 
     @PatchMapping("/{id}")
