@@ -14,7 +14,7 @@ import dev.openbrain.knowledge.SnapshotId;
 import dev.openbrain.knowledge.application.DocumentView;
 import dev.openbrain.knowledge.application.NoteEntry;
 import dev.openbrain.knowledge.application.port.KnowledgeStore;
-import dev.openbrain.knowledge.domain.Freshness;
+import dev.openbrain.knowledge.application.Freshness;
 import java.sql.Array;
 import java.sql.ResultSet;
 import java.sql.SQLException;

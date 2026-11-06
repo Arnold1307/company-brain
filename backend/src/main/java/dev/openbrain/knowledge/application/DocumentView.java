@@ -4,7 +4,6 @@ import dev.openbrain.catalog.RefKind;
 import dev.openbrain.catalog.SourceId;
 import dev.openbrain.knowledge.DocumentType;
 import dev.openbrain.knowledge.LinkInput;
-import dev.openbrain.knowledge.domain.Freshness;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
