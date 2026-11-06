@@ -16,6 +16,8 @@ spring:
 
 open-brain:
   config: ${OPEN_BRAIN_CONFIG:}
+  # partial git clones live under <data-dir>/clones/<sourceId>
+  data-dir: ${OPEN_BRAIN_DATA_DIR:./data}
   # base of one-time links, e.g. https://brain.example.com; empty gives a relative link
   public-url: ${OPEN_BRAIN_PUBLIC_URL:}
   server:
