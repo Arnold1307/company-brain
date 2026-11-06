@@ -14,6 +14,7 @@ import dev.openbrain.knowledge.application.ReadGraph;
 import dev.openbrain.knowledge.application.ReadVaultTree;
 import dev.openbrain.knowledge.application.VaultTree;
 import dev.openbrain.knowledge.domain.Freshness;
+import dev.openbrain.platform.web.CorrelationFilter;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -36,9 +37,6 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api")
 class DocumentController {
 
-    /** Same MDC key as the platform's CorrelationFilter. */
-    private static final String CORRELATION_ID = "correlationId";
-
     private final ReadDocument readDocument;
     private final ReadVaultTree readTree;
     private final ReadBacklinks readBacklinks;
@@ -52,7 +50,10 @@ class DocumentController {
         this.readGraph = readGraph;
     }
 
-    /** {@code ref} is {@code live} (default) or {@code develop} for projects, {@code main} for the vault. */
+    /**
+     * {@code ref} is {@code live} or {@code develop} for projects, {@code main} for the vault. Without it the source
+     * kind decides (vault MAIN, project LIVE), inside the scoped query.
+     */
     @GetMapping("/documents")
     DocumentJson document(
             AccessScope scope,
@@ -82,13 +83,13 @@ class DocumentController {
     ProblemDetail notFound() {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "No such document.");
         problem.setProperty("code", "DOCUMENT_NOT_FOUND");
-        problem.setProperty(CORRELATION_ID, MDC.get(CORRELATION_ID));
+        problem.setProperty(CorrelationFilter.MDC_KEY, MDC.get(CorrelationFilter.MDC_KEY));
         return problem;
     }
 
-    private static RefKind ref(@Nullable String ref) {
+    private static @Nullable RefKind ref(@Nullable String ref) {
         if (ref == null || ref.isBlank()) {
-            return RefKind.LIVE;
+            return null;
         }
         return switch (ref.trim().toLowerCase(Locale.ROOT)) {
             case "live" -> RefKind.LIVE;

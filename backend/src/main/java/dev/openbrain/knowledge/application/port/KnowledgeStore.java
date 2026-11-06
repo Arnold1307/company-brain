@@ -7,6 +7,7 @@ import dev.openbrain.knowledge.application.DocumentView;
 import dev.openbrain.knowledge.application.NoteEntry;
 import java.util.List;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Reads the active snapshots. Every method takes the reader's {@link AccessScope}; the implementation filters on its
@@ -14,7 +15,8 @@ import java.util.Optional;
  */
 public interface KnowledgeStore {
 
-    Optional<DocumentView> findDocument(AccessScope scope, SourceId source, String path, RefKind ref);
+    /** {@code ref} null means the default of the source kind: MAIN for the vault, LIVE for a project. */
+    Optional<DocumentView> findDocument(AccessScope scope, SourceId source, String path, @Nullable RefKind ref);
 
     /** The notes of the readable vault, ordered by path. */
     List<NoteEntry> vaultNotes(AccessScope scope);

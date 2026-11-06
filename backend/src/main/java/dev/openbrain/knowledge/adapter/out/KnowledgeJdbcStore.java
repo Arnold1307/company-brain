@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.SqlArrayValue;
 import org.springframework.stereotype.Repository;
@@ -218,15 +219,19 @@ class KnowledgeJdbcStore implements KnowledgeWriter, KnowledgeStore {
 
     // ---------------------------------------------------------------- reading
 
+    /** Without a ref the source kind decides, inside the scoped query: the vault reads MAIN, a project LIVE. */
     @Override
-    public Optional<DocumentView> findDocument(AccessScope scope, SourceId source, String path, RefKind ref) {
+    public Optional<DocumentView> findDocument(
+            AccessScope scope, SourceId source, String path, @Nullable RefKind ref) {
         Optional<Row> row = jdbc.sql("select d.id, d.path, d.type, d.title, d.frontmatter::text as frontmatter, d.tags,"
                         + " d.last_commit, d.last_changed_at, d.last_author, d.commits_behind, s.commit_sha, s.ref,"
                         + " s.source_id\n" + READABLE
-                        + " and s.source_id = :source and s.ref = :ref and d.path = :path")
+                        + " and s.source_id = :source and d.path = :path"
+                        + " and s.ref = coalesce(cast(:ref as text),"
+                        + " case when src.kind = 'VAULT' then 'MAIN' else 'LIVE' end)")
                 .param("readable", readable(scope))
                 .param("source", source.value())
-                .param("ref", ref.name())
+                .param("ref", ref == null ? null : ref.name())
                 .param("path", path)
                 .query(this::row)
                 .optional();
@@ -267,6 +272,10 @@ class KnowledgeJdbcStore implements KnowledgeWriter, KnowledgeStore {
                 .list();
     }
 
+    /**
+     * Assumes the one vault of the configuration: {@code target_path} is a path inside the vault, and the linking
+     * notes are taken from every readable vault snapshot without matching the target's snapshot.
+     */
     @Override
     public Optional<List<NoteEntry>> backlinks(AccessScope scope, String path) {
         boolean visible = jdbc.sql("select count(*)\n" + READABLE_VAULT + " and d.path = :path")
