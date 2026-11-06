@@ -127,6 +127,16 @@ public class GitCliReader implements GitRepositoryReader {
     }
 
     @Override
+    public Optional<String> readFile(ProjectSource source, CommitSha commit, String path) {
+        String listing = git.run(
+                repoDir(source), Optional.empty(), List.of("ls-tree", "-r", "-z", "--name-only", commit.value()), Map.of());
+        if (java.util.Arrays.stream(listing.split("\0")).noneMatch(path::equals)) {
+            return Optional.empty();
+        }
+        return Optional.of(git.run(repoDir(source), token, List.of("show", commit.value() + ":" + path), Map.of()));
+    }
+
+    @Override
     public List<String> changedPaths(ProjectSource source, CommitSha a, CommitSha b) {
         String out = git.run(
                 repoDir(source),

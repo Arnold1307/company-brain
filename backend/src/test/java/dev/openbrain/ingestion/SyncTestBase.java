@@ -95,6 +95,7 @@ abstract class SyncTestBase extends PostgresTestBase {
 
     @BeforeEach
     void cleanState() throws Exception {
+        jdbc.update("delete from change_entry");
         jdbc.update("delete from job");
         jdbc.update("delete from sync_status");
         jdbc.update("delete from source_snapshot");
