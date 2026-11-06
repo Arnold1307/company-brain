@@ -27,9 +27,12 @@ public final class AccessScope {
         return readable.contains(source);
     }
 
-    /** True when every given source is readable; an empty collection names no source and is therefore readable. */
+    /**
+     * True when the collection names at least one source and every one of them is readable. An empty collection is
+     * false (fail closed): a broken or empty source list must not open content.
+     */
     public boolean canReadAll(Collection<SourceId> sources) {
-        return readable.containsAll(sources);
+        return !sources.isEmpty() && readable.containsAll(sources);
     }
 
     /** The readable sources, unmodifiable. */
