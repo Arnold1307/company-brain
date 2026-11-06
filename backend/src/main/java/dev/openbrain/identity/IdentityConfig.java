@@ -145,6 +145,11 @@ class IdentityConfig {
     }
 
     @Bean
+    GitLabProposalAccess gitLabProposalAccess(ShowGitLabConnection connection) {
+        return user -> connection.show(user).canPropose();
+    }
+
+    @Bean
     UpdateOnboarding updateOnboarding(UserSettingsRepository settings, ShowGitLabConnection gitlab) {
         return new UpdateOnboarding(settings, gitlab);
     }

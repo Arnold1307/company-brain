@@ -1,0 +1,51 @@
+package dev.openbrain.proposals.adapter.in;
+
+import dev.openbrain.identity.AccessScope;
+import dev.openbrain.identity.CurrentUser;
+import dev.openbrain.proposals.application.ProposalFailure;
+import dev.openbrain.proposals.application.PublishProposal;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/proposals")
+class ProposalController {
+    private final PublishProposal publish;
+    ProposalController(PublishProposal publish) { this.publish = publish; }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    PublishProposal.Receipt submit(AccessScope scope, CurrentUser user, @RequestBody PublishProposal.Request request) {
+        return publish.publish(scope, user, request);
+    }
+
+    @ExceptionHandler(ProposalFailure.class)
+    ProblemDetail proposalFailure(ProposalFailure failure) {
+        HttpStatus status = switch (failure.code()) {
+            case VAULT_ACCESS_REQUIRED -> HttpStatus.NOT_FOUND;
+            case NO_WRITE_RIGHTS -> HttpStatus.FORBIDDEN;
+            case PATH_FORBIDDEN, SECRET_FOUND -> HttpStatus.BAD_REQUEST;
+            case BASE_CHANGED, BRANCH_EXISTS -> HttpStatus.CONFLICT;
+            case PUSH_DENIED -> HttpStatus.BAD_GATEWAY;
+        };
+        String detail = switch (failure.code()) {
+            case VAULT_ACCESS_REQUIRED -> "No such vault.";
+            case NO_WRITE_RIGHTS -> "GitLab write access is required.";
+            case PATH_FORBIDDEN -> "The proposal path is not allowed.";
+            case SECRET_FOUND -> "A possible secret was found on line " + failure.line() + ".";
+            case BASE_CHANGED -> "The vault changed. Refresh and submit again.";
+            case BRANCH_EXISTS -> "A proposal with this identifier already exists.";
+            case PUSH_DENIED -> "GitLab rejected the proposal.";
+        };
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
+        problem.setProperty("code", failure.code().name());
+        if (failure.code() == ProposalFailure.Code.SECRET_FOUND) problem.setProperty("line", failure.line());
+        return problem;
+    }
+}
