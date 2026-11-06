@@ -1,4 +1,4 @@
-package dev.openbrain.proposals.domain;
+package dev.openbrain.proposals;
 
 import java.text.Normalizer;
 import java.util.Locale;
