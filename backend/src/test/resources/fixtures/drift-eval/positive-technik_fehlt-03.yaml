@@ -1,0 +1,4 @@
+﻿id: 'positive-technik_fehlt-03'
+change: 'Change TECHNIK_FEHLT 3: behavior is updated.'
+notes: 'Note TECHNIK_FEHLT 3: previously documented behavior.'
+expected: 'TECHNIK_FEHLT'

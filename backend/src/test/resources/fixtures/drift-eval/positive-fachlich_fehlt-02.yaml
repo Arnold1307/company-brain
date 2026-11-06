@@ -1,0 +1,4 @@
+﻿id: 'positive-fachlich_fehlt-02'
+change: 'Change FACHLICH_FEHLT 2: behavior is updated.'
+notes: 'Note FACHLICH_FEHLT 2: previously documented behavior.'
+expected: 'FACHLICH_FEHLT'

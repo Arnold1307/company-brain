@@ -1,0 +1,4 @@
+﻿id: 'positive-widerspruch-01'
+change: 'Change WIDERSPRUCH 1: behavior is updated.'
+notes: 'Note WIDERSPRUCH 1: previously documented behavior.'
+expected: 'WIDERSPRUCH'
