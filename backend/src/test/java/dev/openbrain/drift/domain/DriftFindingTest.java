@@ -1,0 +1,108 @@
+package dev.openbrain.drift.domain;
+
+import static dev.openbrain.drift.domain.FindingStatus.AKZEPTIERT;
+import static dev.openbrain.drift.domain.FindingStatus.BEHOBEN;
+import static dev.openbrain.drift.domain.FindingStatus.IN_BEARBEITUNG;
+import static dev.openbrain.drift.domain.FindingStatus.OFFEN;
+import static dev.openbrain.drift.domain.FindingType.DOKU_NICHT_GEPFLEGT;
+import static dev.openbrain.drift.domain.FindingType.WIDERSPRUCH;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import dev.openbrain.catalog.SourceId;
+import dev.openbrain.identity.UserId;
+import java.util.List;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+
+class DriftFindingTest {
+
+    private static final UserId USER = new UserId(1);
+
+    @Test
+    void acceptRequiresReason() {
+        assertThatThrownBy(() -> finding().accept(USER, " "))
+                .isInstanceOf(DriftFinding.ReasonRequired.class);
+    }
+
+    @Test
+    void statusChangeIsLogged() {
+        DriftFinding finding = finding();
+
+        finding.startWork(USER);
+
+        assertThat(finding.status()).isEqualTo(IN_BEARBEITUNG);
+        assertThat(finding.history()).extracting(FindingStatusChange::to).containsExactly(IN_BEARBEITUNG);
+    }
+
+    @Test
+    void systemResolvesWhenNoLongerFound() {
+        DriftFinding finding = finding();
+
+        finding.notFoundAnymore();
+
+        assertThat(finding.status()).isEqualTo(BEHOBEN);
+    }
+
+    @Test
+    void resolvedReopensWhenFoundAgain() {
+        DriftFinding finding = finding();
+        finding.notFoundAnymore();
+
+        finding.seenAgain();
+
+        assertThat(finding.status()).isEqualTo(OFFEN);
+    }
+
+    @Test
+    void acceptedStaysAcceptedWhenSeenAgain() {
+        DriftFinding finding = finding();
+        finding.accept(USER, "bewusst zurückgestellt");
+
+        finding.seenAgain();
+
+        assertThat(finding.status()).isEqualTo(AKZEPTIERT);
+    }
+
+    @Test
+    void fingerprintIgnoresCaseAndWhitespace() {
+        Fingerprint first = Fingerprint.of(WIDERSPRUCH, Set.of(new SourceId(2), new SourceId(1)), List.of("A  b"));
+        Fingerprint second = Fingerprint.of(WIDERSPRUCH, Set.of(new SourceId(1), new SourceId(2)), List.of("a b"));
+
+        assertThat(first).isEqualTo(second);
+    }
+
+    @Test
+    void docGapFingerprintChangesWithLiveCommit() {
+        Fingerprint first = Fingerprint.ofDocGap(new SourceId(1), "commit-1");
+        Fingerprint second = Fingerprint.ofDocGap(new SourceId(1), "commit-2");
+
+        assertThat(first).isNotEqualTo(second);
+    }
+
+    @Test
+    void evidenceMustBelongToFindingSourceSet() {
+        assertThatThrownBy(() -> new dev.openbrain.drift.application.NewFinding(
+                        WIDERSPRUCH,
+                        Set.of(new SourceId(1)),
+                        new Fingerprint("fingerprint"),
+                        dev.openbrain.drift.domain.FindingOrigin.NEU,
+                        "title",
+                        "text",
+                        List.of(new Quote(new SourceId(2), "README.md", dev.openbrain.catalog.RefKind.LIVE, "sha", "quote")),
+                        null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Evidence source");
+    }
+
+    private static DriftFinding finding() {
+        return DriftFinding.open(
+                WIDERSPRUCH,
+                Set.of(new SourceId(1)),
+                "fingerprint",
+                "NEU",
+                "NOT_LIVE",
+                "Befundtext",
+                List.of());
+    }
+}
