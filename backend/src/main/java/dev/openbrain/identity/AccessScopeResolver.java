@@ -3,6 +3,7 @@ package dev.openbrain.identity;
 import dev.openbrain.catalog.Catalog;
 import dev.openbrain.catalog.SourceId;
 import dev.openbrain.catalog.SourceRef;
+import dev.openbrain.catalog.SourceKind;
 import dev.openbrain.identity.application.port.PatGateway;
 import dev.openbrain.identity.application.port.PatGateway.Failure;
 import dev.openbrain.identity.application.port.PatGateway.GitLabCallFailed;
@@ -97,6 +98,21 @@ public final class AccessScopeResolver {
         }
         checks.put(user, new Check(digest, Set.copyOf(readable), now));
         return new AccessScope(user, readable);
+    }
+
+    /**
+     * Trusted internal drift analysis may read exactly one configured project and the configured vault paired with
+     * it. This is deliberately not an all-catalog scope and must never be used for a request or user-facing read.
+     */
+    public AccessScope forBackgroundDrift(SourceId projectId, SourceId vaultId) {
+        SourceRef project = sources.stream().filter(ref -> ref.id().equals(projectId)).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Project is not configured"));
+        SourceRef vault = sources.stream().filter(ref -> ref.id().equals(vaultId)).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Vault is not configured"));
+        if (project.kind() != SourceKind.PROJECT || vault.kind() != SourceKind.VAULT || projectId.equals(vaultId)) {
+            throw new IllegalArgumentException("Background drift scope must contain one configured project and vault");
+        }
+        return new AccessScope(new UserId(0), Set.of(projectId, vaultId));
     }
 
     /**

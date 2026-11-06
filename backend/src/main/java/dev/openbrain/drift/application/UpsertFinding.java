@@ -19,4 +19,9 @@ public class UpsertFinding {
     public FindingId upsert(NewFinding finding, CurrentUser actor) {
         return repository.upsert(finding, actor.id());
     }
+
+    @Transactional
+    public FindingId upsertSystem(NewFinding finding) {
+        return repository.upsertSystem(finding);
+    }
 }

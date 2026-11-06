@@ -99,6 +99,18 @@ public class FindingJdbcRepository {
                 .update();
     }
 
+    /** Resolves only active automatic findings for a change when a later check no longer confirms them. */
+    public void resolveForChange(long changeId) {
+        jdbc.sql("""
+                with changed as (
+                  update drift_finding set status = 'BEHOBEN', status_reason = 'Bei erneuter Prüfung nicht bestätigt', updated_at = now()
+                  where change_id = :change and status in ('OFFEN', 'IN_BEARBEITUNG') returning id
+                )
+                insert into drift_finding_status_history(finding_id, from_status, to_status, actor_id, reason)
+                select id, 'OFFEN', 'BEHOBEN', null, 'Bei erneuter Prüfung nicht bestätigt' from changed
+                """).param("change", changeId).update();
+    }
+
     /** A previously resolved documentation gap becomes actionable again if that live commit is observed again. */
     public void reopenDocGap(SourceId source, String fingerprint) {
         jdbc.sql("""

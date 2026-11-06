@@ -7,7 +7,6 @@ import dev.openbrain.catalog.RefKind;
 import dev.openbrain.catalog.SourceId;
 import dev.openbrain.changes.ChangeId;
 import dev.openbrain.changes.ChangeKind;
-import dev.openbrain.changes.ChangesRecorded;
 import dev.openbrain.changes.LiveStage;
 import dev.openbrain.changes.adapter.out.ChangeJdbcRepository;
 import dev.openbrain.changes.adapter.out.ChangeJdbcRepository.Candidate;
@@ -18,6 +17,8 @@ import dev.openbrain.catalog.SourceRef;
 import dev.openbrain.ingestion.FileCommit;
 import dev.openbrain.ingestion.RepoFile;
 import dev.openbrain.ingestion.events.SnapshotActivated;
+import dev.openbrain.platform.events.ChangesRecorded;
+import dev.openbrain.platform.events.RecordedChange;
 import dev.openbrain.ingestion.application.port.GitRepositoryReader;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -119,12 +120,15 @@ public final class RecordChanges {
 
         List<String> liveKeys = activeLiveKeys(project, event);
         changes.setLiveStage(event.source(), liveKeys, now);
-        List<ChangeId> ids = new ArrayList<>();
+        List<RecordedChange> recorded = new ArrayList<>();
         for (Candidate candidate : candidates) {
-            ids.add(changes.upsert(candidate, liveKeys.contains(candidate.key()) ? LiveStage.LIVE : LiveStage.NOT_LIVE, now));
+            boolean live = liveKeys.contains(candidate.key());
+            ChangeId id = changes.upsert(candidate, live ? LiveStage.LIVE : LiveStage.NOT_LIVE, now);
+            recorded.add(new RecordedChange(id.value(), candidate.source(), candidate.kind().name(), event.ref(),
+                    candidate.commit(), candidate.path(), candidate.text(), "OTHER", live, event.firstSync()));
         }
         changes.setLiveStage(event.source(), liveKeys, now);
-        events.publishEvent(new ChangesRecorded(event.source(), ids, event.firstSync()));
+        events.publishEvent(new ChangesRecorded(event.source(), recorded, event.firstSync()));
     }
 
     private @Nullable FileCommit occurrence(ChangelogEntry entry, ProjectSource project, List<FileCommit> history) {
@@ -157,7 +161,7 @@ public final class RecordChanges {
     private void recordVault(SnapshotActivated event, Instant now) {
         ProjectSource vault = asProject();
         List<RepoFile> files = reader.readDocs(vault, event.commit());
-        List<ChangeId> ids = new ArrayList<>();
+        List<RecordedChange> recorded = new ArrayList<>();
         for (RepoFile file : files) {
             List<FileCommit> history = reader.history(vault, vault.developBranch(), file.path(), now.minus(BACKFILL));
             for (FileCommit commit : history) {
@@ -165,10 +169,12 @@ public final class RecordChanges {
                 Candidate candidate = new Candidate(event.source(), ChangeKind.VAULT,
                         hash(file.path() + ":" + commit.sha().value()), commit.at(), commit.author(),
                         commit.sha().value(), file.path(), null, text);
-                ids.add(changes.upsert(candidate, LiveStage.LIVE, now));
+                ChangeId id = changes.upsert(candidate, LiveStage.LIVE, now);
+                recorded.add(new RecordedChange(id.value(), candidate.source(), candidate.kind().name(), RefKind.MAIN,
+                        candidate.commit(), candidate.path(), candidate.text(), "OTHER", true, event.firstSync()));
             }
         }
-        events.publishEvent(new ChangesRecorded(event.source(), ids, event.firstSync()));
+        events.publishEvent(new ChangesRecorded(event.source(), recorded, event.firstSync()));
     }
 
     private ProjectSource asProject() {
