@@ -1,6 +1,14 @@
 @import '@fontsource-variable/bricolage-grotesque';
 @import '@fontsource-variable/instrument-sans';
 @import './shared/tokens.css';
+.proposal-editor { display: grid; gap: 12px; max-width: 920px; }
+.proposal-editor input, .proposal-editor textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: white; font: inherit; }
+.proposal-editor textarea { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; resize: vertical; }
+.proposal-actions { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; }
+.proposal-preview { overflow: auto; max-height: 55vh; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: #f7f8f6; white-space: pre-wrap; }
+.proposal-list { display: grid; gap: 10px; padding: 0; list-style: none; }
+.proposal-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 16px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: white; }
+.proposal-list li span, .proposal-list li time { color: var(--soft); font-size: .85rem; }
 * { box-sizing: border-box; }
 html, body, #root { min-width: 320px; min-height: 100%; margin: 0; }
 body { min-height: 100vh; color: var(--ink); background: var(--canvas); font: 15px/1.5 var(--body); }

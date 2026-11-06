@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../../shared/api/client'
+import type { Session } from '../../shared/api/client'
 import AcceptDialog from './AcceptDialog'
 import Clash from './Clash'
 import { idValue, searchedAreas, type Finding, type FindingPage } from './types'
@@ -13,6 +14,7 @@ export default function FindingDetail() {
   const queryClient = useQueryClient()
   const [acceptOpen, setAcceptOpen] = useState(false)
   const query = useQuery({ queryKey: ['findings', 'detail', id], queryFn: () => api<FindingPage>('/api/findings?size=100') })
+  const session = useQuery({ queryKey: ['session'], queryFn: () => api<Session>('/api/session') })
   const finding = query.data?.items.find((item) => String(idValue(item.id)) === id)
   const mutation = useMutation({
     mutationFn: (reason: string) => api<undefined>(`/api/findings/${id}`, { method: 'PATCH', body: JSON.stringify({ status: 'AKZEPTIERT', reason }) }),
@@ -31,6 +33,7 @@ export default function FindingDetail() {
     <h1>{finding.title}</h1>
     <p className="page-lead">{finding.text}</p>
     <Clash evidence={finding.evidence} />
+    {session.data?.gitlab?.canPropose && <Link className="button" to={`/proposals/new?kind=FINDING&id=${encodeURIComponent(id ?? '')}`}>Notizentwurf aus Befund erstellen</Link>}
     {areas.length > 0 && <section className="searched-areas"><h2>Durchsuchte Bereiche</h2>{areas.map((area, index) => <article key={`${area.source}-${index}`}><p>Im Vault nicht gefunden</p><ul>{area.paths.map((path) => <li key={path}><code>{path}</code></li>)}</ul></article>)}</section>}
     <section className="finding-meta"><span>Status: {statusLabels[finding.status]}</span><span>Erstellt: {new Date(finding.createdAt).toLocaleDateString('de-DE')}</span></section>
     {finding.history.length > 0 && <section><h2>Verlauf</h2><ol>{finding.history.map((event, index) => <li key={index}>{event.from} → {event.to}{event.reason ? ` · ${event.reason}` : ''}</li>)}</ol></section>}

@@ -9,9 +9,9 @@ vi.mock('./useChatStream', () => ({ useChatStream: () => ({ text: state.text, er
 vi.mock('./usePageContext', () => ({ usePageContext: () => ({ kind: 'FINDING', id: '5', label: 'Befund Retourenfrist' }) }))
 
 describe('AssistantPanel', () => {
-  function renderPanel() {
+  function renderPanel(canPropose = false) {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    return render(<QueryClientProvider client={queryClient}><MemoryRouter><AssistantPanel /></MemoryRouter></QueryClientProvider>)
+    return render(<QueryClientProvider client={queryClient}><MemoryRouter><AssistantPanel canPropose={canPropose} /></MemoryRouter></QueryClientProvider>)
   }
 
   it('shows the current page context and safely renders model output', () => {
@@ -35,5 +35,16 @@ describe('AssistantPanel', () => {
     expect(document.querySelector('img')).toBeNull()
     expect(input).toHaveValue('<img src=x onerror=alert(1)>')
     expect(screen.getByRole('alert')).toHaveTextContent(/KI nicht erreichbar/)
+  })
+
+  it('offers a note draft only when the user can propose', () => {
+    state.text = 'Eine Antwort'
+    state.citations = []
+    state.error = ''
+    const { unmount } = renderPanel(false)
+    expect(screen.queryByRole('link', { name: 'Notizentwurf aus Antwort erstellen' })).not.toBeInTheDocument()
+    unmount()
+    renderPanel(true)
+    expect(screen.getByRole('link', { name: 'Notizentwurf aus Antwort erstellen' })).toHaveAttribute('href', '/proposals/new?kind=CHAT&id=1')
   })
 })

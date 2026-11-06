@@ -5,7 +5,9 @@ import type { ChatCitation } from './types'
 
 type Props = { text: string; citations: ChatCitation[] }
 
-export default function Answer({ text, citations }: Props) {
+type ActionProps = Props & { canPropose?: boolean; chatId?: number | null }
+
+export default function Answer({ text, citations, canPropose = false, chatId = null }: ActionProps) {
   return <div className="assistant-answer">
     <ReactMarkdown rehypePlugins={[rehypeSanitize]}>{text}</ReactMarkdown>
     {citations.length > 0 && <ol className="assistant-citations">{citations.map((citation, index) => {
@@ -15,5 +17,6 @@ export default function Answer({ text, citations }: Props) {
       {source === undefined ? <span>{label}</span> : <Link to={`/projects/${source}?tab=document&path=${encodeURIComponent(citation.path)}&ref=${encodeURIComponent(citation.ref ?? '')}`}>{label}</Link>}
       {citation.notLive && <small>noch nicht live</small>}
     </li>})}</ol>}
+    {canPropose && chatId !== null && <Link className="button" to={`/proposals/new?kind=CHAT&id=${chatId}`}>Notizentwurf aus Antwort erstellen</Link>}
   </div>
 }
