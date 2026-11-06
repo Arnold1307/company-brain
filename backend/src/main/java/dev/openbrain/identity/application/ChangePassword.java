@@ -52,7 +52,9 @@ public class ChangePassword {
         String accepted = Passwords.accepted(policy, newPassword);
         Account account = accounts.findById(user.id()).orElseThrow(() -> new IdentityException(Code.UNAUTHENTICATED));
         String storedHash = account.passwordHash();
-        boolean matches = storedHash != null && hasher.matches(PasswordPolicy.normalize(currentPassword), storedHash);
+        boolean matches = storedHash != null
+                && !SignIn.exceedsMaxLength(currentPassword)
+                && hasher.matches(PasswordPolicy.normalize(currentPassword), storedHash);
         String newHash = matches ? hasher.hash(accepted) : "";
         Instant now = clock.instant();
         boolean changed = Objects.requireNonNull(tx.execute(status -> {

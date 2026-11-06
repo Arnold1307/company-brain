@@ -18,6 +18,10 @@ open-brain:
   config: ${OPEN_BRAIN_CONFIG:}
   # base of one-time links, e.g. https://brain.example.com; empty gives a relative link
   public-url: ${OPEN_BRAIN_PUBLIC_URL:}
+  server:
+    # comma-separated addresses of reverse proxies whose X-Forwarded-For is believed (exact match, no ranges).
+    # Empty: X-Forwarded-For is ignored and the TCP peer counts for the per-address sign-in limit.
+    trusted-proxies: ${OPEN_BRAIN_TRUSTED_PROXIES:}
 
 management:
   endpoints:

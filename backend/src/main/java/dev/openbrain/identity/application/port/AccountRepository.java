@@ -44,6 +44,9 @@ public interface AccountRepository {
 
     void insertLink(UserId user, String tokenHash, LinkPurpose purpose, Instant expiresAt, Instant now);
 
+    /** Whether the link exists, is unused and has not expired. Does not use it up. */
+    boolean isLinkLive(String tokenHash, Instant now);
+
     /** Marks the link used if it exists, is unused and has not expired. Atomic: a link works exactly once. */
     Optional<ConsumedLink> consumeLink(String tokenHash, Instant now);
 

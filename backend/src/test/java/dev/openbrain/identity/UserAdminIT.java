@@ -105,6 +105,18 @@ class UserAdminIT extends IdentityTestBase {
     }
 
     @Test
+    void unknownOrExpiredLinkCostsNoPasswordHash() {
+        var t = invite("neu@firma.de");
+        clock.plusHours(73);
+        hasher.reset();
+
+        assertThat(activate("ausgedacht", PW)).isEqualTo(410);
+        assertThat(activate(t, PW)).isEqualTo(410);
+
+        assertThat(hasher.calls()).isZero();
+    }
+
+    @Test
     void weakPasswordDoesNotUseUpTheLink() {
         var t = invite("neu@firma.de");
 
@@ -156,11 +168,13 @@ class UserAdminIT extends IdentityTestBase {
     void passwordChangeEndsOtherSessions() {
         var other = signInAsUser();
         var current = signInAsUser();
+        String sessionBefore = current.sessionCookie();
 
         Res change = current.put(
                 "/api/account/password", "{\"currentPassword\":\"" + PW + "\",\"newPassword\":\"" + NEW_PW + "\"}");
 
         assertThat(change.status()).isEqualTo(204);
+        assertThat(change.cookie("SESSION").getValue()).isNotEqualTo(sessionBefore);
         assertThat(other.get("/api/session").status()).isEqualTo(401);
         assertThat(current.get("/api/session").status()).isEqualTo(200);
         assertThat(browser().signIn("mara@firma.de", PW).status()).isEqualTo(401);
@@ -174,7 +188,7 @@ class UserAdminIT extends IdentityTestBase {
         Res change = current.put(
                 "/api/account/password", "{\"currentPassword\":\"falsch\",\"newPassword\":\"" + NEW_PW + "\"}");
 
-        assertThat(change.status()).isEqualTo(403);
+        assertThat(change.status()).isEqualTo(400);
         assertThat(change.json("code")).isEqualTo("CURRENT_PASSWORD_WRONG");
         assertThat(browser().signIn("mara@firma.de", PW).status()).isEqualTo(200);
     }
