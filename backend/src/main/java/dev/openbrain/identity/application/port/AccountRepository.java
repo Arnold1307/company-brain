@@ -38,6 +38,9 @@ public interface AccountRepository {
 
     void setStatus(UserId id, Account.Status status, Instant now);
 
+    /** Assigns the GitLab username used when the GitLab email differs; null removes it. */
+    void setGitLabUsername(UserId id, @Nullable String username, Instant now);
+
     List<Account> page(int offset, int limit);
 
     long count();

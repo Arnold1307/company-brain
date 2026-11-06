@@ -78,6 +78,18 @@ final class IdentityTestSupport {
             now.updateAndGet(i -> i.plus(Duration.ofHours(hours)));
         }
 
+        void plusDays(long days) {
+            now.updateAndGet(i -> i.plus(Duration.ofDays(days)));
+        }
+
+        /**
+         * Sets the time. Only for a test context of its own (ConnectGitLabIT): its tests need fixed dates, and each
+         * test signs in from a fresh address, so the per-address windows do not see the jump.
+         */
+        void set(Instant instant) {
+            now.set(instant);
+        }
+
         @Override
         public ZoneId getZone() {
             return ZoneOffset.UTC;

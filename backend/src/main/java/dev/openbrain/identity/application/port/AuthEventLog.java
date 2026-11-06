@@ -19,7 +19,11 @@ public interface AuthEventLog {
         RESET_LINK_ISSUED,
         PASSWORD_RESET,
         USER_DEACTIVATED,
-        USER_REACTIVATED
+        USER_REACTIVATED,
+        GITLAB_CONNECTED,
+        GITLAB_DISCONNECTED,
+        PAT_PURGED,
+        GITLAB_USERNAME_ASSIGNED
     }
 
     /** {@code user} is the account concerned (null if unknown), {@code actor} who acted (null: the person itself). */
