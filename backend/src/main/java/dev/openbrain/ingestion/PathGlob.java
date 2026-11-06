@@ -1,4 +1,4 @@
-package dev.openbrain.ingestion.domain;
+package dev.openbrain.ingestion;
 
 import java.util.regex.Pattern;
 

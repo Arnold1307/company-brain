@@ -9,12 +9,11 @@ import dev.openbrain.drift.domain.FindingOrigin;
 import dev.openbrain.drift.domain.FindingType;
 import dev.openbrain.drift.domain.Fingerprint;
 import dev.openbrain.drift.domain.SearchedArea;
+import dev.openbrain.ingestion.PathGlob;
 import dev.openbrain.ingestion.events.SnapshotActivated;
 import dev.openbrain.ingestion.application.port.GitRepositoryReader;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 
 /** Deterministically compares project paths and proposes one documentation-gap finding when code moved alone. */
@@ -69,33 +68,15 @@ public class CheckDocGap {
         findings.reopenDocGap(source.ref().id(), fingerprint);
     }
 
+    /** Changelog, readme and the configured docs, each a path, a directory or a glob as in the configuration. */
     private static boolean isDocumentation(ProjectSource source, String path) {
         if (path.equals(source.changelog()) || path.equals(source.readme())) return true;
-        return source.docs().stream().anyMatch(doc -> path.equals(doc) || path.startsWith(doc.endsWith("/") ? doc : doc + "/"));
+        return source.docs().stream().anyMatch(doc -> path.equals(doc)
+                || path.startsWith(doc.endsWith("/") ? doc : doc + "/")
+                || PathGlob.toRegex(doc).matcher(path).matches());
     }
 
     private static boolean ignored(ProjectSource source, String path) {
-        for (String glob : source.driftIgnorePaths()) {
-            if (Pattern.matches(toRegex(glob), path)) return true;
-        }
-        return false;
-    }
-
-    private static String toRegex(String glob) {
-        StringBuilder result = new StringBuilder("^");
-        for (int i = 0; i < glob.length(); i++) {
-            char c = glob.charAt(i);
-            if (c == '*' && i + 1 < glob.length() && glob.charAt(i + 1) == '*') {
-                result.append(".*");
-                i++;
-            } else if (c == '*') {
-                result.append("[^/]*");
-            } else if (c == '?') {
-                result.append("[^/]");
-            } else {
-                result.append(Pattern.quote(String.valueOf(c)));
-            }
-        }
-        return result.append('$').toString();
+        return source.driftIgnorePaths().stream().anyMatch(glob -> PathGlob.toRegex(glob).matcher(path).matches());
     }
 }

@@ -3,6 +3,7 @@ package dev.openbrain.changes.adapter.out;
 import dev.openbrain.catalog.Catalog;
 import dev.openbrain.catalog.ProjectSource;
 import dev.openbrain.changes.application.port.OpenLiveMergeRequests;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -18,6 +19,8 @@ import tools.jackson.databind.json.JsonMapper;
 /** Uses the configured service token only for a bounded, read-only GitLab MR query. */
 @Component
 public class GitLabMergeRequestReader implements OpenLiveMergeRequests {
+    static final int MAX_BODY_BYTES = 1024 * 1024;
+
     private final String apiBase;
     private final String token;
     private final JsonMapper json;
@@ -46,10 +49,15 @@ public class GitLabMergeRequestReader implements OpenLiveMergeRequests {
         HttpRequest request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(10))
                 .header("PRIVATE-TOKEN", token).header("Accept", "application/json").GET().build();
         try {
-            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() != 200 || response.body().length() > 1024 * 1024) return false;
-            JsonNode body = json.readTree(response.body());
-            return body.isArray() && !body.isEmpty();
+            HttpResponse<InputStream> response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
+            try (InputStream stream = response.body()) {
+                if (response.statusCode() != 200) return false;
+                // read at most one byte past the limit, so an oversized answer is never held in memory
+                byte[] bytes = stream.readNBytes(MAX_BODY_BYTES + 1);
+                if (bytes.length > MAX_BODY_BYTES) return false;
+                JsonNode body = json.readTree(bytes);
+                return body.isArray() && !body.isEmpty();
+            }
         } catch (Exception ignored) {
             return false;
         }
