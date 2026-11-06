@@ -52,6 +52,7 @@ export default function AppShell({ children }: Props) {
       <NavLink to="/vault" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Wissensraum</NavLink>
       <NavLink to="/status" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Systemstatus</NavLink>
       <NavLink to="/profile" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Profil</NavLink>
+      {session.role === 'ADMIN' && <NavLink to="/admin/users" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Benutzerverwaltung</NavLink>}
       <NavLink to="/help" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Hilfe</NavLink>
       <div className="sidebar-user"><span className="avatar" aria-hidden="true">{session.name.slice(0, 1).toUpperCase()}</span><span><b>{session.name}</b><small>{session.email}</small></span><button type="button" className="quiet-button" onClick={() => signOut.mutate()} aria-label="Abmelden">↗</button></div>
     </nav>
