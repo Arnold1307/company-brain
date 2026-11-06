@@ -59,7 +59,7 @@ public final class PublishProposal {
         String folder = catalog.vaultSettings().proposalFolder().replaceAll("/+$", "");
         String path = request.path() == null || request.path().isBlank()
                 ? folder + "/" + slug + "-" + shortId + ".md" : request.path();
-        var checked = dev.openbrain.proposals.domain.ProposalPathRules.check(path);
+        var checked = dev.openbrain.proposals.ProposalPathRules.check(path);
         if (!checked.allowed() || !path.startsWith(folder + "/") || !path.matches("[A-Za-z0-9][A-Za-z0-9._/-]{0,239}"))
             throw new ProposalFailure(ProposalFailure.Code.PATH_FORBIDDEN);
 

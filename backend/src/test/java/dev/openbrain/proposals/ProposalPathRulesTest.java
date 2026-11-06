@@ -1,4 +1,4 @@
-package dev.openbrain.proposals.domain;
+package dev.openbrain.proposals;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

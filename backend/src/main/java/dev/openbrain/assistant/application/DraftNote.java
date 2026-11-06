@@ -14,7 +14,7 @@ import dev.openbrain.knowledge.application.DocumentView;
 import dev.openbrain.knowledge.application.ReadDocument;
 import dev.openbrain.platform.ai.ChatModelGateway;
 import dev.openbrain.platform.ai.PromptRef;
-import dev.openbrain.proposals.domain.ProposalPathRules;
+import dev.openbrain.proposals.ProposalPathRules;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
