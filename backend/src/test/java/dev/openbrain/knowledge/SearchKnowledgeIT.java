@@ -83,6 +83,12 @@ class SearchKnowledgeIT extends PostgresTestBase {
         assertThat(query(scopeOf(vault), "Retourenfrist")).isNotEmpty();
     }
 
+    @Test void scoreIsNormalisedSoTheTopHitReachesOne() {
+        add(vault, RefKind.MAIN, "fachlich/Retoure.md", "Retourenfrist ist wichtig");
+        ai.fail();
+        assertThat(query(scopeOf(vault), "Retourenfrist")).first().extracting(SearchHit::score).isEqualTo(1d);
+    }
+
     @Test void emptyQueryReturnsEmpty() {
         assertThat(query(scopeOf(shop, vault), " ")).isEmpty();
     }

@@ -16,7 +16,13 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.SqlArrayValue;
 import org.springframework.stereotype.Service;
 
-/** Hybrid search over separate, strictly access-scoped full-text and vector candidate lists (RRF k=60). */
+/**
+ * Hybrid search over separate, strictly access-scoped full-text and vector candidate lists (RRF k=60).
+ *
+ * <p>{@link SearchHit#score()} is the fused RRF score normalised to {@code 0..1}: it is divided by the best
+ * achievable fused score for the ranking lists that returned results, so {@code 1.0} means "ranked first in
+ * every list that contributed". {@link SearchQuery#minScore()} is compared with this normalised value.
+ */
 @Service
 public class SearchKnowledge {
     private static final int RRF_K = 60;
@@ -78,8 +84,10 @@ public class SearchKnowledge {
         Map<Long, Ranked> merged = new HashMap<>();
         addRanked(merged, fullText);
         addRanked(merged, vector);
+        int contributingLists = (fullText.isEmpty() ? 0 : 1) + (vector.isEmpty() ? 0 : 1);
+        double bestPossible = contributingLists / (double) (RRF_K + 1);
         return merged.values().stream()
-                .map(Ranked::toHit)
+                .map(ranked -> ranked.toHit(bestPossible))
                 .filter(hit -> hit.score() >= query.minScore())
                 .sorted(Comparator.comparing(SearchHit::notLive)
                         .thenComparing(SearchHit::score, Comparator.reverseOrder()))
@@ -171,9 +179,10 @@ public class SearchKnowledge {
     private record Params(SqlArrayValue sources, SqlArrayValue refs, SqlArrayValue paths) {}
     private record Candidate(long id, SearchHit hit) {}
     private record Ranked(Candidate candidate, double score) {
-        SearchHit toHit() {
+        SearchHit toHit(double bestPossible) {
             SearchHit h = candidate.hit();
-            return new SearchHit(h.source(), h.path(), h.anchor(), h.ref(), h.commit(), h.freshness(), h.text(), score, h.notLive());
+            double normalised = bestPossible > 0 ? Math.min(1d, score / bestPossible) : 0d;
+            return new SearchHit(h.source(), h.path(), h.anchor(), h.ref(), h.commit(), h.freshness(), h.text(), normalised, h.notLive());
         }
     }
 }
