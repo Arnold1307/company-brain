@@ -1,4 +1,4 @@
-package dev.openbrain.ingestion;
+package dev.openbrain.catalog;
 
 import java.util.regex.Pattern;
 

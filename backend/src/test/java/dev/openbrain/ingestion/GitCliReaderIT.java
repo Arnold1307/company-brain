@@ -3,6 +3,7 @@ package dev.openbrain.ingestion;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import dev.openbrain.catalog.CommitSha;
 import dev.openbrain.catalog.ProjectSource;
 import dev.openbrain.catalog.SourceId;
 import dev.openbrain.catalog.SourceKind;

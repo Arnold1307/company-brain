@@ -1,9 +1,9 @@
 package dev.openbrain.ingestion.adapter.out;
 
 import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.CommitSha;
 import dev.openbrain.catalog.ProjectSource;
 import dev.openbrain.catalog.SourceRef;
-import dev.openbrain.ingestion.CommitSha;
 import dev.openbrain.ingestion.FileCommit;
 import dev.openbrain.ingestion.RepoFile;
 import dev.openbrain.ingestion.application.port.GitRepositoryReader;
