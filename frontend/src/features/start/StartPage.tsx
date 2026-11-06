@@ -1,14 +1,13 @@
 import { useQuery, useQueries } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { api, apiPaths } from '../../shared/api/client'
-import type { Session } from '../../shared/api/client'
+import type { OnboardingSettings } from '../../shared/api/client'
 import type { StreamChange, StreamFinding, StreamProject } from './streamLayout'
 import KnowledgeStream from './KnowledgeStream'
 import GoLiveRail from '../projects/GoLiveRail'
 import { idValue, type FindingPage } from '../findings/types'
 
 type Page<T> = { items: T[] }
-type WorkStyle = 'BUSINESS' | 'DEVELOPMENT' | 'LEAD'
 type Project = { id: number; name: string; path: string }
 type GoLive = { source: number; name: string; liveMergeRequestOpen: boolean; readmeFreshness: number | null }
 
@@ -16,8 +15,8 @@ export default function StartPage() {
   const projectsQuery = useQuery({ queryKey: ['projects'], queryFn: () => api<Project[]>('/api/projects') })
   const changesQuery = useQuery({ queryKey: ['changes', 'recent'], queryFn: () => api<Page<StreamChange>>('/api/changes') })
   const findingsQuery = useQuery({ queryKey: ['findings', 'open'], queryFn: () => api<FindingPage>('/api/findings?status=OFFEN') })
-  const sessionQuery = useQuery({ queryKey: ['session'], queryFn: () => api<Session>(apiPaths.session) })
-  const workStyle = (sessionQuery.data?.onboarding as { workStyle?: WorkStyle } | undefined)?.workStyle
+  const onboardingQuery = useQuery({ queryKey: ['onboarding'], queryFn: () => api<OnboardingSettings>(apiPaths.onboarding) })
+  const workStyle = onboardingQuery.data?.workStyle
   const projects = projectsQuery.data ?? []
   const goLiveQueries = useQueries({ queries: projects.map((project) => ({ queryKey: ['go-live', project.id], queryFn: () => api<GoLive>(`/api/projects/${project.id}/go-live`), enabled: projects.length > 0 })) })
   const enriched: StreamProject[] = projects.map((project, index) => ({
@@ -31,7 +30,7 @@ export default function StartPage() {
     return source === undefined ? [] : [{ id: idValue(finding.id), source: typeof source === 'number' ? source : source.value, type: finding.type, stage: finding.stage, status: finding.status }]
   })
   const priority = enriched.find((project) => project.liveMergeRequestOpen)
-  const settled = !projectsQuery.isPending && !changesQuery.isPending && !findingsQuery.isPending && goLiveQueries.every((query) => !query.isPending)
+  const settled = !projectsQuery.isPending && !changesQuery.isPending && !findingsQuery.isPending && !onboardingQuery.isPending && goLiveQueries.every((query) => !query.isPending)
   const goLiveFailed = goLiveQueries.some((query) => query.isError)
   const allClear = settled && !goLiveFailed && !findingsQuery.isError && changes.length === 0 && findings.length === 0
   if (projectsQuery.isError || changesQuery.isError) return <section className="page"><h1>Start</h1><p role="alert">Der Wissensstrom ist gerade nicht verfügbar.</p></section>
