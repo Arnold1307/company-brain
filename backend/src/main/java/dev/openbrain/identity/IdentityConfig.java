@@ -14,6 +14,7 @@ import dev.openbrain.identity.application.PurgeInactivePats;
 import dev.openbrain.identity.application.ResumeSession;
 import dev.openbrain.identity.application.SetAccountStatus;
 import dev.openbrain.identity.application.ShowGitLabConnection;
+import dev.openbrain.identity.application.UpdateOnboarding;
 import dev.openbrain.identity.application.SignIn;
 import dev.openbrain.identity.application.SignOut;
 import dev.openbrain.identity.application.port.AccountRepository;
@@ -21,6 +22,7 @@ import dev.openbrain.identity.application.port.AuthEventLog;
 import dev.openbrain.identity.application.port.GitLabConnections;
 import dev.openbrain.identity.application.port.PasswordHasher;
 import dev.openbrain.identity.application.port.PatGateway;
+import dev.openbrain.identity.application.port.UserSettingsRepository;
 import dev.openbrain.identity.domain.AttemptLimit;
 import dev.openbrain.identity.domain.PasswordPolicy;
 import dev.openbrain.platform.TokenCipher;
@@ -140,6 +142,11 @@ class IdentityConfig {
     @Bean
     ShowGitLabConnection showGitLabConnection(GitLabConnections connections) {
         return new ShowGitLabConnection(connections, clock);
+    }
+
+    @Bean
+    UpdateOnboarding updateOnboarding(UserSettingsRepository settings, ShowGitLabConnection gitlab) {
+        return new UpdateOnboarding(settings, gitlab);
     }
 
     @Bean

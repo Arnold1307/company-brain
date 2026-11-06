@@ -6,6 +6,7 @@ import dev.openbrain.identity.application.GitLabConnectionView;
 import dev.openbrain.identity.application.ShowGitLabConnection;
 import dev.openbrain.identity.application.SignIn;
 import dev.openbrain.identity.application.SignOut;
+import dev.openbrain.identity.application.UpdateOnboarding;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -38,6 +39,7 @@ class SessionController {
     private final SignIn signIn;
     private final SignOut signOut;
     private final ShowGitLabConnection gitlab;
+    private final UpdateOnboarding onboarding;
     /** Where Spring Security reads the sign-in from on later requests: the session. */
     private final SecurityContextRepository contexts = new HttpSessionSecurityContextRepository();
 
@@ -48,11 +50,13 @@ class SessionController {
             SignIn signIn,
             SignOut signOut,
             ShowGitLabConnection gitlab,
+            UpdateOnboarding onboarding,
             Clock clock,
             @Value("${open-brain.server.trusted-proxies:}") List<String> trustedProxies) {
         this.signIn = signIn;
         this.signOut = signOut;
         this.gitlab = gitlab;
+        this.onboarding = onboarding;
         this.clock = clock;
         this.clientAddress = new ClientAddress(trustedProxies);
     }
@@ -87,15 +91,15 @@ class SessionController {
             OnboardingJson onboarding,
             @Nullable SsoJson sso) {
 
-        /** Onboarding (Task 13) is not built yet; until then its neutral start state. */
-        static SessionJson of(CurrentUser user, GitLabConnectionView connection) {
+        static SessionJson of(CurrentUser user, GitLabConnectionView connection, UpdateOnboarding onboarding) {
+            var settings = onboarding.get(user);
             return new SessionJson(
                     user.id().value(),
                     user.name(),
                     user.email(),
                     user.role().name(),
                     GitLabJson.of(connection),
-                    new OnboardingJson(false, 1),
+                    new OnboardingJson(settings.completed(), settings.step()),
                     null);
         }
     }
@@ -105,12 +109,12 @@ class SessionController {
             @Valid @RequestBody SignInRequest body, HttpServletRequest request, HttpServletResponse response) {
         CurrentUser user = signIn.signIn(body.email(), body.password(), clientAddress.of(request));
         start(user, request, response);
-        return SessionJson.of(user, gitlab.show(user.id()));
+        return SessionJson.of(user, gitlab.show(user.id()), onboarding);
     }
 
     @GetMapping
     SessionJson current(CurrentUser user) {
-        return SessionJson.of(user, gitlab.show(user.id()));
+        return SessionJson.of(user, gitlab.show(user.id()), onboarding);
     }
 
     @DeleteMapping

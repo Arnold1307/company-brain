@@ -14,6 +14,21 @@ export type Status = {
   sources: Array<{ id: number; name: string; kind: string; refs: Array<{ ref: string; activeCommit: string | null; lastAttemptAt: string | null; lastSuccessAt: string | null; error: string | null; warnings: string[] }> }>
   notes: Array<{ source: number | null; area: string; message: string }>
 }
+export type GitLabConnection = {
+  state: 'NOT_CONNECTED' | 'CONNECTED' | 'EXPIRED'
+  username?: string | null
+  expiresAt?: string | null
+  canPropose: boolean
+  scopes?: string[] | null
+  baseUrl: string
+}
+export type OnboardingSettings = {
+  step: number
+  completed: boolean
+  workStyle: 'BUSINESS' | 'DEVELOPMENT' | 'LEAD'
+  usesObsidian: boolean
+  notifyByEmail: boolean
+}
 
 export class ApiError extends Error {
   readonly status: number
@@ -46,4 +61,4 @@ export async function api<T>(path: keyof paths | string, init: RequestInit = {})
   return response.json() as Promise<T>
 }
 
-export const apiPaths = { session: '/api/session', status: '/api/status', activate: '/api/account/activate' } as const
+export const apiPaths = { session: '/api/session', status: '/api/status', activate: '/api/account/activate', gitlabConnection: '/api/gitlab-connection', onboarding: '/api/onboarding', sources: '/api/me/sources' } as const

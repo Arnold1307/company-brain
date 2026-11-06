@@ -1,6 +1,7 @@
 package dev.openbrain.identity.adapter.in;
 
 import dev.openbrain.identity.CurrentUser;
+import dev.openbrain.catalog.Catalog;
 import dev.openbrain.identity.application.ConnectGitLab;
 import dev.openbrain.identity.application.DisconnectGitLab;
 import dev.openbrain.identity.application.GitLabConnectionView;
@@ -23,11 +24,13 @@ class GitLabConnectionController {
     private final ShowGitLabConnection show;
     private final ConnectGitLab connect;
     private final DisconnectGitLab disconnect;
+    private final Catalog catalog;
 
-    GitLabConnectionController(ShowGitLabConnection show, ConnectGitLab connect, DisconnectGitLab disconnect) {
+    GitLabConnectionController(ShowGitLabConnection show, ConnectGitLab connect, DisconnectGitLab disconnect, Catalog catalog) {
         this.show = show;
         this.connect = connect;
         this.disconnect = disconnect;
+        this.catalog = catalog;
     }
 
     record PatRequest(@Nullable String pat) {
@@ -45,9 +48,10 @@ class GitLabConnectionController {
             @Nullable String expiresAt,
             boolean canPropose,
             boolean scopesBroad,
-            @Nullable String scopeHint) {
+            @Nullable String scopeHint,
+            String baseUrl) {
 
-        static ConnectionJson of(GitLabConnectionView v) {
+        static ConnectionJson of(GitLabConnectionView v, String baseUrl) {
             return new ConnectionJson(
                     v.state().name(),
                     v.username(),
@@ -56,19 +60,20 @@ class GitLabConnectionController {
                     v.expiresAt() == null ? null : v.expiresAt().toString(),
                     v.canPropose(),
                     v.scopesBroad(),
-                    v.scopeHint());
+                    v.scopeHint(),
+                    baseUrl);
         }
     }
 
     @GetMapping
     ConnectionJson current(CurrentUser user) {
-        return ConnectionJson.of(show.show(user.id()));
+        return ConnectionJson.of(show.show(user.id()), catalog.gitlab().baseUrl());
     }
 
     @PutMapping
     ConnectionJson connect(CurrentUser user, @RequestBody PatRequest body) {
         String pat = body.pat();
-        return ConnectionJson.of(connect.connect(user, pat == null ? "" : pat));
+        return ConnectionJson.of(connect.connect(user, pat == null ? "" : pat), catalog.gitlab().baseUrl());
     }
 
     @DeleteMapping

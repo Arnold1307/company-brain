@@ -30,6 +30,15 @@ h1 { margin-bottom: 10px; font-size: clamp(2rem, 3vw, 2.7rem); } h2 { margin-bot
 .assistant-toggle { display: none; }
 .expiry-warning { margin: 0 0 24px; padding: 12px 16px; border: 1px solid #f0cf7e; border-radius: 10px; background: var(--wait-tint); color: #704500; font-weight: 600; }
 .status-note { padding: 12px 14px; border-radius: 9px; background: var(--wait-tint); color: #704500; }
+.onboarding-page { width: min(100%, 760px); min-height: 60vh; padding: clamp(24px, 5vw, 52px); border: 1px solid var(--line); border-radius: 18px; background: var(--paper); }
+.onboarding-progress { height: 6px; margin-bottom: 38px; overflow: hidden; border-radius: 8px; background: var(--line); }
+.onboarding-progress span { display: block; height: 100%; border-radius: inherit; background: var(--vault); transition: width .2s ease; }
+.onboarding-page section > p, .onboarding-page section > label { margin-bottom: 18px; }
+.onboarding-page .button, .page .button { display: inline-flex; margin: 12px 10px 0 0; padding: 10px 16px; border: 1px solid var(--line); border-radius: 9px; background: var(--paper); text-decoration: none; cursor: pointer; }
+.onboarding-page .button.primary, .page .button.primary { border-color: var(--deep); background: var(--deep); color: white; }
+.onboarding-page button:disabled { opacity: .5; cursor: not-allowed; }
+.field input, .field select { display: block; width: min(100%, 520px); margin-top: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: white; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
 .source-list { display: grid; gap: 12px; } .source-card, .empty-card { padding: 18px 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); }
 .source-heading { display: flex; align-items: flex-start; gap: 12px; padding-bottom: 12px; } .source-heading p { margin: 0; color: var(--soft); font-size: .85rem; }
 .source-dot { width: 10px; height: 10px; margin-top: 5px; border-radius: 50%; background: var(--code); box-shadow: 0 0 0 4px var(--code-tint); }
