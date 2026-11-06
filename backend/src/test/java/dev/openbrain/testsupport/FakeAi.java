@@ -7,18 +7,26 @@ import dev.openbrain.platform.ai.ChatTurn;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import reactor.core.publisher.Flux;
+import org.jspecify.annotations.Nullable;
 
 /** Deterministic AI test double shared by integration tests. */
 public final class FakeAi implements ChatModelGateway, EmbeddingGateway {
     private final List<String> embeddedTexts = new ArrayList<>();
     private boolean failing;
     private int dimensions = 1024;
+    private @Nullable Object structuredResponse;
+    private @Nullable PromptRef lastPrompt;
+    private final AtomicInteger structuredCalls = new AtomicInteger();
 
     public void fail() { failing = true; }
     public void recover() { failing = false; }
     public void dimensions(int value) { dimensions = value; }
     public List<String> embeddedTexts() { return List.copyOf(embeddedTexts); }
+    public void respond(Object value) { structuredResponse = value; }
+    public @Nullable PromptRef lastPrompt() { return lastPrompt; }
+    public int structuredCalls() { return structuredCalls.get(); }
 
     @Override public List<float[]> embed(List<String> texts) {
         if (failing) throw new IllegalStateException("AI unavailable");
@@ -32,7 +40,12 @@ public final class FakeAi implements ChatModelGateway, EmbeddingGateway {
 
     @Override public <T> T structured(PromptRef prompt, Map<String, Object> vars, Class<T> type) {
         if (failing) throw new IllegalStateException("AI unavailable");
-        throw new UnsupportedOperationException("No structured response configured");
+        lastPrompt = prompt;
+        structuredCalls.incrementAndGet();
+        if (structuredResponse == null || !type.isInstance(structuredResponse)) {
+            throw new UnsupportedOperationException("No compatible structured response configured");
+        }
+        return type.cast(structuredResponse);
     }
 
     @Override public Flux<String> stream(PromptRef prompt, List<ChatTurn> turns) {
