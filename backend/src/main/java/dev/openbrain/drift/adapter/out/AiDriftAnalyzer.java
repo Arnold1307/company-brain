@@ -10,6 +10,7 @@ import dev.openbrain.drift.domain.Quote;
 import dev.openbrain.drift.domain.SourceRefKey;
 import dev.openbrain.knowledge.application.SearchHit;
 import dev.openbrain.platform.ai.ChatModelGateway;
+import dev.openbrain.platform.ai.AiUnavailableException;
 import dev.openbrain.platform.ai.PromptLibrary;
 import dev.openbrain.platform.ai.PromptRef;
 import java.io.IOException;
@@ -52,6 +53,8 @@ public class AiDriftAnalyzer implements DriftAnalyzer {
         DriftVerdict raw;
         try {
             raw = chat.structured(prompt, variables, DriftVerdict.class);
+        } catch (AiUnavailableException unavailable) {
+            throw unavailable;
         } catch (RuntimeException unavailableOrInvalid) {
             return noFinding();
         }
@@ -63,7 +66,8 @@ public class AiDriftAnalyzer implements DriftAnalyzer {
             sources.put(new SourceRefKey(hit.source(), hit.path(), hit.ref()), hit.text());
         }
         EvidenceValidator.ValidationResult result = validator.validate(raw, sources);
-        return result.ok() ? raw : noFinding();
+        if (!result.ok()) return DriftVerdict.rejected();
+        return raw;
     }
 
     static List<FindingType> allowedTypes(ChangeSubject change) {

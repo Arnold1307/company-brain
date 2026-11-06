@@ -56,6 +56,12 @@ public class JobQueue {
                 type, idempotencyKey, json.writeValueAsString(payload), priority, utc(notBefore), now, now);
     }
 
+    /** Raises a queued job's priority without changing its payload or bundle deadline. */
+    public void promote(String type, String idempotencyKey, int priority) {
+        jdbc.update("update job set priority = greatest(priority, ?), updated_at = ? where type = ? and idempotency_key = ? and status = 'QUEUED'",
+                priority, now(), type, idempotencyKey);
+    }
+
     /** Takes the next due job and marks it RUNNING in one statement; empty when nothing is due. */
     Optional<Claimed> claim() {
         OffsetDateTime now = now();
