@@ -37,7 +37,7 @@ public final class MarkdownParser {
 
     public static ParsedDocument parse(String path, String content) {
         String text = content.replace("\r\n", "\n").replace('\r', '\n');
-        if (text.startsWith("﻿")) {
+        if (text.startsWith("\uFEFF")) {
             text = text.substring(1);
         }
         Map<String, Object> frontmatter = new LinkedHashMap<>();
@@ -230,8 +230,13 @@ public final class MarkdownParser {
     }
 
     private static String normalise(String text) {
-        return String.join(
-                "\n", text.lines().map(l -> l.strip().replaceAll("[ \\t]+", " ")).toList());
+        List<String> lines = new ArrayList<>();
+        text.lines().map(l -> l.strip().replaceAll("[ \\t]+", " ")).forEach(l -> {
+            if (!l.isEmpty() || lines.isEmpty() || !lines.get(lines.size() - 1).isEmpty()) {
+                lines.add(l);
+            }
+        });
+        return String.join("\n", lines);
     }
 
     private static String sha256(String value) {

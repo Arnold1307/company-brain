@@ -1,5 +1,6 @@
 package dev.openbrain.ingestion.domain;
 
+import java.text.Normalizer;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -16,8 +17,11 @@ public final class LinkResolver {
     private static ResolvedLink resolveOne(RawLink link, Set<String> allPaths) {
         String target = normalise(link.target());
         if (target.isEmpty()) {
-            return new ResolvedLink(link, LinkState.RESOLVED, List.of());
+            // [[#Heading]] points into the same note; [[|alias]] and [[ ]] point nowhere.
+            LinkState state = link.heading() != null ? LinkState.RESOLVED : LinkState.DEAD;
+            return new ResolvedLink(link, state, List.of());
         }
+        // Obsidian behaviour: a match on the whole path (e.g. a note in the vault root) wins over suffix matches.
         List<String> exact = allPaths.stream()
                 .filter(p -> matches(p, target, true))
                 .sorted()
@@ -47,7 +51,7 @@ public final class LinkResolver {
     }
 
     private static String normalise(String value) {
-        String v = value.replace('\\', '/').strip().toLowerCase(Locale.ROOT);
+        String v = Normalizer.normalize(value, Normalizer.Form.NFC).replace('\\', '/').strip().toLowerCase(Locale.ROOT);
         return v.startsWith("/") ? v.substring(1) : v;
     }
 
