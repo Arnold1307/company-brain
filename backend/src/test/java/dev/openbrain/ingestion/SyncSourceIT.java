@@ -1,5 +1,6 @@
 package dev.openbrain.ingestion;
 
+import dev.openbrain.identity.AccessScope;
 import static dev.openbrain.identity.AccessScopeTestSupport.scopeOf;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -241,10 +242,17 @@ class SyncSourceIT extends SyncTestBase {
 
     @Test
     void contributedNotesRespectTheScope() {
-        assertThat(getStatus.read(scopeOf(shop)).notes()).extracting(n -> n.area()).containsExactly("Suche");
-        assertThat(getStatus.read(scopeOf(shop, vault)).notes())
-                .extracting(n -> n.area())
-                .containsExactly("Suche", "Embeddings");
+        // The drift budget note is a system-wide counter with no source content, so it is shown to everyone.
+        // Only source-derived notes must follow the scope.
+        assertThat(sourceNotes(scopeOf(shop))).containsExactly("Suche");
+        assertThat(sourceNotes(scopeOf(shop, vault))).containsExactly("Suche", "Embeddings");
+    }
+
+    private java.util.List<String> sourceNotes(AccessScope scope) {
+        return getStatus.read(scope).notes().stream()
+                .map(n -> n.area())
+                .filter(area -> !"drift".equals(area))
+                .toList();
     }
 
     private static CommitSha headOf(SyncTestRemote remote) throws Exception {

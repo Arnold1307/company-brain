@@ -305,7 +305,7 @@ class JobQueueIT extends PostgresTestBase {
     void runningJobsAreRequeuedOnStartup() {
         jdbc.update("""
                 insert into job (type, idempotency_key, payload, status, priority, attempts, not_before, created_at, updated_at)
-                values ('sync', 'r1', '{"id":"r1"}', 'RUNNING', 0, 1, now(), now(), now())
+                values ('test-sync', 'r1', '{"id":"r1"}', 'RUNNING', 0, 1, now(), now(), now())
                 """);
         int n = queue.requeueInterrupted();
         assertThat(n).isEqualTo(1);
@@ -320,7 +320,7 @@ class JobQueueIT extends PostgresTestBase {
     void interruptedJobWithNoAttemptsLeftFailsForGood() {
         jdbc.update("""
                 insert into job (type, idempotency_key, payload, status, priority, attempts, not_before, created_at, updated_at)
-                values ('sync', 'r2', '{"id":"r2"}', 'RUNNING', 0, 5, now(), now(), now())
+                values ('test-sync', 'r2', '{"id":"r2"}', 'RUNNING', 0, 5, now(), now(), now())
                 """);
         queue.requeueInterrupted();
         assertThat(status()).isEqualTo("FAILED");
