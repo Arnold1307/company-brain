@@ -23,6 +23,9 @@ public interface GitRepositoryReader {
     /** Commits of the fetched branch that touched the path, newest first, not older than {@code since}. */
     List<FileCommit> history(ProjectSource source, String branch, String path, Instant since);
 
+    /** Reads one configured documentation file at an already fetched commit. */
+    Optional<String> readFile(ProjectSource source, CommitSha commit, String path);
+
     /** Paths that differ between two fetched commits. */
     List<String> changedPaths(ProjectSource source, CommitSha a, CommitSha b);
 

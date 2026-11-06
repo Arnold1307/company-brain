@@ -5,8 +5,11 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 /** A bare "GitLab" repository plus a working copy that pushes to it; the default branch is {@code main}. */
 final class SyncTestRemote {
@@ -33,11 +36,20 @@ final class SyncTestRemote {
     }
 
     SyncTestRemote commit(String path, String content) throws Exception {
+        return commit(path, content, null);
+    }
+
+    SyncTestRemote commit(String path, String content, @Nullable Instant at) throws Exception {
         Path file = work.resolve(path);
         Files.createDirectories(file.getParent());
         Files.writeString(file, content, StandardCharsets.UTF_8);
         git(work, "add", "-A");
-        git(work, "commit", "-m", "change " + (++n));
+        String message = "change " + (++n);
+        if (at == null) {
+            git(work, "commit", "-m", message);
+        } else {
+            git(work, Map.of("GIT_AUTHOR_DATE", at.toString(), "GIT_COMMITTER_DATE", at.toString()), "commit", "-m", message);
+        }
         git(work, "push", "origin", "main");
         return this;
     }
@@ -52,6 +64,19 @@ final class SyncTestRemote {
     /** Creates or moves the branch to the current head of {@code main}. */
     SyncTestRemote publish(String branch) throws Exception {
         git(work, "push", "--force", "origin", "main:refs/heads/" + branch);
+        return this;
+    }
+
+    SyncTestRemote commitOnBranch(String targetBranch, String path, String content) throws Exception {
+        String workBranch = "task-test-" + targetBranch;
+        git(work, "checkout", "-b", workBranch);
+        Path file = work.resolve(path);
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, content, StandardCharsets.UTF_8);
+        git(work, "add", "-A");
+        git(work, "commit", "-m", "hotfix " + (++n));
+        git(work, "push", "origin", "HEAD:refs/heads/" + targetBranch);
+        git(work, "checkout", "main");
         return this;
     }
 
@@ -72,10 +97,16 @@ final class SyncTestRemote {
     }
 
     private static String git(Path dir, String... args) throws IOException, InterruptedException {
+        return git(dir, Map.of(), args);
+    }
+
+    private static String git(Path dir, Map<String, String> environment, String... args) throws IOException, InterruptedException {
         List<String> cmd = new ArrayList<>(List.of(
                 "git", "-c", "user.name=Tester", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"));
         cmd.addAll(List.of(args));
-        Process p = new ProcessBuilder(cmd).directory(dir.toFile()).redirectErrorStream(true).start();
+        ProcessBuilder builder = new ProcessBuilder(cmd).directory(dir.toFile()).redirectErrorStream(true);
+        builder.environment().putAll(environment);
+        Process p = builder.start();
         String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         if (p.waitFor() != 0) {
             throw new IllegalStateException("git " + String.join(" ", args) + " failed: " + out);
