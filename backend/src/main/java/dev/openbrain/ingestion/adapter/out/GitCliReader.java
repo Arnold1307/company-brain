@@ -1,0 +1,233 @@
+package dev.openbrain.ingestion.adapter.out;
+
+import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.ProjectSource;
+import dev.openbrain.catalog.SourceRef;
+import dev.openbrain.ingestion.CommitSha;
+import dev.openbrain.ingestion.FileCommit;
+import dev.openbrain.ingestion.RepoFile;
+import dev.openbrain.ingestion.application.port.GitRepositoryReader;
+import dev.openbrain.platform.GitProcess;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Function;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+/**
+ * Reads documentation through partial clones ({@code --filter=blob:none --no-checkout --sparse}) under
+ * {@code <dataDir>/clones/<sourceId>}. Only the blobs of the configured documentation files are ever fetched.
+ */
+@Component
+public class GitCliReader implements GitRepositoryReader {
+
+    private static final Pattern BRANCH = Pattern.compile("[A-Za-z0-9_][A-Za-z0-9._/-]*");
+    private static final String SEP = "\u001f";
+    private static final String LOG_FORMAT = "--format=%H" + SEP + "%aI" + SEP + "%an" + SEP + "%s";
+
+    private final Path clonesRoot;
+    private final GitProcess git;
+    private final Function<SourceRef, String> remoteUrl;
+    private final Optional<String> token;
+
+    @Autowired
+    GitCliReader(Catalog catalog, GitProcess git, @Value("${open-brain.data-dir:./data}") String dataDir) {
+        this(
+                Path.of(dataDir),
+                git,
+                ref -> trimSlash(catalog.gitlab().baseUrl()) + "/" + ref.project() + ".git",
+                Optional.ofNullable(catalog.gitlab().serviceToken()).filter(t -> !t.isBlank()));
+    }
+
+    /** @param remoteUrl the clone URL of a source; it must not contain credentials */
+    public GitCliReader(Path dataDir, GitProcess git, Function<SourceRef, String> remoteUrl, Optional<String> token) {
+        this.clonesRoot = dataDir.resolve("clones");
+        this.git = git;
+        this.remoteUrl = remoteUrl;
+        this.token = token;
+    }
+
+    @Override
+    public synchronized Optional<CommitSha> fetch(ProjectSource source, String branch) {
+        requireBranch(branch);
+        Path dir = ensureClone(source);
+        String heads = git.run(dir, token, List.of("ls-remote", "--heads", "origin", "refs/heads/" + branch), Map.of());
+        if (heads.isBlank()) {
+            return Optional.empty();
+        }
+        String local = "refs/remotes/origin/" + branch;
+        git.run(
+                dir,
+                token,
+                List.of("fetch", "--filter=blob:none", "--no-tags", "--force", "origin",
+                        "+refs/heads/" + branch + ":" + local),
+                Map.of());
+        return Optional.of(new CommitSha(git.run(dir, Optional.empty(), List.of("rev-parse", local), Map.of()).strip()));
+    }
+
+    @Override
+    public List<RepoFile> readDocs(ProjectSource source, CommitSha commit) {
+        Path dir = repoDir(source);
+        List<Pattern> matchers = docPatterns(source).stream().map(GitCliReader::globToRegex).toList();
+        String listing = git.run(dir, Optional.empty(), List.of("ls-tree", "-r", "-z", "--name-only", commit.value()), Map.of());
+        List<RepoFile> files = new ArrayList<>();
+        for (String path : listing.split("\0")) {
+            if (path.isEmpty() || matchers.stream().noneMatch(m -> m.matcher(path).matches())) {
+                continue;
+            }
+            // the blob is fetched on demand here (the promisor remote needs the token)
+            String content = git.run(dir, token, List.of("show", commit.value() + ":" + path), Map.of());
+            String[] meta = lastCommitOf(dir, commit.value(), path);
+            files.add(new RepoFile(
+                    path, content, new CommitSha(meta[0]), OffsetDateTime.parse(meta[1]).toInstant(), meta[2]));
+        }
+        return files;
+    }
+
+    @Override
+    public List<FileCommit> history(ProjectSource source, String branch, String path, Instant since) {
+        requireBranch(branch);
+        String out = git.run(
+                repoDir(source),
+                Optional.empty(),
+                List.of("log", "refs/remotes/origin/" + branch, LOG_FORMAT, "--", ":(literal)" + path),
+                Map.of());
+        List<FileCommit> commits = new ArrayList<>();
+        for (String line : out.split("\n")) {
+            if (line.isBlank()) {
+                continue;
+            }
+            String[] f = line.split(SEP, 4);
+            Instant at = OffsetDateTime.parse(f[1]).toInstant();
+            if (!at.isBefore(since)) {
+                commits.add(new FileCommit(new CommitSha(f[0]), at, f[2], f.length > 3 ? f[3] : ""));
+            }
+        }
+        return commits;
+    }
+
+    @Override
+    public List<String> changedPaths(ProjectSource source, CommitSha a, CommitSha b) {
+        String out = git.run(
+                repoDir(source),
+                Optional.empty(),
+                List.of("diff", "--name-only", "--no-renames", "-z", a.value(), b.value()),
+                Map.of());
+        return Stream.of(out.split("\0")).filter(p -> !p.isEmpty()).toList();
+    }
+
+    @Override
+    public int commitsSince(ProjectSource source, String branch, CommitSha from) {
+        requireBranch(branch);
+        String out = git.run(
+                repoDir(source),
+                Optional.empty(),
+                List.of("rev-list", "--count", from.value() + "..refs/remotes/origin/" + branch),
+                Map.of());
+        return Integer.parseInt(out.strip());
+    }
+
+    private String[] lastCommitOf(Path dir, String commit, String path) {
+        String out = git.run(
+                dir,
+                Optional.empty(),
+                List.of("log", "-1", "--format=%H" + SEP + "%aI" + SEP + "%an", commit, "--", ":(literal)" + path),
+                Map.of());
+        return out.strip().split(SEP, 3);
+    }
+
+    private Path repoDir(ProjectSource source) {
+        return clonesRoot.resolve(Long.toString(source.ref().id().value()));
+    }
+
+    private Path ensureClone(ProjectSource source) {
+        Path dir = repoDir(source);
+        try {
+            if (!Files.isDirectory(dir.resolve(".git"))) {
+                deleteRecursively(dir);
+                Files.createDirectories(clonesRoot);
+                git.run(
+                        clonesRoot,
+                        token,
+                        List.of("clone", "--filter=blob:none", "--no-checkout", "--sparse", "--no-tags",
+                                remoteUrl.apply(source.ref()), dir.getFileName().toString()),
+                        Map.of());
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        List<String> setArgs = new ArrayList<>(List.of("sparse-checkout", "set", "--no-cone"));
+        docPatterns(source).stream().map(p -> p.startsWith("/") ? p : "/" + p).forEach(setArgs::add);
+        git.run(dir, Optional.empty(), setArgs, Map.of());
+        return dir;
+    }
+
+    /** Readme, changelog and the docs patterns of the configuration. */
+    private static List<String> docPatterns(ProjectSource source) {
+        LinkedHashSet<String> patterns = new LinkedHashSet<>();
+        for (String p : Stream.concat(Stream.of(source.readme(), source.changelog()), source.docs().stream()).toList()) {
+            if (p != null && !p.isBlank()) {
+                patterns.add(p);
+            }
+        }
+        return List.copyOf(patterns);
+    }
+
+    /** {@code **}/ matches zero or more directories, {@code *} and {@code ?} stay inside one path segment. */
+    static Pattern globToRegex(String glob) {
+        String g = glob.startsWith("/") ? glob.substring(1) : glob;
+        if (g.endsWith("/")) {
+            g = g + "**";
+        }
+        StringBuilder regex = new StringBuilder();
+        for (int i = 0; i < g.length(); i++) {
+            char c = g.charAt(i);
+            if (c == '*' && i + 1 < g.length() && g.charAt(i + 1) == '*') {
+                boolean slashFollows = i + 2 < g.length() && g.charAt(i + 2) == '/';
+                regex.append(slashFollows ? "(?:.*/)?" : ".*");
+                i += slashFollows ? 2 : 1;
+            } else if (c == '*') {
+                regex.append("[^/]*");
+            } else if (c == '?') {
+                regex.append("[^/]");
+            } else {
+                regex.append(Pattern.quote(String.valueOf(c)));
+            }
+        }
+        return Pattern.compile(regex.toString());
+    }
+
+    private static void requireBranch(String branch) {
+        if (branch == null || !BRANCH.matcher(branch).matches() || branch.contains("..")) {
+            throw new IllegalArgumentException("invalid branch name");
+        }
+    }
+
+    private static String trimSlash(String url) {
+        return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
+    }
+
+    private static void deleteRecursively(Path dir) throws IOException {
+        if (Files.exists(dir)) {
+            try (Stream<Path> walk = Files.walk(dir)) {
+                for (Path p : walk.sorted(Comparator.reverseOrder()).toList()) {
+                    p.toFile().setWritable(true);
+                    Files.delete(p);
+                }
+            }
+        }
+    }
+}

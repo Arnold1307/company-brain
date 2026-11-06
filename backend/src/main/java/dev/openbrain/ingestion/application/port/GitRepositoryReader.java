@@ -1,0 +1,28 @@
+package dev.openbrain.ingestion.application.port;
+
+import dev.openbrain.catalog.ProjectSource;
+import dev.openbrain.ingestion.CommitSha;
+import dev.openbrain.ingestion.FileCommit;
+import dev.openbrain.ingestion.RepoFile;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+/** Reads the documentation of a project from its GitLab repository. No source code is stored locally. */
+public interface GitRepositoryReader {
+
+    /** Fetches the branch and returns its head; empty if the branch does not exist. */
+    Optional<CommitSha> fetch(ProjectSource source, String branch);
+
+    /** The configured documentation files (readme, changelog, docs) at the commit. */
+    List<RepoFile> readDocs(ProjectSource source, CommitSha commit);
+
+    /** Commits of the fetched branch that touched the path, newest first, not older than {@code since}. */
+    List<FileCommit> history(ProjectSource source, String branch, String path, Instant since);
+
+    /** Paths that differ between two fetched commits. */
+    List<String> changedPaths(ProjectSource source, CommitSha a, CommitSha b);
+
+    /** Number of commits on the fetched branch after {@code from}. */
+    int commitsSince(ProjectSource source, String branch, CommitSha from);
+}
