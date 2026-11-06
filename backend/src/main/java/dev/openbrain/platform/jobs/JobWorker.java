@@ -67,15 +67,27 @@ public class JobWorker implements SmartLifecycle {
             run(job);
             queue.done(job);
         } catch (RetryLater later) {
-            queue.postponed(job, later.at());
+            withoutInterrupt(() -> queue.postponed(job, later.at()));
         } catch (InterruptedException e) {
+            withoutInterrupt(() -> queue.postponed(job, clock.instant()));
             Thread.currentThread().interrupt();
-            queue.postponed(job, clock.instant());
-        } catch (Exception e) {
+        } catch (Exception | Error e) {
             LOG.warn("Job {} ({}) failed on attempt {}", job.id(), job.type(), job.attempts(), e);
-            queue.failed(job, e);
+            withoutInterrupt(() -> queue.failed(job, e));
         }
         return true;
+    }
+
+    /** A pending interrupt would make the JDBC write fail; clear it for the write and restore it afterwards. */
+    private static void withoutInterrupt(Runnable write) {
+        boolean interrupted = Thread.interrupted();
+        try {
+            write.run();
+        } finally {
+            if (interrupted) {
+                Thread.currentThread().interrupt();
+            }
+        }
     }
 
     private <P> void run(JobQueue.Claimed job) throws Exception {
@@ -110,7 +122,7 @@ public class JobWorker implements SmartLifecycle {
                 }
             } catch (InterruptedException e) {
                 return;
-            } catch (RuntimeException e) {
+            } catch (RuntimeException | Error e) {
                 // the database is unreachable or similar: keep the worker alive and try again
                 LOG.error("Job worker could not reach the queue", e);
                 try {

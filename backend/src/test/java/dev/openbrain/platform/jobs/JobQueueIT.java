@@ -190,6 +190,35 @@ class JobQueueIT extends PostgresTestBase {
     }
 
     @Test
+    void failedKeyCanBeEnqueuedAgainAndRunsAgain() {
+        handler.failAlways = true;
+        enqueue("sync", "f");
+        drainWithTimeTravel();
+        assertThat(status()).isEqualTo("FAILED");
+        assertThat(handler.calls).hasSize(5);
+
+        handler.failAlways = false;
+        enqueue("sync", "f");
+        assertThat(status()).isEqualTo("QUEUED");
+        assertThat(attempts()).isZero();
+        drain();
+        assertThat(status()).isEqualTo("DONE");
+        assertThat(handler.calls).hasSize(6);
+    }
+
+    @Test
+    void queuedAndRunningDuplicatesStayNoOps() {
+        enqueue("sync", "q");
+        jdbc.update("update job set last_error = 'keep', attempts = 2");
+        enqueue("sync", "q");
+        assertThat(attempts()).isEqualTo(2);
+        assertThat(lastError()).isEqualTo("keep");
+        jdbc.update("update job set status = 'RUNNING'");
+        enqueue("sync", "q");
+        assertThat(status()).isEqualTo("RUNNING");
+    }
+
+    @Test
     void sameKeyInOtherTypeIsAnotherJob() {
         enqueue("sync", "k");
         enqueue("d", "k");

@@ -39,15 +39,19 @@ public class JobQueue {
     }
 
     /**
-     * Adds a job unless one with the same type and key exists. It runs at {@code notBefore} or later; a higher
-     * {@code priority} runs first.
+     * Adds a job unless one with the same type and key is QUEUED, RUNNING or DONE (those are no-ops). A FAILED one is
+     * queued again with fresh attempts. It runs at {@code notBefore} or later; a higher {@code priority} runs first.
+     * Returns nothing: callers do not need to know whether a job was added.
      */
     public void enqueue(String type, String idempotencyKey, Object payload, Instant notBefore, int priority) {
         OffsetDateTime now = now();
         jdbc.update("""
                 insert into job (type, idempotency_key, payload, status, priority, attempts, not_before, created_at, updated_at)
                 values (?, ?, ?::jsonb, 'QUEUED', ?, 0, ?, ?, ?)
-                on conflict (type, idempotency_key) do nothing
+                on conflict (type, idempotency_key) do update
+                   set status = 'QUEUED', attempts = 0, not_before = excluded.not_before, last_error = null,
+                       updated_at = excluded.updated_at
+                   where job.status = 'FAILED'
                 """,
                 type, idempotencyKey, json.writeValueAsString(payload), priority, utc(notBefore), now, now);
     }
