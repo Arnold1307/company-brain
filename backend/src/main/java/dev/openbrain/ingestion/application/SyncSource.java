@@ -8,7 +8,7 @@ import dev.openbrain.catalog.SourceId;
 import dev.openbrain.catalog.SourceRef;
 import dev.openbrain.catalog.VaultSettings;
 import dev.openbrain.ingestion.RepoFile;
-import dev.openbrain.ingestion.SnapshotActivated;
+import dev.openbrain.ingestion.events.SnapshotActivated;
 import dev.openbrain.ingestion.application.port.GitRepositoryReader;
 import dev.openbrain.ingestion.application.port.SyncStates;
 import dev.openbrain.ingestion.domain.LinkResolver;

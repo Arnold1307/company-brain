@@ -44,6 +44,14 @@ public class FindingJdbcRepository {
     }
 
     public FindingId upsert(NewFinding finding, UserId actor) {
+        return upsert(finding, actor, true);
+    }
+
+    public FindingId upsertSystem(NewFinding finding) {
+        return upsert(finding, null, false);
+    }
+
+    private FindingId upsert(NewFinding finding, @Nullable UserId actor, boolean recordActor) {
         String evidence = writeEvidence(finding.evidence());
         Optional<Long> inserted = jdbc.sql("""
                         insert into drift_finding(type, source_ids, fingerprint, origin, title, text, evidence, change_id)
@@ -65,9 +73,47 @@ public class FindingJdbcRepository {
                 .param("fingerprint", finding.fingerprint().value()).query(Long.class).single());
         if (inserted.isPresent()) jdbc.sql("insert into drift_finding_status_history(finding_id, to_status, actor_id) values (:id, 'OFFEN', :actor)")
                 .param("id", requiredId)
-                .param("actor", actor.value())
+                .param("actor", recordActor ? Objects.requireNonNull(actor).value() : null)
                 .update();
         return new FindingId(requiredId);
+    }
+
+    /** Resolves obsolete automatic documentation-gap findings, but keeps an accepted finding for its live commit. */
+    public void resolveDocGaps(SourceId source, @Nullable String currentFingerprint) {
+        jdbc.sql("""
+                        with candidates as (
+                          select id, status from drift_finding
+                          where type = 'DOKU_NICHT_GEPFLEGT' and source_ids = array[:source]::bigint[]
+                            and status in ('OFFEN', 'IN_BEARBEITUNG', 'AKZEPTIERT')
+                            and (:fingerprint is null or fingerprint <> :fingerprint)
+                        ), changed as (
+                          update drift_finding f set status = 'BEHOBEN', status_reason = 'Dokumentationsstand aktualisiert', updated_at = now()
+                          from candidates c where f.id = c.id
+                          returning f.id, c.status as prior_status
+                        )
+                        insert into drift_finding_status_history(finding_id, from_status, to_status, actor_id, reason)
+                        select id, prior_status, 'BEHOBEN', null, 'Dokumentationsstand aktualisiert' from changed
+                        """)
+                .param("source", source.value())
+                .param("fingerprint", currentFingerprint)
+                .update();
+    }
+
+    /** A previously resolved documentation gap becomes actionable again if that live commit is observed again. */
+    public void reopenDocGap(SourceId source, String fingerprint) {
+        jdbc.sql("""
+                        with changed as (
+                          update drift_finding set status = 'OFFEN', status_reason = null, updated_at = now()
+                          where type = 'DOKU_NICHT_GEPFLEGT' and source_ids = array[:source]::bigint[]
+                            and fingerprint = :fingerprint and status = 'BEHOBEN'
+                          returning id
+                        )
+                        insert into drift_finding_status_history(finding_id, from_status, to_status, actor_id, reason)
+                        select id, 'BEHOBEN', 'OFFEN', null, 'Dokumentationslücke erneut festgestellt' from changed
+                        """)
+                .param("source", source.value())
+                .param("fingerprint", fingerprint)
+                .update();
     }
 
     public boolean changeStatus(FindingId id, AccessScope scope, FindingStatus status, UserId actor, @Nullable String reason) {

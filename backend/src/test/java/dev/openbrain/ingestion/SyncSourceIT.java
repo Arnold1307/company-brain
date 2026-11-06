@@ -12,6 +12,7 @@ import dev.openbrain.ingestion.application.ReconcileAll;
 import dev.openbrain.ingestion.application.RecoverInterruptedSyncs;
 import dev.openbrain.ingestion.application.StatusView;
 import dev.openbrain.ingestion.application.SyncSource;
+import dev.openbrain.ingestion.events.SnapshotActivated;
 import dev.openbrain.knowledge.SnapshotId;
 import java.io.IOException;
 import java.nio.file.Files;

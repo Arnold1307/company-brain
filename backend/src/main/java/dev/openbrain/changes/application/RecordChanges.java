@@ -17,7 +17,7 @@ import dev.openbrain.changes.domain.Structured;
 import dev.openbrain.catalog.SourceRef;
 import dev.openbrain.ingestion.FileCommit;
 import dev.openbrain.ingestion.RepoFile;
-import dev.openbrain.ingestion.SnapshotActivated;
+import dev.openbrain.ingestion.events.SnapshotActivated;
 import dev.openbrain.ingestion.application.port.GitRepositoryReader;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
