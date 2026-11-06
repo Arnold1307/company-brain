@@ -3,6 +3,7 @@ package dev.openbrain.knowledge;
 import dev.openbrain.catalog.CommitSha;
 import dev.openbrain.catalog.RefKind;
 import dev.openbrain.catalog.SourceId;
+import java.util.Optional;
 
 /**
  * Writes snapshots of a source. A snapshot is invisible to every reader until {@link #activate}; activation replaces
@@ -31,4 +32,13 @@ public interface KnowledgeWriter {
 
     /** Marks a snapshot still being built as failed, drops its documents and keeps the reason for the status page. */
     void markFailed(SnapshotId snapshot, String reason);
+
+    /** The commit of the active snapshot of the source and ref; empty when none has been activated yet. */
+    Optional<CommitSha> activeCommit(SourceId source, RefKind ref);
+
+    /**
+     * Startup recovery: every snapshot still BUILDING belongs to a process that died. Marks them failed with the
+     * reason and drops their documents; active snapshots are never touched. Returns the number marked failed.
+     */
+    int failInterruptedBuilds(String reason);
 }

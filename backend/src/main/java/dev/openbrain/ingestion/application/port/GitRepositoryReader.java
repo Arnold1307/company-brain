@@ -14,6 +14,9 @@ public interface GitRepositoryReader {
     /** Fetches the branch and returns its head; empty if the branch does not exist. */
     Optional<CommitSha> fetch(ProjectSource source, String branch);
 
+    /** True when the repository has at least one branch; false for a repository nobody has pushed to yet. */
+    boolean hasBranches(ProjectSource source);
+
     /** The configured documentation files (readme, changelog, docs) at the commit. */
     List<RepoFile> readDocs(ProjectSource source, CommitSha commit);
 
