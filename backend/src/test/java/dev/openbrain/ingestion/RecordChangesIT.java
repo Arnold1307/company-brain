@@ -13,6 +13,7 @@ import java.time.Instant;
 import java.time.Duration;
 import java.util.List;
 import dev.openbrain.ingestion.application.SyncSource;
+import dev.openbrain.ingestion.events.SnapshotActivated;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

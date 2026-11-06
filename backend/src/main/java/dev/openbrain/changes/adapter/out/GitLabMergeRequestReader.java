@@ -1,0 +1,65 @@
+package dev.openbrain.changes.adapter.out;
+
+import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.ProjectSource;
+import dev.openbrain.changes.application.port.OpenLiveMergeRequests;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Uses the configured service token only for a bounded, read-only GitLab MR query. */
+@Component
+public class GitLabMergeRequestReader implements OpenLiveMergeRequests {
+    private final String apiBase;
+    private final String token;
+    private final JsonMapper json;
+    private final HttpClient http;
+
+    @Autowired
+    public GitLabMergeRequestReader(Catalog catalog, JsonMapper json) {
+        this(catalog.gitlab().baseUrl(), catalog.gitlab().serviceToken(), json);
+    }
+
+    GitLabMergeRequestReader(String baseUrl, String token, JsonMapper json) {
+        this.apiBase = stripSlash(baseUrl) + "/api/v4";
+        this.token = token;
+        this.json = json;
+        this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5))
+                .followRedirects(HttpClient.Redirect.NEVER).build();
+    }
+
+    @Override
+    public boolean hasOpen(ProjectSource project) {
+        if (token == null || token.isBlank()) return false;
+        String encodedPath = encode(project.ref().project());
+        String targetBranch = encode(project.liveBranch());
+        URI uri = URI.create(apiBase + "/projects/" + encodedPath
+                + "/merge_requests?state=opened&target_branch=" + targetBranch + "&per_page=1");
+        HttpRequest request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(10))
+                .header("PRIVATE-TOKEN", token).header("Accept", "application/json").GET().build();
+        try {
+            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 200 || response.body().length() > 1024 * 1024) return false;
+            JsonNode body = json.readTree(response.body());
+            return body.isArray() && !body.isEmpty();
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private static String stripSlash(String value) {
+        return value.endsWith("/") ? value.substring(0, value.length() - 1) : value;
+    }
+
+    private static String encode(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
+    }
+}
