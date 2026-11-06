@@ -93,6 +93,14 @@ class LoadCatalogTest {
     }
 
     @Test
+    void rejectsGitlabBaseUrlWithCredentials() {
+        assertThatThrownBy(() -> load("url-with-credentials.yaml"))
+                .hasMessageContaining("gitlab.baseUrl")
+                .hasMessageContaining("credentials")
+                .satisfies(e -> assertThat(e.getMessage()).doesNotContain("s3cret"));
+    }
+
+    @Test
     void rejectsMalformedYaml() {
         assertThatThrownBy(() -> load("malformed.yaml")).hasMessageContaining("Cannot parse");
     }

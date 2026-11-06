@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,7 +30,7 @@ class GitCliReaderIT {
 
     @TempDir Path tmp;
     TestRepo repo;
-    GitProcess process;
+    RecordingGitProcess process;
     GitCliReader reader;
     ProjectSource cfg;
     Path dataDir;
@@ -38,7 +39,7 @@ class GitCliReaderIT {
     void setUp() throws Exception {
         repo = new TestRepo(tmp.resolve("remote.git"), tmp.resolve("work"));
         dataDir = tmp.resolve("data");
-        process = new GitProcess();
+        process = new RecordingGitProcess();
         reader = new GitCliReader(dataDir, process, ref -> repo.bare.toUri().toString(), Optional.of(TOKEN));
         cfg = new ProjectSource(
                 new SourceRef(new SourceId(7), SourceKind.PROJECT, "shop/backend"),
@@ -87,11 +88,10 @@ class GitCliReaderIT {
                             .filter(p -> !cloneDir().resolve(".git").equals(p) && !p.startsWith(cloneDir().resolve(".git"))))
                     .isEmpty();
         }
+        String secretBlob = TestRepo.git(repo.work, "rev-parse", "HEAD:src/Secret.java").trim();
         String missing = process.run(
                 cloneDir(), Optional.empty(), List.of("rev-list", "--objects", "--missing=print", "--all"), Map.of());
-        assertThat(missing.lines().filter(l -> l.startsWith("?")).count())
-                .as("the source blob stays missing in the partial clone")
-                .isPositive();
+        assertThat(missing.lines()).as("the source blob stays missing in the partial clone").contains("?" + secretBlob);
     }
 
     @Test
@@ -161,6 +161,60 @@ class GitCliReaderIT {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
+    @Test
+    void gitProcessRefusesWriteBypassThroughOptions() {
+        for (List<String> args : List.of(
+                List.of("-c", "alias.x=push x", "x"),
+                List.of("--config-env", "alias.x=SOME_ENV", "x"),
+                List.of("--config-env=alias.x=SOME_ENV", "x"),
+                List.of("-c", "alias.fetch=push", "fetch"),
+                List.of("status"),
+                List.of("pull"),
+                List.of("remote", "add", "x", "y"))) {
+            assertThatThrownBy(() -> process.run(tmp, Optional.empty(), args, Map.of()))
+                    .as(args.toString())
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    @Test
+    void hangingGitIsKilledAfterTheLimitAndTheLockIsReleased() {
+        GitProcess hanging = new GitProcess(
+                List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                        "-cp", System.getProperty("java.class.path"), HangingGit.class.getName()),
+                Duration.ofSeconds(2));
+        GitCliReader stuck = new GitCliReader(dataDir, hanging, ref -> "file:///nowhere", Optional.of(TOKEN));
+        for (int attempt = 0; attempt < 2; attempt++) {
+            long start = System.nanoTime();
+            assertThatThrownBy(() -> stuck.fetch(cfg, "develop"))
+                    .isInstanceOf(GitProcess.GitFailedException.class)
+                    .hasMessageContaining("timed out")
+                    .satisfies(e -> assertThat(e.getMessage()).doesNotContain(TOKEN));
+            assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(20));
+        }
+    }
+
+    /** Stands in for git: prints nothing, never ends, and keeps stdout open. */
+    public static final class HangingGit {
+        public static void main(String[] args) throws Exception {
+            Thread.sleep(120_000);
+        }
+    }
+
+    /** Keeps the arguments for the token assertions; production code keeps nothing. */
+    static final class RecordingGitProcess extends GitProcess {
+        private final List<String> recorded = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+        @Override
+        protected void onCommand(List<String> command) {
+            recorded.addAll(command);
+        }
+
+        List<String> recordedArgs() {
+            return List.copyOf(recorded);
+        }
+    }
+
     /** A bare remote plus a working repository that pushes to it. */
     static final class TestRepo {
         final Path bare;
@@ -204,7 +258,7 @@ class GitCliReaderIT {
             return new CommitSha(git(work, "rev-parse", "HEAD").trim());
         }
 
-        private static String git(Path dir, String... args) throws IOException, InterruptedException {
+        static String git(Path dir, String... args) throws IOException, InterruptedException {
             List<String> cmd = new ArrayList<>(List.of(
                     "git", "-c", "user.name=Tester", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"));
             cmd.addAll(List.of(args));
