@@ -1,7 +1,7 @@
 package dev.openbrain.ingestion.application.port;
 
+import dev.openbrain.catalog.CommitSha;
 import dev.openbrain.catalog.ProjectSource;
-import dev.openbrain.ingestion.CommitSha;
 import dev.openbrain.ingestion.FileCommit;
 import dev.openbrain.ingestion.RepoFile;
 import java.time.Instant;
