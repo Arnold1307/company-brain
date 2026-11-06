@@ -43,6 +43,21 @@ class SpringAiGatewaysIT {
                 .isInstanceOf(AiUnavailableException.class);
     }
 
+    @Test void dataBelowMarkerIsSentAsUserMessage() {
+        server.stubFor(post(urlEqualTo("/v1/chat/completions")).willReturn(okJson("""
+                {"id":"1","object":"chat.completion","created":1,"model":"chat-test","choices":[{"index":0,
+                "message":{"role":"assistant","content":"{\\"value\\":\\"ok\\"}"},"finish_reason":"stop"}]}
+                """)));
+        var chat = new SpringAiChatGateway(settings(), new PromptLibrary());
+        var prompt = new PromptRef("split", "Rules only.\n" + PromptLibrary.USER_DATA_MARKER + "\n<data>{{data}}</data>");
+        assertThat(chat.structured(prompt, Map.of("data", "untrusted"), Answer.class).value()).isEqualTo("ok");
+        server.verify(postRequestedFor(urlEqualTo("/v1/chat/completions"))
+                .withRequestBody(matchingJsonPath("$.messages[0].role", equalTo("system")))
+                .withRequestBody(matchingJsonPath("$.messages[0].content", notContaining("untrusted")))
+                .withRequestBody(matchingJsonPath("$.messages[1].role", equalTo("user")))
+                .withRequestBody(matchingJsonPath("$.messages[1].content", containing("<data>untrusted</data>"))));
+    }
+
     @Test void errorMessageDoesNotContainKey() {
         server.stubFor(post(urlEqualTo("/v1/embeddings")).willReturn(serverError()));
         var gateway = new SpringAiEmbeddingGateway(settings());

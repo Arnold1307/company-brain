@@ -33,8 +33,11 @@ public final class SpringAiChatGateway implements ChatModelGateway {
     @Override
     public <T> T structured(PromptRef ref, Map<String, Object> vars, Class<T> type) {
         try {
-            String rendered = prompts.render(ref, vars) + "\n\nGib ausschließlich ein JSON-Objekt zurück.";
-            var response = model.call(new Prompt(new SystemMessage(rendered)));
+            PromptLibrary.Rendered rendered = prompts.renderMessages(ref, vars);
+            List<Message> messages = new ArrayList<>();
+            messages.add(new SystemMessage(rendered.instructions() + "\n\nGib ausschließlich ein JSON-Objekt zurück."));
+            if (!rendered.userData().isEmpty()) messages.add(new UserMessage(rendered.userData()));
+            var response = model.call(new Prompt(messages));
             var result = response == null ? null : response.getResult();
             var output = result == null ? null : result.getOutput();
             String text = output == null ? null : output.getText();

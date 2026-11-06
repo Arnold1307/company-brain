@@ -1,4 +1,4 @@
-package dev.openbrain.knowledge;
+package dev.openbrain.drift;
 
 import static dev.openbrain.identity.AccessScopeTestSupport.scopeOf;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -12,6 +12,10 @@ import dev.openbrain.changes.domain.ChangelogEntry;
 import dev.openbrain.drift.application.ChangeSubject;
 import dev.openbrain.drift.application.FindCandidates;
 import dev.openbrain.identity.AccessScope;
+import dev.openbrain.knowledge.DocumentInput;
+import dev.openbrain.knowledge.DocumentType;
+import dev.openbrain.knowledge.KnowledgeWriter;
+import dev.openbrain.knowledge.SectionInput;
 import dev.openbrain.knowledge.application.port.KnowledgeStore;
 import dev.openbrain.knowledge.application.SearchKnowledge;
 import java.time.Instant;
@@ -67,6 +71,17 @@ class FindCandidatesIT extends PostgresTestBase {
         var result = new FindCandidates(withoutPaths, store, search).forChange(scopeOf(project, vault), change("Retourenfrist"));
         assertThat(result.mapped()).isFalse();
         assertThat(result.searchedPaths()).containsExactly("**");
+    }
+
+    @Test void unmappedProjectStillGetsRelevantContradictionCandidates() {
+        var withoutPaths = new Catalog(catalog.vault(), catalog.vaultSettings(), catalog.projects().stream()
+                .map(p -> new dev.openbrain.catalog.ProjectSource(p.ref(), p.displayName(), p.developBranch(), p.liveBranch(),
+                        p.changelog(), p.readme(), p.docs(), List.of(), p.driftIgnorePaths())).toList(),
+                catalog.ai(), catalog.gitlab(), catalog.auth());
+        addVault("wissen/allgemein.md", Map.of(), "Retourenfrist beträgt vierzehn Tage");
+        var result = new FindCandidates(withoutPaths, store, search).forChange(scopeOf(project, vault), change("Retourenfrist"));
+        assertThat(result.mapped()).isFalse();
+        assertThat(result.candidates()).extracting(c -> c.hit().path()).containsExactly("wissen/allgemein.md");
     }
 
     @Test void refusesCandidateSearchWhenVaultIsUnreadable() {

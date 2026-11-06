@@ -95,7 +95,7 @@ public class CheckDrift {
             try {
                 verdict = analyzer.compare(new ChangeSubject(change.id(), change.source(), change.kind(), change.ref(),
                         change.commit(), change.path(), change.text(), change.category(), candidateSet.mapped()),
-                        candidateSet.candidates());
+                        candidateSet);
             } catch (AiUnavailableException unavailable) {
                 throw new RetryLater(clock.instant().plus(Duration.ofMinutes(10)));
             }
