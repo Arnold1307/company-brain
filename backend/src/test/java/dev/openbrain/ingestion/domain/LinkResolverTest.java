@@ -55,4 +55,31 @@ class LinkResolverTest {
         assertThat(r.state()).isEqualTo(LinkState.RESOLVED);
         assertThat(r.targetPaths()).isEqualTo(List.of());
     }
+
+    @Test
+    void nfdFileNameMatchesNfcLink() {
+        var nfd = java.text.Normalizer.normalize("x/Rückgabe.md", java.text.Normalizer.Form.NFD);
+        var r = resolve("[[Rückgabe]]", nfd);
+        assertThat(r.state()).isEqualTo(LinkState.RESOLVED);
+        assertThat(r.targetPaths()).containsExactly(nfd);
+    }
+
+    @Test
+    void nfcFileNameMatchesNfdLink() {
+        var nfdLink = java.text.Normalizer.normalize("[[Rückgabe]]", java.text.Normalizer.Form.NFD);
+        assertThat(resolve(nfdLink, "x/Rückgabe.md").state()).isEqualTo(LinkState.RESOLVED);
+    }
+
+    @Test
+    void emptyOrAliasOnlyTargetIsDead() {
+        assertThat(resolve("[[|alias]]", "a.md").state()).isEqualTo(LinkState.DEAD);
+        assertThat(resolve("[[ ]]", "a.md").state()).isEqualTo(LinkState.DEAD);
+    }
+
+    @Test
+    void rootFileWinsOverSameNamedFileInFolder() {
+        var r = resolve("[[Versand]]", "Versand.md", "a/Versand.md");
+        assertThat(r.state()).isEqualTo(LinkState.RESOLVED);
+        assertThat(r.targetPaths()).containsExactly("Versand.md");
+    }
 }

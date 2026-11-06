@@ -99,4 +99,16 @@ class MarkdownParserTest {
         var s = parse("n.md", "Intro\n# A\nx").sections();
         assertThat(s).extracting(Section::headingPath).containsExactly(List.of(), List.of("A"));
     }
+
+    @Test
+    void sectionHashIgnoresBlankLineRuns() {
+        var a = parse("n.md", "# A\nfoo\n\n\n\nbar").sections().get(0);
+        var b = parse("n.md", "# A\nfoo\n\nbar").sections().get(0);
+        assertThat(a.contentHash()).isEqualTo(b.contentHash());
+    }
+
+    @Test
+    void stripsByteOrderMark() {
+        assertThat(parse("n.md", "﻿---\na: 1\n---\n# T").frontmatter()).containsKey("a");
+    }
 }
