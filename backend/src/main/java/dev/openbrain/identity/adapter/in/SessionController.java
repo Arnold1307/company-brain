@@ -12,6 +12,7 @@ import jakarta.validation.constraints.NotNull;
 import java.time.Clock;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -38,11 +39,17 @@ class SessionController {
     private final SecurityContextRepository contexts = new HttpSessionSecurityContextRepository();
 
     private final Clock clock;
+    private final ClientAddress clientAddress;
 
-    SessionController(SignIn signIn, SignOut signOut, Clock clock) {
+    SessionController(
+            SignIn signIn,
+            SignOut signOut,
+            Clock clock,
+            @Value("${open-brain.server.trusted-proxies:}") List<String> trustedProxies) {
         this.signIn = signIn;
         this.signOut = signOut;
         this.clock = clock;
+        this.clientAddress = new ClientAddress(trustedProxies);
     }
 
     record SignInRequest(@NotNull String email, @NotNull String password) {
@@ -83,7 +90,7 @@ class SessionController {
     @PostMapping
     SessionJson signIn(
             @Valid @RequestBody SignInRequest body, HttpServletRequest request, HttpServletResponse response) {
-        CurrentUser user = signIn.signIn(body.email(), body.password(), request.getRemoteAddr());
+        CurrentUser user = signIn.signIn(body.email(), body.password(), clientAddress.of(request));
         start(user, request, response);
         return SessionJson.of(user);
     }

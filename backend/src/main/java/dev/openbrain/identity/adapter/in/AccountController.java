@@ -3,6 +3,7 @@ package dev.openbrain.identity.adapter.in;
 import dev.openbrain.identity.CurrentUser;
 import dev.openbrain.identity.application.ActivateAccount;
 import dev.openbrain.identity.application.ChangePassword;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -48,8 +49,11 @@ class AccountController {
 
     @PutMapping("/password")
     ResponseEntity<Void> changePassword(
-            CurrentUser user, @Valid @RequestBody ChangePasswordRequest body, HttpSession session) {
+            CurrentUser user, @Valid @RequestBody ChangePasswordRequest body, HttpServletRequest request) {
+        HttpSession session = request.getSession();
         changePassword.change(user, session.getId(), body.currentPassword(), body.newPassword());
+        // The kept session gets a new id: an id that leaked before the change is worthless afterwards.
+        request.changeSessionId();
         return ResponseEntity.noContent().build();
     }
 }

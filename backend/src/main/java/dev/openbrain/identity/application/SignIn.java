@@ -60,6 +60,11 @@ public class SignIn {
             log.record(Kind.SIGN_IN_THROTTLED, null, null);
             throw new IdentityException(Code.TOO_MANY_ATTEMPTS);
         }
+        if (exceedsMaxLength(password)) {
+            // Rejected before normalization and hashing, for every address alike: reveals nothing about the address.
+            log.record(Kind.SIGN_IN_FAILED, null, null);
+            throw new IdentityException(Code.SIGN_IN_FAILED);
+        }
         Optional<Account> found = accounts.findByEmail(Account.normalizeEmail(email));
         String storedHash = found.map(Account::passwordHash).orElse(null);
         String compareWith = storedHash == null ? fixedHash : storedHash;
@@ -84,5 +89,11 @@ public class SignIn {
             throw new IdentityException(Code.SIGN_IN_FAILED);
         }
         return attempt.account().asCurrentUser();
+    }
+
+    /** Raw input over the policy maximum; checked on UTF-16 length first so huge inputs are not even counted. */
+    static boolean exceedsMaxLength(String password) {
+        return password.length() > 2 * PasswordPolicy.MAX_LENGTH
+                || password.codePointCount(0, password.length()) > PasswordPolicy.MAX_LENGTH;
     }
 }

@@ -18,7 +18,8 @@ import org.springframework.transaction.support.TransactionOperations;
 /**
  * Sets the password through a one-time link (invitation or reset). The password is checked before the link is used,
  * so a rejected password does not burn the link. Unknown, used, expired and deactivated links all answer
- * {@code LINK_INVALID}. Every session of the account ends.
+ * {@code LINK_INVALID}. The password is hashed only after the link was found live (no hashing work for junk
+ * tokens); the link is then used up atomically. Every session of the account ends.
  */
 public class ActivateAccount {
 
@@ -57,10 +58,15 @@ public class ActivateAccount {
         if (token.isEmpty() || token.length() > MAX_TOKEN_LENGTH) {
             throw new IdentityException(Code.LINK_INVALID);
         }
-        String hash = hasher.hash(accepted);
+        String tokenHash = LinkToken.hashOf(token);
         Instant now = clock.instant();
+        // Argon2 only for a live link: junk or expired tokens must not cost CPU and memory.
+        if (!accounts.isLinkLive(tokenHash, now)) {
+            throw new IdentityException(Code.LINK_INVALID);
+        }
+        String hash = hasher.hash(accepted);
         tx.executeWithoutResult(status -> {
-            ConsumedLink link = accounts.consumeLink(LinkToken.hashOf(token), now)
+            ConsumedLink link = accounts.consumeLink(tokenHash, now)
                     .orElseThrow(() -> new IdentityException(Code.LINK_INVALID));
             Account account =
                     accounts.lockById(link.user()).orElseThrow(() -> new IdentityException(Code.LINK_INVALID));

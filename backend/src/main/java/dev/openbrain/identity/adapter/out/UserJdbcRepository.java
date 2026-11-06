@@ -131,6 +131,14 @@ class UserJdbcRepository implements AccountRepository, AuthEventLog {
     }
 
     @Override
+    public boolean isLinkLive(String tokenHash, Instant now) {
+        return jdbc.sql("select exists (select 1 from user_token where token_hash = ? and used_at is null and expires_at > ?)")
+                .params(tokenHash, ts(now))
+                .query(Boolean.class)
+                .single();
+    }
+
+    @Override
     public Optional<ConsumedLink> consumeLink(String tokenHash, Instant now) {
         return jdbc.sql("""
                         update user_token set used_at = ?

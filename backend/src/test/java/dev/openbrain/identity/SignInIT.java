@@ -127,6 +127,31 @@ class SignInIT extends IdentityTestBase {
     }
 
     @Test
+    void overlongPasswordFailsLikeAWrongOneWithoutHashing() {
+        Res wrongPassword = signIn("mara@firma.de", "falsch");
+        hasher.reset();
+
+        Res overlong = signIn("mara@firma.de", "x".repeat(257));
+
+        assertThat(overlong.status()).isEqualTo(401);
+        assertThat(overlong.body()).isEqualTo(wrongPassword.body());
+        assertThat(hasher.calls()).isZero();
+        assertThat(signIn("mara@firma.de", PW).status()).isEqualTo(200);
+    }
+
+    @Test
+    void forwardedForIsIgnoredByDefault() {
+        for (int i = 0; i < 20; i++) {
+            Browser spoofing = new Browser(mvc, browser.ip()).forwardedFor("203.0.113." + (i + 1));
+            assertThat(spoofing.signIn("niemand@firma.de", "falsch").status()).isEqualTo(401);
+        }
+
+        Res r = new Browser(mvc, browser.ip()).forwardedFor("198.51.100.7").signIn("mara@firma.de", PW);
+
+        assertThat(r.status()).isEqualTo(429);
+    }
+
+    @Test
     void unknownMailStillHashes() {
         signIn("gibtsnicht@firma.de", "falsch");
 

@@ -150,6 +150,7 @@ final class IdentityTestSupport {
         private final MockMvc mvc;
         private final Map<String, Cookie> cookies = new LinkedHashMap<>();
         private final String ip;
+        private @Nullable String forwardedFor;
 
         Browser(MockMvc mvc) {
             this(mvc, "10.0." + (NEXT_IP.get() / 250) + "." + (NEXT_IP.getAndIncrement() % 250 + 1));
@@ -162,6 +163,12 @@ final class IdentityTestSupport {
 
         String ip() {
             return ip;
+        }
+
+        /** Sends an X-Forwarded-For header, as a client behind (or pretending to be behind) a proxy would. */
+        Browser forwardedFor(String address) {
+            this.forwardedFor = address;
+            return this;
         }
 
         Res get(String path) {
@@ -208,6 +215,9 @@ final class IdentityTestSupport {
                         r.setRemoteAddr(ip);
                         return r;
                     });
+            if (forwardedFor != null) {
+                request.header("X-Forwarded-For", forwardedFor);
+            }
             if (!cookies.isEmpty()) {
                 request.cookie(cookies.values().toArray(Cookie[]::new));
             }
