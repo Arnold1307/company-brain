@@ -1,3 +1,6 @@
 package dev.openbrain.changes;
 
-public record ChangeId(long value) {}
+import com.fasterxml.jackson.annotation.JsonValue;
+
+/** Serialised as a plain number on the wire. */
+public record ChangeId(@JsonValue long value) {}

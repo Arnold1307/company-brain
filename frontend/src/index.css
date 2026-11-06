@@ -59,12 +59,11 @@ h1 { margin-bottom: 10px; font-size: clamp(2rem, 3vw, 2.7rem); } h2 { margin-bot
 .stream-lane-label { fill: var(--soft); font: 600 13px var(--body); }
 .production-line { stroke: var(--drift); stroke-dasharray: 5 5; stroke-width: 2; }
 .production-label { fill: var(--drift); font: 700 10px var(--body); letter-spacing: .12em; }
-.stream-dot { stroke: #fff; stroke-width: 3; transition: r .15s ease; }
-.stream-dot.live { fill: var(--code); } .stream-dot.not-live { fill: var(--wait-f); }
-.knowledge-stream a:focus-visible .stream-dot, .knowledge-stream a:hover .stream-dot { r: 12; }
-.stream-details { display: flex; gap: 10px; padding: 12px; overflow-x: auto; }
-.stream-detail { display: grid; min-width: 180px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; text-decoration: none; }
-.stream-detail small, .change-list small { color: var(--soft); }
+.knowledge-stream-canvas { position: relative; min-width: 760px; }
+.stream-dot-link { position: absolute; width: 18px; height: 18px; border-radius: 50%; border: 3px solid #fff; box-sizing: content-box; transform: translate(-50%, -50%); transition: width .15s ease, height .15s ease; }
+.stream-dot-link.live { background: var(--code); } .stream-dot-link.not-live { background: var(--wait-f); }
+.stream-dot-link:focus-visible, .stream-dot-link:hover { width: 24px; height: 24px; }
+.change-list small { color: var(--soft); }
 .go-live-rail, .go-live-tab, .empty-next-step { padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
 .go-live-hint { padding: 12px 14px; border-radius: 9px; background: var(--wait-tint); color: #704500; font-weight: 700; }
 .empty-next-step { max-width: 540px; }
