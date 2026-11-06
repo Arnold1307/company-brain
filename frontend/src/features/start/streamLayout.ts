@@ -1,0 +1,50 @@
+export type StreamChange = {
+  id: number
+  source: number
+  text: string
+  occurredAt: string
+  stage: 'LIVE' | 'NOT_LIVE'
+  kind: string
+}
+
+export type StreamProject = {
+  id: number
+  name: string
+  liveMergeRequestOpen: boolean
+  readmeFreshness: number
+}
+
+export type StreamWindow = { from: string; to: string }
+export type StreamDot = StreamChange & { x: number; y: number; lane: number; projectName: string }
+export type StreamModel = { width: number; height: number; productionX: number; lanes: Array<{ id: number; name: string; y: number }>; dots: StreamDot[]; lines: never[] }
+
+const WIDTH = 1000
+const LEFT = 180
+const RIGHT = 28
+const TOP = 64
+const LANE_HEIGHT = 100
+
+export function layoutStream(changes: StreamChange[], projects: StreamProject[], window: StreamWindow): StreamModel {
+  const from = Date.parse(window.from)
+  const to = Date.parse(window.to)
+  const range = Math.max(1, to - from)
+  const lanes = projects.map((project, lane) => ({ id: project.id, name: project.name, y: TOP + lane * LANE_HEIGHT }))
+  const laneById = new Map(lanes.map((lane, index) => [lane.id, { ...lane, index }]))
+  const visible = changes.filter((change) => {
+    const time = Date.parse(change.occurredAt)
+    return Number.isFinite(time) && time >= from && time <= to && laneById.has(change.source)
+  }).sort((a, b) => Date.parse(a.occurredAt) - Date.parse(b.occurredAt) || a.id - b.id)
+  const dots = visible.flatMap((change) => {
+    const lane = laneById.get(change.source)
+    if (!lane) return []
+    const fraction = (Date.parse(change.occurredAt) - from) / range
+    return [{ ...change, x: LEFT + fraction * (WIDTH - LEFT - RIGHT), y: lane.y, lane: lane.index, projectName: lane.name }]
+  })
+  const productionX = LEFT + ((Date.now() - from) / range) * (WIDTH - LEFT - RIGHT)
+  return { width: WIDTH, height: TOP * 2 + projects.length * LANE_HEIGHT, productionX: Math.min(WIDTH - RIGHT, Math.max(LEFT, productionX)), lanes, dots, lines: [] }
+}
+
+export function recentWindow(days = 14, now = new Date()): StreamWindow {
+  const to = now.getTime()
+  return { from: new Date(to - days * 86400000).toISOString(), to: new Date(to).toISOString() }
+}

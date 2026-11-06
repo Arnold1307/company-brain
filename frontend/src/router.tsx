@@ -10,6 +10,9 @@ import VaultPage from './features/vault/VaultPage'
 import ProjectList from './features/projects/ProjectList'
 import ProjectPage from './features/projects/ProjectPage'
 import AppShell from './shared/ui/AppShell'
+import StartPage from './features/start/StartPage'
+import ChangesPage from './features/changes/ChangesPage'
+import GoLiveTab from './features/projects/GoLiveTab'
 
 function ProtectedLayout() { return <AppShell><Outlet /></AppShell> }
 const router = createBrowserRouter([
@@ -21,9 +24,12 @@ const router = createBrowserRouter([
     { path: '/profile', element: <ProfilePage /> },
     { path: '/help', element: <HelpPage /> },
     { path: '/admin/users', element: <UsersPage /> },
+    { path: '/', element: <StartPage /> },
+    { path: '/changes', element: <ChangesPage /> },
     { path: '/vault', element: <VaultPage /> },
     { path: '/projects', element: <ProjectList /> },
     { path: '/projects/:id', element: <ProjectPage /> },
+    { path: '/projects/:id/go-live', element: <GoLiveTab /> },
     { path: '/status', element: <StatusPage /> },
     { path: '*', element: <Navigate to="/vault" replace /> },
   ] },
