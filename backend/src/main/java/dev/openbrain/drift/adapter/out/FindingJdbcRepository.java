@@ -111,21 +111,52 @@ public class FindingJdbcRepository {
                 """).param("change", changeId).update();
     }
 
-    /** A previously resolved documentation gap becomes actionable again if that live commit is observed again. */
+    /**
+     * A documentation gap the check itself resolved becomes actionable again, in its former status, when the same live
+     * commit shows code changes without documentation again. A gap whose last status change was made by a person stays
+     * as that person left it.
+     */
     public void reopenDocGap(SourceId source, String fingerprint) {
         jdbc.sql("""
-                        with changed as (
-                          update drift_finding set status = 'OFFEN', status_reason = null, updated_at = now()
-                          where type = 'DOKU_NICHT_GEPFLEGT' and source_ids = array[:source]::bigint[]
-                            and fingerprint = :fingerprint and status = 'BEHOBEN'
-                          returning id
+                        with candidate as (
+                          select f.id, coalesce(last.from_status, 'OFFEN') as restored
+                          from drift_finding f
+                          cross join lateral (
+                            select h.from_status, h.to_status, h.actor_id from drift_finding_status_history h
+                            where h.finding_id = f.id order by h.id desc limit 1
+                          ) last
+                          where f.type = 'DOKU_NICHT_GEPFLEGT' and f.source_ids = array[:source]::bigint[]
+                            and f.fingerprint = :fingerprint and f.status = 'BEHOBEN'
+                            and last.to_status = 'BEHOBEN' and last.actor_id is null
+                        ), changed as (
+                          update drift_finding f set status = c.restored, status_reason = null, updated_at = now()
+                          from candidate c where f.id = c.id
+                          returning f.id, f.status
                         )
                         insert into drift_finding_status_history(finding_id, from_status, to_status, actor_id, reason)
-                        select id, 'BEHOBEN', 'OFFEN', null, 'Dokumentationslücke erneut festgestellt' from changed
+                        select id, 'BEHOBEN', status, null, 'Dokumentationslücke erneut festgestellt' from changed
                         """)
                 .param("source", source.value())
                 .param("fingerprint", fingerprint)
                 .update();
+    }
+
+    /** Counts the open findings per type that are readable and belong to the given project, without a row limit. */
+    public java.util.Map<String, Long> countOpenByType(AccessScope scope, String project) {
+        List<Long> readable = scope.readable().stream().map(SourceId::value).toList();
+        if (readable.isEmpty()) return java.util.Map.of();
+        List<java.util.Map.Entry<String, Long>> rows = jdbc.sql("""
+                        select f.type, count(*) as n from drift_finding f
+                        where f.source_ids <@ :readable and f.status = 'OFFEN'
+                          and exists (select 1 from source s where s.id = any(f.source_ids) and s.gitlab_path = :project)
+                        group by f.type order by f.type
+                        """)
+                .param("readable", new SqlArrayValue("bigint", readable.toArray()))
+                .param("project", project)
+                .query((rs, row) -> java.util.Map.entry(Objects.requireNonNull(rs.getString("type")), rs.getLong("n")))
+                .list();
+        return rows.stream().collect(java.util.stream.Collectors.toUnmodifiableMap(
+                java.util.Map.Entry::getKey, java.util.Map.Entry::getValue));
     }
 
     public boolean changeStatus(FindingId id, AccessScope scope, FindingStatus status, UserId actor, @Nullable String reason) {

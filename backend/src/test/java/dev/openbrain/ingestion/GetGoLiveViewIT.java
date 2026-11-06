@@ -24,6 +24,7 @@ class GetGoLiveViewIT extends SyncTestBase {
 
     @BeforeEach
     void repositories() throws Exception {
+        jdbc.update("delete from drift_finding");
         repo = new SyncTestRemote(tmp, "shop")
                 .commit("README.md", "# Shop\n")
                 .commit("CHANGELOG.md", "## [Unreleased]\n### Added\n- Base\n")
@@ -54,6 +55,17 @@ class GetGoLiveViewIT extends SyncTestBase {
     }
 
     @Test
+    void findingCountsOnlyIncludeOpenFindings() {
+        finding("open-1", "OFFEN");
+        finding("open-2", "OFFEN");
+        finding("resolved", "BEHOBEN");
+        finding("accepted", "AKZEPTIERT");
+        finding("working", "IN_BEARBEITUNG");
+
+        assertThat(getGoLive.get(scopeOf(shop), shop).findingCounts()).containsEntry("WIDERSPRUCH", 2L);
+    }
+
+    @Test
     void foreignProjectIsNotFound() {
         assertThatThrownBy(() -> getGoLive.get(scopeOf(vault), shop))
                 .isInstanceOf(GetGoLiveView.ProjectNotFound.class);
@@ -63,6 +75,13 @@ class GetGoLiveViewIT extends SyncTestBase {
     void projectsListOnlyIncludesReadableProjects() {
         assertThat(getGoLive.projects(scopeOf(vault))).isEmpty();
         assertThat(getGoLive.projects(scopeOf(shop))).extracting("path").containsExactly(SHOP_PATH);
+    }
+
+    private void finding(String fingerprint, String status) {
+        jdbc.update("""
+                insert into drift_finding(type, source_ids, fingerprint, origin, title, text, status)
+                values ('WIDERSPRUCH', array[?]::bigint[], ?, 'NEU', 'Titel', 'Text', ?)
+                """, shop.value(), fingerprint, status);
     }
 
     @Test

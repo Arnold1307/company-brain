@@ -1,6 +1,8 @@
 package dev.openbrain.drift;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -34,7 +36,7 @@ class CheckDocGapTest {
     private static final CommitSha LIVE = new CommitSha("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
     private final GitRepositoryReader git = mock(GitRepositoryReader.class);
     private final FindingJdbcRepository findings = mock(FindingJdbcRepository.class);
-    private final ProjectSource project = new ProjectSource(
+    private ProjectSource project = new ProjectSource(
             new SourceRef(ID, SourceKind.PROJECT, "team/shop"), "Shop", "develop", "prod", "CHANGELOG.md",
             "README.md", List.of("docs"), List.of(), List.of());
     private Catalog catalog;
@@ -92,6 +94,30 @@ class CheckDocGapTest {
     }
 
     @Test
+    void ignoredDirectoryGlobMatchesTopLevelDirectory() {
+        useProject(new ProjectSource(project.ref(), "Shop", "develop", "prod", "CHANGELOG.md",
+                "README.md", List.of("docs"), List.of(), List.of("**/test/**")));
+        when(git.changedPaths(project, LIVE, DEVELOP)).thenReturn(List.of("test/A.java"));
+
+        checker().onSnapshot(new SnapshotActivated(ID, RefKind.DEVELOP, DEVELOP, Optional.of(LIVE), false));
+
+        verify(findings).resolveDocGaps(ID, null);
+        verify(findings, never()).upsertSystem(any());
+    }
+
+    @Test
+    void docsGlobCountsAsDocumentation() {
+        useProject(new ProjectSource(project.ref(), "Shop", "develop", "prod", "CHANGELOG.md",
+                "README.md", List.of("docs/**/*.md"), List.of(), List.of()));
+        when(git.changedPaths(project, LIVE, DEVELOP)).thenReturn(List.of("src/A.java", "docs/api/Usage.md"));
+
+        checker().onSnapshot(new SnapshotActivated(ID, RefKind.DEVELOP, DEVELOP, Optional.of(LIVE), false));
+
+        verify(findings).resolveDocGaps(ID, null);
+        verify(findings, never()).upsertSystem(any());
+    }
+
+    @Test
     void atMostOnePerProject() {
         when(git.changedPaths(project, LIVE, DEVELOP)).thenReturn(List.of("src/A.java", "src/B.java"));
 
@@ -112,6 +138,14 @@ class CheckDocGapTest {
         org.mockito.ArgumentCaptor<NewFinding> finding = org.mockito.ArgumentCaptor.forClass(NewFinding.class);
         verify(findings).upsertSystem(finding.capture());
         verify(findings).reopenDocGap(ID, finding.getValue().fingerprint().value());
+    }
+
+    private void useProject(ProjectSource replacement) {
+        project = replacement;
+        catalog = new Catalog(new SourceRef(new SourceId(1), SourceKind.VAULT, "team/vault"),
+                new VaultSettings("main", List.of(), List.of(), "proposals"), List.of(replacement),
+                new AiSettings("", "", "", "", 1, 1), new GitLabSettings("", "", ""), new AuthSettings(false));
+        when(git.fetch(replacement, "prod")).thenReturn(Optional.of(LIVE));
     }
 
     private CheckDocGap checker() {

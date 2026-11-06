@@ -2,7 +2,6 @@ package dev.openbrain.drift.application;
 
 import dev.openbrain.drift.adapter.out.FindingJdbcRepository;
 import dev.openbrain.identity.AccessScope;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
@@ -20,13 +19,9 @@ public class ListFindings {
         return new FindingPage(repository.list(scope, filter));
     }
 
-    /** Counts readable findings without exposing domain types to consumer modules. */
-    public Map<String, Long> countByType(AccessScope scope, FindingFilter filter) {
-        Map<String, Long> counts = new LinkedHashMap<>();
-        for (FindingView finding : repository.list(scope, filter)) {
-            counts.merge(finding.type().name(), 1L, Long::sum);
-        }
-        return Map.copyOf(counts);
+    /** Counts the open readable findings of a project per type, in the database and without the list's row limit. */
+    public Map<String, Long> countOpenByType(AccessScope scope, String project) {
+        return repository.countOpenByType(scope, project);
     }
 
     /** Finds one readable finding without exposing its domain identifier type to consumer modules. */
