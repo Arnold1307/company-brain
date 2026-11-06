@@ -151,4 +151,9 @@ class IdentityConfig {
     PatVault patVault(GitLabConnections connections, TokenCipher cipher) {
         return new PatVault(connections, cipher, clock);
     }
+
+    @Bean
+    AccessScopeResolver accessScopeResolver(Catalog catalog, PatVault vault, PatGateway gitlab) {
+        return new AccessScopeResolver(catalog, vault, gitlab, clock);
+    }
 }
