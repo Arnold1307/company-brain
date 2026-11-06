@@ -119,7 +119,7 @@ class JobQueueIT extends PostgresTestBase {
 
         @Bean
         JobHandler<Ping> syncHandler(Recorder r) {
-            return new RecordingHandler("sync", r);
+            return new RecordingHandler("test-sync", r);
         }
 
         @Bean
@@ -180,10 +180,10 @@ class JobQueueIT extends PostgresTestBase {
 
     @Test
     void sameIdempotencyKeyRunsOnce() {
-        enqueue("sync", "1:abc");
-        enqueue("sync", "1:abc");
+        enqueue("test-sync", "1:abc");
+        enqueue("test-sync", "1:abc");
         drain();
-        enqueue("sync", "1:abc"); // also after it finished
+        enqueue("test-sync", "1:abc"); // also after it finished
         drain();
         assertThat(handler.calls).hasSize(1);
         assertThat(jdbc.queryForObject("select count(*) from job", Integer.class)).isEqualTo(1);
@@ -192,13 +192,13 @@ class JobQueueIT extends PostgresTestBase {
     @Test
     void failedKeyCanBeEnqueuedAgainAndRunsAgain() {
         handler.failAlways = true;
-        enqueue("sync", "f");
+        enqueue("test-sync", "f");
         drainWithTimeTravel();
         assertThat(status()).isEqualTo("FAILED");
         assertThat(handler.calls).hasSize(5);
 
         handler.failAlways = false;
-        enqueue("sync", "f");
+        enqueue("test-sync", "f");
         assertThat(status()).isEqualTo("QUEUED");
         assertThat(attempts()).isZero();
         drain();
@@ -208,19 +208,19 @@ class JobQueueIT extends PostgresTestBase {
 
     @Test
     void queuedAndRunningDuplicatesStayNoOps() {
-        enqueue("sync", "q");
+        enqueue("test-sync", "q");
         jdbc.update("update job set last_error = 'keep', attempts = 2");
-        enqueue("sync", "q");
+        enqueue("test-sync", "q");
         assertThat(attempts()).isEqualTo(2);
         assertThat(lastError()).isEqualTo("keep");
         jdbc.update("update job set status = 'RUNNING'");
-        enqueue("sync", "q");
+        enqueue("test-sync", "q");
         assertThat(status()).isEqualTo("RUNNING");
     }
 
     @Test
     void sameKeyInOtherTypeIsAnotherJob() {
-        enqueue("sync", "k");
+        enqueue("test-sync", "k");
         enqueue("d", "k");
         drain();
         assertThat(handler.calls).hasSize(2);
@@ -230,7 +230,7 @@ class JobQueueIT extends PostgresTestBase {
     void twoWorkersDoNotShareAJob() throws Exception {
         handler.workMillis = 5;
         for (int i = 0; i < 50; i++) {
-            enqueue("sync", "p" + i);
+            enqueue("test-sync", "p" + i);
         }
         List<Thread> threads = new ArrayList<>();
         for (int w = 0; w < 4; w++) {
@@ -252,7 +252,7 @@ class JobQueueIT extends PostgresTestBase {
     @Test
     void failedJobRetriesWithBackoffThenFails() {
         handler.failAlways = true;
-        enqueue("sync", "x");
+        enqueue("test-sync", "x");
         Instant start = clock.instant();
 
         assertThat(worker.runOnce()).isTrue();
@@ -277,7 +277,7 @@ class JobQueueIT extends PostgresTestBase {
     void retryLaterMovesTheJobWithoutCountingAnAttempt() {
         Instant later = clock.instant().plus(Duration.ofHours(2));
         handler.retryAt = later;
-        enqueue("sync", "r");
+        enqueue("test-sync", "r");
 
         assertThat(worker.runOnce()).isTrue();
         assertThat(status()).isEqualTo("QUEUED");
@@ -294,7 +294,7 @@ class JobQueueIT extends PostgresTestBase {
     @Test
     void jobOfUnknownTypeFailsInsteadOfBlockingTheQueue() {
         enqueue("nobody-handles-this", "u");
-        enqueue("sync", "ok");
+        enqueue("test-sync", "ok");
         drainWithTimeTravel();
         assertThat(handler.calls).containsExactly("ok");
         assertThat(jdbc.queryForObject("select status from job where type = 'nobody-handles-this'", String.class))
@@ -337,7 +337,7 @@ class JobQueueIT extends PostgresTestBase {
 
     @Test
     void notBeforeIsRespected() {
-        queue.enqueue("sync", "later", new Ping("later"), clock.instant().plus(Duration.ofMinutes(5)), 0);
+        queue.enqueue("test-sync", "later", new Ping("later"), clock.instant().plus(Duration.ofMinutes(5)), 0);
         drain();
         assertThat(handler.calls).isEmpty();
         clock.plus(Duration.ofMinutes(5));
