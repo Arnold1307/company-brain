@@ -4,6 +4,7 @@ import dev.openbrain.drift.adapter.out.FindingJdbcRepository;
 import dev.openbrain.identity.AccessScope;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -26,5 +27,12 @@ public class ListFindings {
             counts.merge(finding.type().name(), 1L, Long::sum);
         }
         return Map.copyOf(counts);
+    }
+
+    /** Finds one readable finding without exposing its domain identifier type to consumer modules. */
+    public Optional<FindingView> findById(AccessScope scope, long id) {
+        return repository.list(scope, new FindingFilter(null, null, null)).stream()
+                .filter(finding -> finding.id().value() == id)
+                .findFirst();
     }
 }
