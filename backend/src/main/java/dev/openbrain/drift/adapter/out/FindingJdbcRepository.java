@@ -1,0 +1,197 @@
+package dev.openbrain.drift.adapter.out;
+
+import dev.openbrain.catalog.SourceId;
+import dev.openbrain.drift.application.FindingFilter;
+import dev.openbrain.drift.application.FindingView;
+import dev.openbrain.drift.application.NewFinding;
+import dev.openbrain.drift.domain.Evidence;
+import dev.openbrain.drift.domain.FindingId;
+import dev.openbrain.drift.domain.FindingOrigin;
+import dev.openbrain.drift.domain.FindingStatus;
+import dev.openbrain.drift.domain.FindingStatusChange;
+import dev.openbrain.drift.domain.FindingType;
+import dev.openbrain.identity.AccessScope;
+import dev.openbrain.identity.UserId;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.support.SqlArrayValue;
+import org.springframework.stereotype.Repository;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+@Repository
+public class FindingJdbcRepository {
+
+    private final JdbcClient jdbc;
+    private final NamedParameterJdbcTemplate named;
+    private final JsonMapper json;
+
+    public FindingJdbcRepository(JdbcClient jdbc, NamedParameterJdbcTemplate named, JsonMapper json) {
+        this.jdbc = jdbc;
+        this.named = named;
+        this.json = json;
+    }
+
+    public FindingId upsert(NewFinding finding, UserId actor) {
+        String evidence = writeEvidence(finding.evidence());
+        Optional<Long> inserted = jdbc.sql("""
+                        insert into drift_finding(type, source_ids, fingerprint, origin, title, text, evidence, change_id)
+                        values (:type, :sources, :fingerprint, :origin, :title, :text, cast(:evidence as jsonb), :change)
+                        on conflict (fingerprint) do nothing
+                        returning id
+                        """)
+                .param("type", finding.type().name())
+                .param("sources", new SqlArrayValue("bigint", finding.sources().stream().map(SourceId::value).toArray()))
+                .param("fingerprint", finding.fingerprint().value())
+                .param("origin", finding.origin().name())
+                .param("title", finding.title())
+                .param("text", finding.text())
+                .param("evidence", evidence)
+                .param("change", finding.changeId())
+                .query(Long.class)
+                .optional();
+        Long requiredId = inserted.orElseGet(() -> jdbc.sql("select id from drift_finding where fingerprint = :fingerprint")
+                .param("fingerprint", finding.fingerprint().value()).query(Long.class).single());
+        if (inserted.isPresent()) jdbc.sql("insert into drift_finding_status_history(finding_id, to_status, actor_id) values (:id, 'OFFEN', :actor)")
+                .param("id", requiredId)
+                .param("actor", actor.value())
+                .update();
+        return new FindingId(requiredId);
+    }
+
+    public boolean changeStatus(FindingId id, AccessScope scope, FindingStatus status, UserId actor, @Nullable String reason) {
+        List<Long> readable = scope.readable().stream().map(SourceId::value).toList();
+        if (readable.isEmpty()) return false;
+        return Boolean.TRUE.equals(jdbc.sql("""
+                        with candidate as (
+                          select id, status from drift_finding
+                          where id = :id and source_ids <@ :readable
+                          for update
+                        ), changed as (
+                          update drift_finding f set status = :status, status_reason = :reason, updated_at = now()
+                          from candidate c where f.id = c.id and c.status <> :status
+                          returning f.id, c.status as previous, f.status as current
+                        ), logged as (
+                          insert into drift_finding_status_history(finding_id, from_status, to_status, actor_id, reason)
+                          select id, previous, current, :actor, :reason from changed returning finding_id
+                        ) select exists(select 1 from logged)
+                        """)
+                .param("id", id.value())
+                .param("status", status.name())
+                .param("reason", reason)
+                .param("actor", actor.value())
+                .param("readable", new SqlArrayValue("bigint", readable.toArray()))
+                .query(Boolean.class)
+                .single());
+    }
+
+    public List<FindingView> list(AccessScope scope, FindingFilter filter) {
+        List<Long> readable = scope.readable().stream().map(SourceId::value).toList();
+        if (readable.isEmpty()) return List.of();
+        StringBuilder sql = new StringBuilder("""
+                select f.id, f.type, f.source_ids, f.origin, f.status, f.title, f.text, f.evidence, f.created_at,
+                       case when exists (select 1 from change_entry c where c.id = f.change_id and c.stage = 'NOT_LIVE') then 'NOT_LIVE' else 'LIVE' end as stage
+                from drift_finding f
+                where f.source_ids <@ :readable
+                """);
+        MapSqlParameterSource params = new MapSqlParameterSource("readable", new SqlArrayValue("bigint", readable.toArray()));
+        if (filter.status() != null) {
+            sql.append(" and f.status = :status");
+            params.addValue("status", filter.status().name());
+        }
+        if (filter.origin() != null) {
+            sql.append(" and f.origin = :origin");
+            params.addValue("origin", filter.origin().name());
+        }
+        if (filter.project() != null && !filter.project().isBlank()) {
+            sql.append(" and exists (select 1 from source s where s.id = any(f.source_ids) and s.gitlab_path = :project)");
+            params.addValue("project", filter.project());
+        }
+        sql.append(" order by case when exists (select 1 from change_entry c where c.id = f.change_id and c.stage = 'NOT_LIVE') "
+                + "then 0 else 1 end, f.created_at desc, f.id desc limit 500");
+        return named.query(sql.toString(), params, (rs, row) -> mapFinding(rs));
+    }
+
+    private FindingView mapFinding(ResultSet rs) throws SQLException {
+        Long[] ids = (Long[]) rs.getArray("source_ids").getArray();
+        List<SourceId> sources = Arrays.stream(ids).map(SourceId::new).toList();
+        FindingId id = new FindingId(rs.getLong("id"));
+        return new FindingView(
+                id,
+                FindingType.valueOf(rs.getString("type")),
+                java.util.Set.copyOf(sources),
+                FindingOrigin.valueOf(rs.getString("origin")),
+                FindingStatus.valueOf(rs.getString("status")),
+                rs.getString("stage"),
+                rs.getString("title"),
+                rs.getString("text"),
+                readEvidence(rs.getString("evidence")),
+                history(id),
+                rs.getTimestamp("created_at").toInstant());
+    }
+
+    private List<FindingStatusChange> history(FindingId id) {
+        return jdbc.sql("select from_status, to_status, actor_id, reason, changed_at from drift_finding_status_history where finding_id = :id order by id")
+                .param("id", id.value())
+                .query((rs, row) -> new FindingStatusChange(
+                        rs.getString("from_status") == null ? null : FindingStatus.valueOf(rs.getString("from_status")),
+                        FindingStatus.valueOf(rs.getString("to_status")),
+                        rs.getObject("actor_id", Long.class) == null ? null : new UserId(rs.getLong("actor_id")),
+                        rs.getTimestamp("changed_at").toInstant(),
+                        rs.getString("reason")))
+                .list();
+    }
+
+    private String writeEvidence(List<Evidence> evidence) {
+        List<java.util.Map<String, Object>> data = new ArrayList<>();
+        for (Evidence item : evidence) {
+            if (item instanceof dev.openbrain.drift.domain.Quote quote) {
+                data.add(java.util.Map.of("kind", "QUOTE", "source", quote.source().value(), "path", quote.path(),
+                        "ref", quote.ref().name(), "commit", quote.commit(), "text", quote.text()));
+            } else if (item instanceof dev.openbrain.drift.domain.SearchedArea area) {
+                data.add(java.util.Map.of("kind", "SEARCHED_AREA", "source", area.source().value(), "paths", area.paths(),
+                        "rejectedCandidates", area.rejectedCandidates()));
+            }
+        }
+        return json.writeValueAsString(data);
+    }
+
+    private List<Evidence> readEvidence(String value) {
+        try {
+            JsonNode node = json.readTree(value);
+            List<Evidence> result = new ArrayList<>();
+            for (JsonNode item : node) {
+                long source = item.get("source").asLong();
+                if (item.get("kind").asString().equals("QUOTE")) {
+                    result.add(new dev.openbrain.drift.domain.Quote(new SourceId(source), item.get("path").asString(),
+                            dev.openbrain.catalog.RefKind.valueOf(item.get("ref").asString()), item.get("commit").asString(),
+                            item.get("text").asString()));
+                } else {
+                    List<String> paths = strings(item.get("paths"));
+                    List<String> rejected = strings(item.get("rejectedCandidates"));
+                    result.add(new dev.openbrain.drift.domain.SearchedArea(new SourceId(source), paths, rejected));
+                }
+            }
+            return List.copyOf(result);
+        } catch (RuntimeException e) {
+            throw new IllegalStateException("Stored finding evidence is invalid", e);
+        }
+    }
+
+    private static List<String> strings(JsonNode node) {
+        List<String> values = new ArrayList<>();
+        for (JsonNode item : node) values.add(item.asString());
+        return List.copyOf(values);
+    }
+}
