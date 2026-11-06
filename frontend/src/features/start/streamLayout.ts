@@ -16,7 +16,9 @@ export type StreamProject = {
 
 export type StreamWindow = { from: string; to: string }
 export type StreamDot = StreamChange & { x: number; y: number; lane: number; projectName: string }
-export type StreamModel = { width: number; height: number; productionX: number; lanes: Array<{ id: number; name: string; y: number }>; dots: StreamDot[]; lines: never[] }
+export type StreamFinding = { id: number; source: number; type: 'WIDERSPRUCH' | 'FACHLICH_FEHLT' | 'TECHNIK_FEHLT' | 'DOKU_NICHT_GEPFLEGT'; stage: string; status: string }
+export type StreamArc = { id: number; source: number; target: string; kind: 'contradiction' | 'gap'; dashed: boolean; x1: number; y1: number; x2: number; y2: number }
+export type StreamModel = { width: number; height: number; productionX: number; lanes: Array<{ id: number; name: string; y: number }>; dots: StreamDot[]; lines: never[]; arcs: StreamArc[] }
 
 const WIDTH = 1000
 const LEFT = 180
@@ -41,7 +43,25 @@ export function layoutStream(changes: StreamChange[], projects: StreamProject[],
     return [{ ...change, x: LEFT + fraction * (WIDTH - LEFT - RIGHT), y: lane.y, lane: lane.index, projectName: lane.name }]
   })
   const productionX = LEFT + ((Date.now() - from) / range) * (WIDTH - LEFT - RIGHT)
-  return { width: WIDTH, height: TOP * 2 + projects.length * LANE_HEIGHT, productionX: Math.min(WIDTH - RIGHT, Math.max(LEFT, productionX)), lanes, dots, lines: [] }
+  return { width: WIDTH, height: TOP * 2 + projects.length * LANE_HEIGHT, productionX: Math.min(WIDTH - RIGHT, Math.max(LEFT, productionX)), lanes, dots, lines: [], arcs: [] }
+}
+
+export function layoutFindingArcs(findings: StreamFinding[], projects: StreamProject[]): StreamArc[] {
+  const laneBySource = new Map(projects.map((project, lane) => [project.id, TOP + lane * LANE_HEIGHT]))
+  return findings.filter((finding) => finding.status !== 'BEHOBEN' && laneBySource.has(finding.source)).map((finding) => {
+    const y = laneBySource.get(finding.source) ?? TOP
+    return {
+      id: finding.id,
+      source: finding.source,
+      target: `finding:${finding.id}`,
+      kind: finding.type === 'WIDERSPRUCH' ? 'contradiction' : 'gap',
+      dashed: finding.type !== 'WIDERSPRUCH',
+      x1: LEFT - 10,
+      y1: y,
+      x2: 72,
+      y2: 35,
+    }
+  })
 }
 
 export function recentWindow(days = 14, now = new Date()): StreamWindow {

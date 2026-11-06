@@ -6,6 +6,7 @@ import { api, apiPaths, ApiError } from '../api/client'
 import type { Session } from '../api/client'
 import { texts } from '../texts.de'
 import Logo from './Logo'
+import type { FindingPage } from '../../features/findings/types'
 
 type Props = { children: ReactNode }
 
@@ -16,6 +17,7 @@ export default function AppShell({ children }: Props) {
   const [assistantOpen, setAssistantOpen] = useState(false)
   const [now, setNow] = useState(0)
   const sessionQuery = useQuery({ queryKey: ['session'], queryFn: () => api<Session>(apiPaths.session) })
+  const findingsQuery = useQuery({ queryKey: ['findings', 'shell-count'], queryFn: () => api<FindingPage>('/api/findings?status=OFFEN&size=100'), enabled: !!sessionQuery.data })
   const signOut = useMutation({
     mutationFn: () => api<undefined>(apiPaths.session, { method: 'DELETE' }),
     onSettled: async () => { await queryClient.clear(); navigate('/login', { replace: true }) },
@@ -53,6 +55,7 @@ export default function AppShell({ children }: Props) {
       <NavLink to="/vault" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Wissensraum</NavLink>
       <NavLink to="/projects" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Projekte</NavLink>
       <NavLink to="/changes" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Änderungen</NavLink>
+      <NavLink to="/findings" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Befunde{(findingsQuery.data?.items.length ?? 0) > 0 && <span className="finding-count">{findingsQuery.data?.items.length}</span>}</NavLink>
       <NavLink to="/status" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Systemstatus</NavLink>
       <NavLink to="/profile" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Profil</NavLink>
       {session.role === 'ADMIN' && <NavLink to="/admin/users" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Benutzerverwaltung</NavLink>}

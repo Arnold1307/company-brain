@@ -13,6 +13,8 @@ import AppShell from './shared/ui/AppShell'
 import StartPage from './features/start/StartPage'
 import ChangesPage from './features/changes/ChangesPage'
 import GoLiveTab from './features/projects/GoLiveTab'
+import FindingsPage from './features/findings/FindingsPage'
+import FindingDetail from './features/findings/FindingDetail'
 
 function ProtectedLayout() { return <AppShell><Outlet /></AppShell> }
 const router = createBrowserRouter([
@@ -26,6 +28,8 @@ const router = createBrowserRouter([
     { path: '/admin/users', element: <UsersPage /> },
     { path: '/', element: <StartPage /> },
     { path: '/changes', element: <ChangesPage /> },
+    { path: '/findings', element: <FindingsPage /> },
+    { path: '/findings/:id', element: <FindingDetail /> },
     { path: '/vault', element: <VaultPage /> },
     { path: '/projects', element: <ProjectList /> },
     { path: '/projects/:id', element: <ProjectPage /> },

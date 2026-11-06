@@ -4,10 +4,10 @@ import { useMemo } from 'react'
 export type MapNode = { id: string; kind: 'NOTE' | 'PROJECT'; label: string }
 export type MapEdge = { from: string; to: string }
 
-type Props = { nodes: MapNode[]; edges: MapEdge[]; onSelect: (path: string) => void }
+type Props = { nodes: MapNode[]; edges: MapEdge[]; onSelect: (path: string) => void; findingNodeIds?: string[] }
 type PositionedNode = MapNode & { x: number; y: number }
 
-export default function KnowledgeMap({ nodes, edges, onSelect }: Props) {
+export default function KnowledgeMap({ nodes, edges, onSelect, findingNodeIds = [] }: Props) {
   const positioned = useMemo(() => {
     const width = 640
     const height = 420
@@ -28,6 +28,7 @@ export default function KnowledgeMap({ nodes, edges, onSelect }: Props) {
     {positioned.nodes.map((node) => <g key={node.id} role="button" tabIndex={0} aria-label={node.label} className={`map-node ${node.kind.toLowerCase()}`}
       transform={`translate(${node.x}, ${node.y})`} onClick={() => onSelect(node.id.replace(/^(note|project):/, ''))}
       onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onSelect(node.id.replace(/^(note|project):/, '')) } }}>
+      {findingNodeIds.includes(node.id) && <circle r="32" className="map-finding-ring" aria-label="Offener Befund" />}
       <circle r="25" /><text textAnchor="middle" y="45">{node.label}</text>
     </g>)}
   </svg></div>
