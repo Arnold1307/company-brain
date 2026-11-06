@@ -6,6 +6,7 @@ import type { DocumentView, GraphView, UserSource, VaultTree } from '../../share
 import { renderMarkdown } from '../../shared/markdown/renderMarkdown'
 import FreshnessHint from '../../shared/ui/FreshnessHint'
 import KnowledgeMap from './KnowledgeMap'
+import type { FindingPage } from '../findings/types'
 
 export default function VaultPage() {
   const [selectedPath, setSelectedPath] = useState('')
@@ -14,6 +15,7 @@ export default function VaultPage() {
   const sources = useQuery({ queryKey: ['sources'], queryFn: () => api<{ items: UserSource[] }>(apiPaths.sources) })
   const tree = useQuery({ queryKey: ['vault-tree'], queryFn: () => api<VaultTree>(apiPaths.vaultTree) })
   const graph = useQuery({ queryKey: ['vault-graph'], queryFn: () => api<GraphView>(apiPaths.vaultGraph) })
+  const findings = useQuery({ queryKey: ['findings', 'vault-map'], queryFn: () => api<FindingPage>('/api/findings?status=OFFEN&size=100') })
   const vault = sources.data?.items.find((source) => source.kind === 'VAULT')
   const path = selectedPath || searchParams.get('path') || tree.data?.notes[0]?.path || ''
   const selectPath = (nextPath: string) => { setSelectedPath(nextPath); setSearchParams({ path: nextPath }) }
@@ -49,7 +51,7 @@ export default function VaultPage() {
         </article>}
       </div>
     </div>
-    {graph.data && <section className="map-section"><h2>Wissenskarte</h2><KnowledgeMap nodes={graph.data.nodes} edges={graph.data.edges} onSelect={(target) => {
+    {graph.data && <section className="map-section"><h2>Wissenskarte</h2><KnowledgeMap nodes={graph.data.nodes} edges={graph.data.edges} findingNodeIds={(findings.data?.items ?? []).flatMap((finding) => finding.evidence.flatMap((item) => 'path' in item ? [`note:${item.path}`] : item.paths.map((path) => `note:${path}`)))} onSelect={(target) => {
       const found = tree.data.notes.find((note) => note.path === target || note.path.replace(/\.md$/i, '') === target)
       if (found) { selectPath(found.path); return }
       const graphNode = graph.data.nodes.find((node) => node.id === `project:${target}`)
