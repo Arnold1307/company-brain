@@ -117,8 +117,8 @@ class IdentityConfig {
     }
 
     @Bean
-    AssignGitLabUsername assignGitLabUsername() {
-        return new AssignGitLabUsername(accounts, log, clock);
+    AssignGitLabUsername assignGitLabUsername(GitLabConnections connections) {
+        return new AssignGitLabUsername(accounts, connections, log, clock, tx);
     }
 
     /** Keys for stored PATs from OPEN_BRAIN_TOKEN_KEYS; missing or invalid keys fail the application start. */

@@ -254,7 +254,26 @@ class ConnectGitLabIT extends IdentityTestBase {
         assertThat(r.json("scopes")).asString().contains("read_api", "write_repository");
         assertThat(r.json("expiresAt")).isEqualTo("2027-01-01");
         assertThat(r.json("canPropose")).isEqualTo(true);
+        assertThat(r.json("scopesBroad")).isEqualTo(false);
+        assertThat(r.json("scopeHint")).isNull();
         assertThat(get("/api/gitlab-connection").body()).isEqualTo(r.body());
+    }
+
+    @Test
+    void fullApiScopeIsAcceptedButFlaggedAsBroad() {
+        stubPatSelf("2027-01-01", "api");
+        Res r = put(pat("x"));
+        assertThat(r.status()).isEqualTo(200);
+        assertThat(r.json("canPropose")).isEqualTo(true);
+        assertThat(r.json("scopesBroad")).isEqualTo(true);
+        assertThat(r.json("scopeHint")).isEqualTo("Der Zugang hat mehr Rechte als nötig");
+        assertThat(get("/api/gitlab-connection").json("scopesBroad")).isEqualTo(true);
+    }
+
+    @Test
+    void unknownScopesAreNotFlaggedAsBroad() {
+        stubPatSelf(403);
+        assertThat(put(pat("x")).json("scopesBroad")).isEqualTo(false);
     }
 
     @Test
@@ -405,6 +424,52 @@ class ConnectGitLabIT extends IdentityTestBase {
         assignGitlabUsername("mweber");
         stubUser("anders@firma.de", "jemand");
         assertThat(put(pat("x")).json("code")).isEqualTo("EMAIL_MISMATCH");
+    }
+
+    @Test
+    void changedUsernameEndsConnectionAdmittedByTheOldOne() {
+        connectViaUsername("mweber");
+        assignGitlabUsername("mweber2");
+        assertThat(rawColumn("gitlab_connection", "pat_cipher")).isNull();
+        assertThat(get("/api/gitlab-connection").json("state")).isEqualTo("NOT_CONNECTED");
+        assertThat(get("/api/changes").json("code")).isEqualTo("GITLAB_CONNECTION_REQUIRED");
+        assertThat(lastAuditEvent()).isEqualTo("GITLAB_DISCONNECTED");
+    }
+
+    @Test
+    void removedUsernameEndsConnectionAdmittedByIt() {
+        connectViaUsername("mweber");
+        assignGitlabUsername("");
+        assertThat(rawColumn("gitlab_connection", "pat_cipher")).isNull();
+        assertThat(lastAuditEvent()).isEqualTo("GITLAB_DISCONNECTED");
+        assertThat(rawColumn("app_user", "gitlab_username", "id = " + maraId.value())).isNull();
+    }
+
+    @Test
+    void sameUsernameAgainKeepsTheConnection() {
+        connectViaUsername("mweber");
+        assignGitlabUsername("MWeber");
+        assertThat(rawColumn("gitlab_connection", "pat_cipher")).isNotNull();
+    }
+
+    @Test
+    void usernameChangeKeepsConnectionAdmittedByEmail() {
+        connect();
+        assignGitlabUsername("mweber");
+        assignGitlabUsername("");
+        assertThat(rawColumn("gitlab_connection", "pat_cipher")).isNotNull();
+        assertThat(get("/api/gitlab-connection").json("state")).isEqualTo("CONNECTED");
+    }
+
+    private void connectViaUsername(String username) {
+        assignGitlabUsername(username);
+        stubUser("anders@firma.de", username);
+        assertThat(put(pat("x")).status()).isEqualTo(200);
+    }
+
+    private @Nullable String lastAuditEvent() {
+        return jdbc.queryForObject(
+                "select kind from auth_event where user_id = ? order by id desc limit 1", String.class, maraId.value());
     }
 
     @Test

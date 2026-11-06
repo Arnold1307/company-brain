@@ -27,7 +27,8 @@ class GitLabConnectionJdbcRepository implements GitLabConnections {
 
     private static final String CLEARED = """
             gitlab_user_id = null, gitlab_username = null, gitlab_name = null, pat_cipher = null, pat_nonce = null,
-            key_id = null, scopes = null, expires_at = null, can_propose = null, connected_at = null
+            key_id = null, scopes = null, expires_at = null, can_propose = null, connected_at = null,
+            admitted_by_username = null
             """;
 
     private final JdbcClient jdbc;
@@ -40,7 +41,7 @@ class GitLabConnectionJdbcRepository implements GitLabConnections {
     public Optional<Connection> find(UserId user) {
         return jdbc.sql("""
                         select gitlab_user_id, gitlab_username, gitlab_name, pat_cipher, pat_nonce, key_id, scopes,
-                               expires_at, can_propose, connected_at
+                               expires_at, can_propose, connected_at, admitted_by_username
                           from gitlab_connection
                          where user_id = ? and pat_cipher is not null
                         """)
@@ -55,8 +56,8 @@ class GitLabConnectionJdbcRepository implements GitLabConnections {
             jdbc.sql("""
                             insert into gitlab_connection (user_id, gitlab_user_id, gitlab_username, gitlab_name,
                                    pat_cipher, pat_nonce, key_id, scopes, expires_at, can_propose, connected_at,
-                                   updated_at)
-                            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                   admitted_by_username, updated_at)
+                            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                             on conflict (user_id) do update set
                                    gitlab_user_id = excluded.gitlab_user_id,
                                    gitlab_username = excluded.gitlab_username,
@@ -68,6 +69,7 @@ class GitLabConnectionJdbcRepository implements GitLabConnections {
                                    expires_at = excluded.expires_at,
                                    can_propose = excluded.can_propose,
                                    connected_at = excluded.connected_at,
+                                   admitted_by_username = excluded.admitted_by_username,
                                    updated_at = excluded.updated_at
                             """)
                     .param(user.value())
@@ -81,6 +83,7 @@ class GitLabConnectionJdbcRepository implements GitLabConnections {
                     .param(c.expiresAt() == null ? null : Date.valueOf(c.expiresAt()))
                     .param(c.canPropose())
                     .param(Timestamp.from(c.connectedAt()))
+                    .param(c.admittedByUsername())
                     .param(Timestamp.from(now))
                     .update();
             return true;
@@ -93,6 +96,14 @@ class GitLabConnectionJdbcRepository implements GitLabConnections {
     public boolean remove(UserId user, Instant now) {
         return jdbc.sql("update gitlab_connection set " + CLEARED + ", updated_at = ? "
                         + "where user_id = ? and pat_cipher is not null")
+                .params(Timestamp.from(now), user.value())
+                .update() > 0;
+    }
+
+    @Override
+    public boolean removeAdmittedByUsername(UserId user, Instant now) {
+        return jdbc.sql("update gitlab_connection set " + CLEARED + ", updated_at = ? "
+                        + "where user_id = ? and pat_cipher is not null and admitted_by_username")
                 .params(Timestamp.from(now), user.value())
                 .update() > 0;
     }
@@ -116,7 +127,7 @@ class GitLabConnectionJdbcRepository implements GitLabConnections {
 
     @Override
     public Optional<String> assignedUsername(UserId user) {
-        return jdbc.sql("select gitlab_username from app_user where id = ? and gitlab_username is not null")
+        return jdbc.sql("select gitlab_username from app_user where id = ? and gitlab_username is not null for update")
                 .param(user.value())
                 .query(String.class)
                 .optional();
@@ -135,7 +146,8 @@ class GitLabConnectionJdbcRepository implements GitLabConnections {
                 scopes(rs.getArray("scopes")),
                 expiresAt == null ? null : expiresAt.toLocalDate(),
                 rs.getBoolean("can_propose"),
-                Objects.requireNonNull(rs.getTimestamp("connected_at")).toInstant());
+                Objects.requireNonNull(rs.getTimestamp("connected_at")).toInstant(),
+                rs.getBoolean("admitted_by_username"));
     }
 
     private static @Nullable Set<String> scopes(@Nullable Array array) throws SQLException {

@@ -43,22 +43,29 @@ public final class PatRules {
         return scopes == null || scopes.contains("write_repository") || scopes.contains("api");
     }
 
+    /** The full {@code api} scope grants more than this system needs; accepted, but the person is told. */
+    public static boolean isBroad(@Nullable Set<String> scopes) {
+        return scopes != null && scopes.contains("api");
+    }
+
     /** GitLab tokens stop working on their expiry date. No date: the token does not expire. */
     public static boolean isExpired(@Nullable LocalDate expiresAt, LocalDate today) {
         return expiresAt != null && !today.isBefore(expiresAt);
     }
 
-    /**
-     * Whether the GitLab account is the person's own: its primary email equals the account email (case ignored), or
-     * an administrator assigned exactly this GitLab username to the account. A GitLab account without email only
-     * matches by assigned username.
+    /*
+     * The GitLab account is the person's own when its primary email equals the account email, or when an
+     * administrator assigned exactly this GitLab username to the account. Without email only the username can match.
      */
-    public static boolean belongsTo(
-            String accountEmail, @Nullable String assignedUsername, @Nullable String gitlabEmail, String gitlabUsername) {
-        if (assignedUsername != null && assignedUsername.equalsIgnoreCase(gitlabUsername)) {
-            return true;
-        }
+
+    /** The GitLab primary email equals the account email, case and surrounding spaces ignored. */
+    public static boolean emailMatches(String accountEmail, @Nullable String gitlabEmail) {
         return gitlabEmail != null && !gitlabEmail.isBlank() && normalize(gitlabEmail).equals(normalize(accountEmail));
+    }
+
+    /** The GitLab username equals the one an administrator assigned, case ignored. */
+    public static boolean usernameMatches(@Nullable String assignedUsername, @Nullable String gitlabUsername) {
+        return assignedUsername != null && gitlabUsername != null && assignedUsername.equalsIgnoreCase(gitlabUsername);
     }
 
     public static boolean isValidUsername(String username) {

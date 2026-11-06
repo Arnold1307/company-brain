@@ -21,7 +21,8 @@ public interface GitLabConnections {
             @Nullable Set<String> scopes,
             @Nullable LocalDate expiresAt,
             boolean canPropose,
-            Instant connectedAt) {
+            Instant connectedAt,
+            boolean admittedByUsername) {
 
         public Connection {
             scopes = scopes == null ? null : Set.copyOf(scopes);
@@ -45,10 +46,19 @@ public interface GitLabConnections {
     boolean remove(UserId user, Instant now);
 
     /**
+     * Clears the PAT if the connection was admitted through the assigned GitLab username (not the email). Returns
+     * whether there was such a PAT.
+     */
+    boolean removeAdmittedByUsername(UserId user, Instant now);
+
+    /**
      * Clears the PATs of accounts that neither signed in nor connected since {@code cutoff}. Returns those accounts.
      */
     List<UserId> removeUnusedSince(Instant cutoff, Instant now);
 
-    /** The GitLab username an administrator assigned to the account, if any. */
+    /**
+     * The GitLab username an administrator assigned to the account, if any. Inside a transaction the account row stays
+     * locked, so an assignment cannot change in between.
+     */
     Optional<String> assignedUsername(UserId user);
 }
