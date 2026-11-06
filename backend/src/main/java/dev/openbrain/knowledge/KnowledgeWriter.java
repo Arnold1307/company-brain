@@ -4,6 +4,7 @@ import dev.openbrain.catalog.CommitSha;
 import dev.openbrain.catalog.RefKind;
 import dev.openbrain.catalog.SourceId;
 import java.util.Optional;
+import java.util.List;
 
 /**
  * Writes snapshots of a source. A snapshot is invisible to every reader until {@link #activate}; activation replaces
@@ -41,4 +42,12 @@ public interface KnowledgeWriter {
      * reason and drops their documents; active snapshots are never touched. Returns the number marked failed.
      */
     int failInterruptedBuilds(String reason);
+
+    List<PendingEmbedding> pendingEmbeddings(int limit);
+
+    void beginEmbeddingReindex(String model, int dimensions);
+
+    void saveEmbedding(long chunkId, float[] vector, String model);
+
+    boolean finishEmbeddingReindex();
 }

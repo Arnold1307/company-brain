@@ -23,6 +23,7 @@ import dev.openbrain.knowledge.KnowledgeWriter;
 import dev.openbrain.knowledge.LinkInput;
 import dev.openbrain.knowledge.SectionInput;
 import dev.openbrain.knowledge.SnapshotId;
+import dev.openbrain.platform.SecretScanner;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -48,6 +49,7 @@ import org.slf4j.LoggerFactory;
 public final class SyncSource {
 
     private static final Logger LOG = LoggerFactory.getLogger(SyncSource.class);
+    private static final SecretScanner SECRET_SCANNER = new SecretScanner();
 
     static final String FETCH_FAILED = "Abruf aus GitLab fehlgeschlagen. Der letzte gute Stand bleibt sichtbar.";
     static final String BUILD_FAILED = "Aufbau des Stands fehlgeschlagen. Der letzte gute Stand bleibt sichtbar.";
@@ -185,7 +187,9 @@ public final class SyncSource {
     private static DocumentInput toInput(Target t, RepoFile file, ParsedDocument parsed, Set<String> allPaths) {
         List<SectionInput> sections = new ArrayList<>();
         for (Section s : parsed.sections()) {
-            sections.add(new SectionInput(s.headingPath(), s.anchor(), s.text(), s.contentHash()));
+            String safeText = SECRET_SCANNER.mask(s.text());
+            sections.add(new SectionInput(s.headingPath(), s.anchor(), safeText,
+                    safeText.equals(s.text()) ? s.contentHash() : sha256(safeText)));
         }
         List<LinkInput> links = new ArrayList<>();
         for (ResolvedLink r : LinkResolver.resolve(parsed.links(), allPaths)) {
@@ -204,6 +208,16 @@ public final class SyncSource {
         return new DocumentInput(
                 file.path(), typeOf(t, file.path()), parsed.title(), parsed.frontmatter(), parsed.tags(), links,
                 sections, file.lastCommit(), file.lastChangedAt(), file.lastAuthor());
+    }
+
+    private static String sha256(String value) {
+        try {
+            byte[] hash = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return java.util.HexFormat.of().formatHex(hash);
+        } catch (java.security.NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException("SHA-256 is unavailable", impossible);
+        }
     }
 
     private static DocumentType typeOf(Target t, String path) {
