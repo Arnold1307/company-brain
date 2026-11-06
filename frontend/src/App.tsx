@@ -1,3 +1,1 @@
-export default function App() {
-  return <h1>Open Brain</h1>
-}
+export { default } from './router'

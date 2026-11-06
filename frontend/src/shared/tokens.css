@@ -1,0 +1,11 @@
+:root {
+  color-scheme: light;
+  --vault: #5a46db; --code: #08857c; --drift: #d42468; --wait-f: #f5b83d; --deep: #0d2c36; --deep-2: #16404c;
+  --ink: #10242b; --soft: #566b73; --line: #dce4e7; --canvas: #f3f6f7; --paper: #fff;
+  --vault-tint: #ece9ff; --code-tint: #ddf4f1; --drift-tint: #ffe4ee; --wait-tint: #fff2d2;
+  --display: 'Bricolage Grotesque Variable', 'Segoe UI', system-ui, sans-serif;
+  --body: 'Instrument Sans Variable', 'Segoe UI', system-ui, sans-serif;
+  font-family: var(--body); font-synthesis: none; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased;
+}
+:focus-visible { outline: 3px solid var(--vault); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; } }

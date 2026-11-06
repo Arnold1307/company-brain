@@ -10,5 +10,9 @@ export default defineConfig({
   test: {
     retry: 0,
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
+    environment: 'jsdom',
+    setupFiles: ['./src/test-setup.ts'],
+    fileParallelism: false,
+    maxWorkers: 1,
   },
 })
