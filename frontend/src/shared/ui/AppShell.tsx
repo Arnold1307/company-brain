@@ -30,6 +30,12 @@ export default function AppShell({ children }: Props) {
     }
   }, [location, navigate, sessionQuery.error, sessionQuery.isError])
   useEffect(() => {
+    if (!sessionQuery.data || sessionQuery.data.onboarding?.completed) return
+    if (location.pathname === '/onboarding' || location.pathname === '/onboarding/gitlab' || location.pathname === '/help') return
+    const next = `${location.pathname}${location.search}`
+    navigate(`/onboarding?next=${encodeURIComponent(next)}`, { replace: true, state: location.state })
+  }, [location, navigate, sessionQuery.data])
+  useEffect(() => {
     const timer = window.setTimeout(() => setNow(Date.now()), 0)
     return () => window.clearTimeout(timer)
   }, [])
@@ -45,6 +51,8 @@ export default function AppShell({ children }: Props) {
       <p className="nav-label">ARBEITSBEREICH</p>
       <NavLink to="/vault" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Wissensraum</NavLink>
       <NavLink to="/status" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Systemstatus</NavLink>
+      <NavLink to="/profile" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Profil</NavLink>
+      <NavLink to="/help" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Hilfe</NavLink>
       <div className="sidebar-user"><span className="avatar" aria-hidden="true">{session.name.slice(0, 1).toUpperCase()}</span><span><b>{session.name}</b><small>{session.email}</small></span><button type="button" className="quiet-button" onClick={() => signOut.mutate()} aria-label="Abmelden">↗</button></div>
     </nav>
     <main className="main-content">
