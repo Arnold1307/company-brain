@@ -18,6 +18,7 @@ import com.tngtech.archunit.lang.SimpleConditionEvent;
 import dev.openbrain.identity.AccessScope;
 import dev.openbrain.identity.PatVault;
 import dev.openbrain.identity.UserId;
+import dev.openbrain.platform.GitProcess;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.modulith.core.ApplicationModules;
@@ -83,4 +84,9 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule controllersUseUseCasesOnly = noClasses().that().resideInAPackage("..adapter.in..")
             .should().dependOnClassesThat().resideInAPackage("..adapter.out..");
+
+    @ArchTest
+    static final ArchRule onlyVaultPublisherMayWrite = noClasses()
+            .that().doNotHaveFullyQualifiedName("dev.openbrain.proposals.adapter.out.GitVaultProposalPublisher")
+            .should().callMethod(GitProcess.class, "runWrite", java.nio.file.Path.class, String.class, List.class, java.util.Map.class);
 }
