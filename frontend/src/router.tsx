@@ -5,6 +5,7 @@ import StatusPage from './features/status/StatusPage'
 import OnboardingPage from './features/onboarding/OnboardingPage'
 import ProfilePage from './features/profile/ProfilePage'
 import HelpPage from './features/help/HelpPage'
+import UsersPage from './features/admin/UsersPage'
 import AppShell from './shared/ui/AppShell'
 
 function ProtectedLayout() { return <AppShell><Outlet /></AppShell> }
@@ -18,6 +19,7 @@ const router = createBrowserRouter([
   { element: <ProtectedLayout />, children: [
     { path: '/profile', element: <ProfilePage /> },
     { path: '/help', element: <HelpPage /> },
+    { path: '/admin/users', element: <UsersPage /> },
     { path: '/vault', element: <ComingSoon title="Wissensraum" /> },
     { path: '/status', element: <StatusPage /> },
     { path: '*', element: <Navigate to="/vault" replace /> },

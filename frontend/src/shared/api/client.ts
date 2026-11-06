@@ -29,6 +29,9 @@ export type OnboardingSettings = {
   usesObsidian: boolean
   notifyByEmail: boolean
 }
+export type AdminUser = { id: number; email: string; name: string; role: 'ADMIN' | 'USER'; status: 'INVITED' | 'ACTIVE' | 'DEACTIVATED'; gitlabUsername?: string | null; lastLoginAt?: string | null }
+export type AdminUsersPage = { items: AdminUser[]; page: number; size: number; total: number }
+export type OneTimeLinkResponse = { id: number; email?: string; name?: string; role?: string; status?: string; link: string }
 
 export class ApiError extends Error {
   readonly status: number
@@ -61,4 +64,4 @@ export async function api<T>(path: keyof paths | string, init: RequestInit = {})
   return response.json() as Promise<T>
 }
 
-export const apiPaths = { session: '/api/session', status: '/api/status', activate: '/api/account/activate', gitlabConnection: '/api/gitlab-connection', onboarding: '/api/onboarding', sources: '/api/me/sources' } as const
+export const apiPaths = { session: '/api/session', status: '/api/status', activate: '/api/account/activate', gitlabConnection: '/api/gitlab-connection', onboarding: '/api/onboarding', sources: '/api/me/sources', adminUsers: '/api/admin/users' } as const
