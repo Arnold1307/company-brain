@@ -42,6 +42,8 @@ public abstract class PostgresTestBase {
 
     static {
         if (DockerClientFactory.instance().isDockerAvailable()) {
+            // Many cached Spring contexts each hold a connection pool; the default limit of 100 is exhausted.
+            POSTGRES.withCommand("postgres", "-c", "max_connections=400");
             POSTGRES.start();
         }
     }
