@@ -1,4 +1,4 @@
-package dev.openbrain.knowledge.domain;
+package dev.openbrain.knowledge.application;
 
 import dev.openbrain.catalog.RefKind;
 import dev.openbrain.catalog.SourceId;
@@ -6,8 +6,8 @@ import java.util.List;
 import java.util.Set;
 
 /** Validated filters for a scoped knowledge search. */
-public record SearchQuery(
-        String text, Set<SourceId> sources, List<String> pathGlobs, Set<RefKind> refs, int limit, double minScore) {
+public record SearchQuery(String text, Set<SourceId> sources, List<String> pathGlobs, Set<RefKind> refs,
+        int limit, double minScore) {
     public SearchQuery {
         text = text == null ? "" : text;
         sources = Set.copyOf(sources);

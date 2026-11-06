@@ -2,8 +2,8 @@ package dev.openbrain.knowledge.adapter.in;
 
 import dev.openbrain.identity.AccessScope;
 import dev.openbrain.knowledge.application.SearchKnowledge;
-import dev.openbrain.knowledge.domain.SearchHit;
-import dev.openbrain.knowledge.domain.SearchQuery;
+import dev.openbrain.knowledge.application.SearchHit;
+import dev.openbrain.knowledge.application.SearchQuery;
 import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;

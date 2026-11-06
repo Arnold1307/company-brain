@@ -4,8 +4,6 @@ import dev.openbrain.catalog.Catalog;
 import dev.openbrain.catalog.RefKind;
 import dev.openbrain.catalog.SourceId;
 import dev.openbrain.identity.AccessScope;
-import dev.openbrain.knowledge.domain.SearchHit;
-import dev.openbrain.knowledge.domain.SearchQuery;
 import dev.openbrain.platform.ai.EmbeddingGateway;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -130,7 +128,7 @@ public class SearchKnowledge {
         return new Candidate(rs.getLong("id"), new SearchHit(
                 new SourceId(rs.getLong("source_id")), rs.getString("path"), rs.getString("anchor"),
                 RefKind.valueOf(rs.getString("ref")), new dev.openbrain.catalog.CommitSha(rs.getString("commit_sha")),
-                new dev.openbrain.knowledge.domain.Freshness(rs.getInt("commits_behind"),
+                new Freshness(rs.getInt("commits_behind"),
                         rs.getTimestamp("last_changed_at").toInstant()),
                 rs.getString("text"), 0, rs.getBoolean("not_live")));
     }

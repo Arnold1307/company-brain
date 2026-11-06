@@ -13,7 +13,7 @@ import dev.openbrain.knowledge.application.ReadDocument;
 import dev.openbrain.knowledge.application.ReadGraph;
 import dev.openbrain.knowledge.application.ReadVaultTree;
 import dev.openbrain.knowledge.application.VaultTree;
-import dev.openbrain.knowledge.domain.Freshness;
+import dev.openbrain.knowledge.application.Freshness;
 import dev.openbrain.platform.web.CorrelationFilter;
 import java.util.List;
 import java.util.Locale;
