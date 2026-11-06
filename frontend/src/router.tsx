@@ -6,11 +6,12 @@ import OnboardingPage from './features/onboarding/OnboardingPage'
 import ProfilePage from './features/profile/ProfilePage'
 import HelpPage from './features/help/HelpPage'
 import UsersPage from './features/admin/UsersPage'
+import VaultPage from './features/vault/VaultPage'
+import ProjectList from './features/projects/ProjectList'
+import ProjectPage from './features/projects/ProjectPage'
 import AppShell from './shared/ui/AppShell'
 
 function ProtectedLayout() { return <AppShell><Outlet /></AppShell> }
-function ComingSoon({ title }: { title: string }) { return <section className="page"><p className="eyebrow">OPEN BRAIN</p><h1>{title}</h1><p className="page-lead">Dieser Bereich wird gerade vorbereitet.</p></section> }
-
 const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
   { path: '/activate', element: <LoginPage activation /> },
@@ -20,7 +21,9 @@ const router = createBrowserRouter([
     { path: '/profile', element: <ProfilePage /> },
     { path: '/help', element: <HelpPage /> },
     { path: '/admin/users', element: <UsersPage /> },
-    { path: '/vault', element: <ComingSoon title="Wissensraum" /> },
+    { path: '/vault', element: <VaultPage /> },
+    { path: '/projects', element: <ProjectList /> },
+    { path: '/projects/:id', element: <ProjectPage /> },
     { path: '/status', element: <StatusPage /> },
     { path: '*', element: <Navigate to="/vault" replace /> },
   ] },

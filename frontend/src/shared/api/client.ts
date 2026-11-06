@@ -32,6 +32,16 @@ export type OnboardingSettings = {
 export type AdminUser = { id: number; email: string; name: string; role: 'ADMIN' | 'USER'; status: 'INVITED' | 'ACTIVE' | 'DEACTIVATED'; gitlabUsername?: string | null; lastLoginAt?: string | null }
 export type AdminUsersPage = { items: AdminUser[]; page: number; size: number; total: number }
 export type OneTimeLinkResponse = { id: number; email?: string; name?: string; role?: string; status?: string; link: string }
+export type UserSource = { id: number; name: string; kind: 'VAULT' | 'PROJECT'; canPropose: boolean }
+export type VaultTree = { notes: Array<{ path: string; title: string }> }
+export type GraphView = { nodes: Array<{ id: string; kind: 'NOTE' | 'PROJECT'; label: string }>; edges: Array<{ from: string; to: string }> }
+export type DocumentView = {
+  source: number; path: string; ref: 'LIVE' | 'DEVELOP' | 'MAIN'; type: string; title: string
+  frontmatter: Record<string, unknown>; tags: string[]
+  sections: Array<{ headingPath: string[]; anchor: string; text: string }>
+  links: Array<{ target: string; heading?: string | null; alias?: string | null; embed: boolean; status: string; targetPath?: string | null }>
+  commit: string; lastCommit: string; lastAuthor: string; freshness: { commitsBehind: number; lastChangedAt: string }
+}
 
 export class ApiError extends Error {
   readonly status: number
@@ -64,4 +74,4 @@ export async function api<T>(path: keyof paths | string, init: RequestInit = {})
   return response.json() as Promise<T>
 }
 
-export const apiPaths = { session: '/api/session', status: '/api/status', activate: '/api/account/activate', gitlabConnection: '/api/gitlab-connection', onboarding: '/api/onboarding', sources: '/api/me/sources', adminUsers: '/api/admin/users' } as const
+export const apiPaths = { session: '/api/session', status: '/api/status', activate: '/api/account/activate', gitlabConnection: '/api/gitlab-connection', onboarding: '/api/onboarding', sources: '/api/me/sources', adminUsers: '/api/admin/users', vaultTree: '/api/vault/tree', vaultGraph: '/api/vault/graph', documents: '/api/documents' } as const
