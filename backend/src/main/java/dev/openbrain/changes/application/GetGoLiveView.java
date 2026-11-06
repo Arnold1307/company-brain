@@ -52,6 +52,8 @@ public class GetGoLiveView {
                 new ChangeFilter(project.ref().project(), null, null, LiveStage.NOT_LIVE, null));
         Map<String, Long> counts = findings.countByType(scope,
                 new FindingFilter(null, project.ref().project(), null));
+        List<String> owners = findings.list(scope, new FindingFilter(null, project.ref().project(), null)).items().stream()
+                .flatMap(finding -> finding.owners().stream()).distinct().sorted(String.CASE_INSENSITIVE_ORDER).toList();
         boolean openMr;
         try {
             openMr = mergeRequests.hasOpen(project);
@@ -59,7 +61,7 @@ public class GetGoLiveView {
             openMr = false;
         }
         Integer freshness = readmeFreshness(project);
-        return new GoLiveView(id, project.displayName(), notLive, counts, openMr, freshness);
+        return new GoLiveView(id, project.displayName(), notLive, counts, owners, openMr, freshness);
     }
 
     private @Nullable Integer readmeFreshness(ProjectSource project) {

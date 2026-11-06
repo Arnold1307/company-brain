@@ -22,10 +22,12 @@ public record FindingView(
         String text,
         List<Evidence> evidence,
         List<FindingStatusChange> history,
-        Instant createdAt) {
+        Instant createdAt,
+        List<String> owners) {
     public FindingView {
         sources = Set.copyOf(sources);
         evidence = List.copyOf(evidence);
         history = List.copyOf(history);
+        owners = List.copyOf(owners);
     }
 }

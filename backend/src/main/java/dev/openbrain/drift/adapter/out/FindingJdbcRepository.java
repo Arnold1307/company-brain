@@ -176,6 +176,10 @@ public class FindingJdbcRepository {
             sql.append(" and exists (select 1 from source s where s.id = any(f.source_ids) and s.gitlab_path = :project)");
             params.addValue("project", filter.project());
         }
+        if (filter.owner() != null) {
+            sql.append(" and exists (select 1 from finding_owner fo where fo.finding_id = f.id and fo.owner = :owner)");
+            params.addValue("owner", filter.owner());
+        }
         sql.append(" order by case when exists (select 1 from change_entry c where c.id = f.change_id and c.stage = 'NOT_LIVE') "
                 + "then 0 else 1 end, f.created_at desc, f.id desc limit 500");
         return named.query(sql.toString(), params, (rs, row) -> mapFinding(rs));
@@ -196,7 +200,21 @@ public class FindingJdbcRepository {
                 rs.getString("text"),
                 readEvidence(rs.getString("evidence")),
                 history(id),
-                rs.getTimestamp("created_at").toInstant());
+                rs.getTimestamp("created_at").toInstant(),
+                owners(id));
+    }
+
+    public void replaceOwners(FindingId finding, List<String> owners) {
+        jdbc.sql("delete from finding_owner where finding_id = :id").param("id", finding.value()).update();
+        for (String owner : owners) {
+            jdbc.sql("insert into finding_owner(finding_id, owner) values (:id, :owner) on conflict do nothing")
+                    .param("id", finding.value()).param("owner", owner).update();
+        }
+    }
+
+    private List<String> owners(FindingId finding) {
+        return jdbc.sql("select owner from finding_owner where finding_id = :id order by lower(owner), owner")
+                .param("id", finding.value()).query((rs, row) -> Objects.requireNonNull(rs.getString("owner"))).list();
     }
 
     private List<FindingStatusChange> history(FindingId id) {

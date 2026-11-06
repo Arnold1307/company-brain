@@ -73,6 +73,17 @@ class FindingAccessIT extends SyncTestBase {
         assertThat(page.items()).extracting(item -> item.stage()).containsExactly("NOT_LIVE", "LIVE");
     }
 
+    @Test
+    void ownerFilterDoesNotExpandReadableSourceScope() {
+        var id = upsert.upsert(finding(Set.of(shop, vault), "owned-cross-source"), USER);
+        jdbc.update("insert into finding_owner(finding_id, owner) values (?, ?)", id.value(), "mweber");
+
+        FindingFilter mine = new FindingFilter(null, null, null, "mweber");
+        assertThat(list.list(scopeOf(shop), mine).items()).isEmpty();
+        assertThat(list.list(scopeOf(shop, vault), mine).items()).singleElement()
+                .satisfies(view -> assertThat(view.owners()).containsExactly("mweber"));
+    }
+
     private NewFinding finding(Set<SourceId> sources, String key) {
         return finding(sources, key, null);
     }

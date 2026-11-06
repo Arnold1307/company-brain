@@ -16,5 +16,8 @@ describe('FindingsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Bestand' }))
     expect(await screen.findByText('Keine bestehenden Befunde')).toBeVisible()
     expect(apiMock).toHaveBeenLastCalledWith('/api/findings?origin=BESTAND&size=100')
+    fireEvent.click(screen.getByRole('button', { name: 'Meine Befunde' }))
+    await screen.findByText('Keine bestehenden Befunde')
+    expect(apiMock).toHaveBeenLastCalledWith('/api/findings?origin=BESTAND&owner=me&size=100')
   })
 })

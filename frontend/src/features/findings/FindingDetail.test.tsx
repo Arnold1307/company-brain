@@ -14,7 +14,7 @@ const finding = {
     { type: 'Quote', source: 2, path: 'README.md', ref: 'DEVELOP', commit: 'abc', text: 'Retouren sind innerhalb von 14 Tagen möglich.' },
     { type: 'Quote', source: 1, path: 'Retouren.md', ref: 'MAIN', commit: 'def', text: 'Rückgaben sind innerhalb von 30 Tagen möglich.' },
   ],
-  history: [], createdAt: '2026-11-06T10:00:00Z',
+  history: [], createdAt: '2026-11-06T10:00:00Z', owners: ['mweber'],
 }
 
 function renderDetail() {

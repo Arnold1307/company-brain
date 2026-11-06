@@ -14,6 +14,7 @@ export type Finding = {
   evidence: FindingEvidence[]
   history: Array<{ from: string; to: string; reason?: string | null }>
   createdAt: string
+  owners: string[]
 }
 
 export type FindingPage = { items: Finding[] }

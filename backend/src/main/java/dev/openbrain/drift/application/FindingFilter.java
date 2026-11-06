@@ -7,4 +7,9 @@ import org.jspecify.annotations.Nullable;
 public record FindingFilter(
         @Nullable FindingStatus status,
         @Nullable String project,
-        @Nullable FindingOrigin origin) {}
+        @Nullable FindingOrigin origin,
+        @Nullable String owner) {
+    public FindingFilter(@Nullable FindingStatus status, @Nullable String project, @Nullable FindingOrigin origin) {
+        this(status, project, origin, null);
+    }
+}

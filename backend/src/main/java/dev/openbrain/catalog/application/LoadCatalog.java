@@ -51,7 +51,8 @@ public class LoadCatalog {
                 text(vault, "vault.mainBranch", "mainBranch", "main", problems),
                 list(vault, "vault.include", "include", List.of("**/*.md"), problems),
                 list(vault, "vault.exclude", "exclude", List.of(), problems),
-                text(vault, "vault.proposalFolder", "proposalFolder", "inbox/", problems));
+                text(vault, "vault.proposalFolder", "proposalFolder", "inbox/", problems),
+                list(vault, "vault.defaultOwners", "defaultOwners", List.of(), problems));
 
         Set<String> seen = new HashSet<>();
         if (!vaultProject.isEmpty()) {
@@ -134,7 +135,8 @@ public class LoadCatalog {
                 text(node, path + ".readme", "readme", "README.md", problems),
                 list(node, path + ".docs", "docs", List.of(), problems),
                 list(node, path + ".vaultPaths", "vaultPaths", List.of(), problems),
-                list(node, path + ".driftIgnorePaths", "driftIgnorePaths", List.of(), problems));
+                list(node, path + ".driftIgnorePaths", "driftIgnorePaths", List.of(), problems),
+                list(node, path + ".owners", "owners", List.of(), problems));
     }
 
     private static Map<String, Object> readYaml(Path file) {
