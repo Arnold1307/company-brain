@@ -25,11 +25,20 @@ const LEFT = 180
 const RIGHT = 28
 const TOP = 64
 const LANE_HEIGHT = 100
+const ZONE_MIN = 120
+const MARKER_GAP = 16
 
-export function layoutStream(changes: StreamChange[], projects: StreamProject[], window: StreamWindow): StreamModel {
+/**
+ * Pure layout. The production marker sits at the position of `now` in the window (kept clear of both edges); live
+ * points are laid out chronologically to its left, points that are not live yet to its right.
+ */
+export function layoutStream(changes: StreamChange[], projects: StreamProject[], window: StreamWindow, now: Date): StreamModel {
   const from = Date.parse(window.from)
   const to = Date.parse(window.to)
   const range = Math.max(1, to - from)
+  const left = LEFT
+  const right = WIDTH - RIGHT
+  const productionX = Math.min(right - ZONE_MIN, Math.max(left + ZONE_MIN, left + ((now.getTime() - from) / range) * (right - left)))
   const lanes = projects.map((project, lane) => ({ id: project.id, name: project.name, y: TOP + lane * LANE_HEIGHT }))
   const laneById = new Map(lanes.map((lane, index) => [lane.id, { ...lane, index }]))
   const visible = changes.filter((change) => {
@@ -40,10 +49,12 @@ export function layoutStream(changes: StreamChange[], projects: StreamProject[],
     const lane = laneById.get(change.source)
     if (!lane) return []
     const fraction = (Date.parse(change.occurredAt) - from) / range
-    return [{ ...change, x: LEFT + fraction * (WIDTH - LEFT - RIGHT), y: lane.y, lane: lane.index, projectName: lane.name }]
+    const x = change.stage === 'LIVE'
+      ? left + fraction * (productionX - MARKER_GAP - left)
+      : productionX + MARKER_GAP + fraction * (right - productionX - MARKER_GAP)
+    return [{ ...change, x, y: lane.y, lane: lane.index, projectName: lane.name }]
   })
-  const productionX = LEFT + ((Date.now() - from) / range) * (WIDTH - LEFT - RIGHT)
-  return { width: WIDTH, height: TOP * 2 + projects.length * LANE_HEIGHT, productionX: Math.min(WIDTH - RIGHT, Math.max(LEFT, productionX)), lanes, dots, lines: [], arcs: [] }
+  return { width: WIDTH, height: TOP * 2 + projects.length * LANE_HEIGHT, productionX, lanes, dots, lines: [], arcs: [] }
 }
 
 export function layoutFindingArcs(findings: StreamFinding[], projects: StreamProject[]): StreamArc[] {

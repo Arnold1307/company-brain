@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { createBrowserRouter, Navigate, Outlet, RouterProvider } from 'react-router-dom'
+import { createBrowserRouter, Navigate, Outlet, RouterProvider, useParams } from 'react-router-dom'
 import LoginPage from './features/auth/LoginPage'
 import StatusPage from './features/status/StatusPage'
 import OnboardingPage from './features/onboarding/OnboardingPage'
@@ -12,12 +12,12 @@ import ProjectPage from './features/projects/ProjectPage'
 import AppShell from './shared/ui/AppShell'
 import StartPage from './features/start/StartPage'
 import ChangesPage from './features/changes/ChangesPage'
-import GoLiveTab from './features/projects/GoLiveTab'
 import FindingsPage from './features/findings/FindingsPage'
 import FindingDetail from './features/findings/FindingDetail'
 import ProposalsPage from './features/proposals/ProposalsPage'
 import ProposalEditor from './features/proposals/ProposalEditor'
 
+function GoLiveRedirect() { const { id } = useParams(); return <Navigate to={`/projects/${id}?tab=go-live`} replace /> }
 function ProtectedLayout() { return <AppShell><Outlet /></AppShell> }
 const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -37,9 +37,9 @@ const router = createBrowserRouter([
     { path: '/vault', element: <VaultPage /> },
     { path: '/projects', element: <ProjectList /> },
     { path: '/projects/:id', element: <ProjectPage /> },
-    { path: '/projects/:id/go-live', element: <GoLiveTab /> },
+    { path: '/projects/:id/go-live', element: <GoLiveRedirect /> },
     { path: '/status', element: <StatusPage /> },
-    { path: '*', element: <Navigate to="/vault" replace /> },
+    { path: '*', element: <Navigate to="/" replace /> },
   ] },
 ])
 
