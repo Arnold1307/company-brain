@@ -379,7 +379,7 @@ class AccessScopeResolverTest extends IdentityTestBase {
         AccessScope scope = scopeOf(vaultId, shopId);
         assertThat(scope.canReadAll(List.of(vaultId, shopId))).isTrue();
         assertThat(scope.canReadAll(List.of(vaultId, secretId))).isFalse();
-        assertThat(scope.canReadAll(List.of())).isTrue();
+        assertThat(scope.canReadAll(List.of())).isFalse();
         assertThat(scope.readable()).containsExactlyInAnyOrder(vaultId, shopId);
     }
 
