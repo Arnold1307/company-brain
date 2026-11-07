@@ -60,7 +60,7 @@ public class AssignGitLabUsername {
             if (!same && connections.removeAdmittedByUsername(target, now)) {
                 log.record(Kind.GITLAB_DISCONNECTED, target, by.id());
             }
-            return UserView.of(account);
+            return UserView.of(account, wanted, null);
         }));
     }
 }

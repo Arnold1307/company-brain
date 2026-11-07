@@ -2,6 +2,7 @@ package dev.openbrain.identity.application.port;
 
 import dev.openbrain.identity.Role;
 import dev.openbrain.identity.UserId;
+import dev.openbrain.identity.application.UserView;
 import dev.openbrain.identity.domain.Account;
 import java.time.Instant;
 import java.util.List;
@@ -41,7 +42,7 @@ public interface AccountRepository {
     /** Assigns the GitLab username used when the GitLab email differs; null removes it. */
     void setGitLabUsername(UserId id, @Nullable String username, Instant now);
 
-    List<Account> page(int offset, int limit);
+    List<UserView> page(int offset, int limit);
 
     long count();
 

@@ -21,7 +21,20 @@ public record Account(
         Status status,
         @Nullable String passwordHash,
         int failedAttempts,
-        @Nullable Instant lockedUntil) {
+        @Nullable Instant lockedUntil,
+        @Nullable String gitlabUsername) {
+
+    public Account(
+            UserId id,
+            String email,
+            String name,
+            Role role,
+            Status status,
+            @Nullable String passwordHash,
+            int failedAttempts,
+            @Nullable Instant lockedUntil) {
+        this(id, email, name, role, status, passwordHash, failedAttempts, lockedUntil, null);
+    }
 
     public static final int MAX_FAILURES = 5;
     public static final Duration LOCK_DURATION = Duration.ofMinutes(15);
@@ -85,7 +98,7 @@ public record Account(
     }
 
     private Account withFailures(int failures, @Nullable Instant until) {
-        return new Account(id, email, name, role, status, passwordHash, failures, until);
+        return new Account(id, email, name, role, status, passwordHash, failures, until, gitlabUsername);
     }
 
     @Override

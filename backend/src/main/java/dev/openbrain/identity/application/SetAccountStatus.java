@@ -72,6 +72,6 @@ public class SetAccountStatus {
     }
 
     private static UserView withStatus(Account account, Account.Status status) {
-        return new UserView(account.id(), account.email(), account.name(), account.role(), status);
+        return new UserView(account.id(), account.email(), account.name(), account.role(), status, account.gitlabUsername(), null);
     }
 }

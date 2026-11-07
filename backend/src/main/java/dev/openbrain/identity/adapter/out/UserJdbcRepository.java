@@ -2,6 +2,7 @@ package dev.openbrain.identity.adapter.out;
 
 import dev.openbrain.identity.Role;
 import dev.openbrain.identity.UserId;
+import dev.openbrain.identity.application.UserView;
 import dev.openbrain.identity.application.port.AccountRepository;
 import dev.openbrain.identity.application.port.AuthEventLog;
 import dev.openbrain.identity.domain.Account;
@@ -25,7 +26,7 @@ import org.springframework.stereotype.Repository;
 class UserJdbcRepository implements AccountRepository, AuthEventLog {
 
     private static final String COLUMNS =
-            "id, email, name, role, status, password_hash, failed_attempts, locked_until";
+            "id, email, name, role, status, password_hash, failed_attempts, locked_until, gitlab_username";
 
     private final JdbcClient jdbc;
     private final Clock clock;
@@ -117,10 +118,27 @@ class UserJdbcRepository implements AccountRepository, AuthEventLog {
     }
 
     @Override
-    public List<Account> page(int offset, int limit) {
-        return jdbc.sql("select " + COLUMNS + " from app_user order by email limit ? offset ?")
+    public List<UserView> page(int offset, int limit) {
+        return jdbc.sql("""
+                select u.id, u.email, u.name, u.role, u.status, u.gitlab_username,
+                       (select max(e.occurred_at) from auth_event e
+                        where e.user_id = u.id and e.kind = 'SIGN_IN_SUCCEEDED') as last_login_at
+                  from app_user u
+                 order by u.email
+                 limit ? offset ?
+                """)
                 .params(limit, offset)
-                .query(UserJdbcRepository::account)
+                .query((rs, n) -> {
+                    Timestamp lastLogin = rs.getTimestamp("last_login_at");
+                    return new UserView(
+                            new UserId(rs.getLong("id")),
+                            Objects.requireNonNull(rs.getString("email")),
+                            Objects.requireNonNull(rs.getString("name")),
+                            Role.valueOf(rs.getString("role")),
+                            Account.Status.valueOf(rs.getString("status")),
+                            rs.getString("gitlab_username"),
+                            lastLogin == null ? null : lastLogin.toInstant());
+                })
                 .list();
     }
 
@@ -210,6 +228,7 @@ class UserJdbcRepository implements AccountRepository, AuthEventLog {
                 Account.Status.valueOf(rs.getString("status")),
                 rs.getString("password_hash"),
                 rs.getInt("failed_attempts"),
-                lockedUntil == null ? null : lockedUntil.toInstant());
+                lockedUntil == null ? null : lockedUntil.toInstant(),
+                rs.getString("gitlab_username"));
     }
 }
