@@ -32,4 +32,24 @@ class ProposalPathRulesTest {
         assertThat(ProposalPathRules.check(" ").allowed()).isFalse();
         assertThat(ProposalPathRules.check("notes/readme.txt").allowed()).isFalse();
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "inbox/Rückgabe Prozess.md", "fachlich/Größe und Maß (neu).md", "inbox/Café Öl.md", "Übersicht.md"
+    })
+    void allowsUmlautNotesAtAnyDepth(String path) {
+        assertThat(ProposalPathRules.check(path).allowed()).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"inbox/a*b.md", "inbox/a?.md", "inbox/a:b.md", "inbox/a\nb.md", "inbox/a\tb.md", "inbox/a%20b.md"})
+    void rejectsGlobPathspecAndControlCharacters(String path) {
+        assertThat(ProposalPathRules.check(path).allowed()).isFalse();
+    }
+
+    @Test
+    void rejectsPathsLongerThanTheLimit() {
+        assertThat(ProposalPathRules.check("a".repeat(237) + ".md").allowed()).isTrue();
+        assertThat(ProposalPathRules.check("a".repeat(238) + ".md").allowed()).isFalse();
+    }
 }

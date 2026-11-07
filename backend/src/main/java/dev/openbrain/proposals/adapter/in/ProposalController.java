@@ -43,18 +43,18 @@ class ProposalController {
         HttpStatus status = switch (failure.code()) {
             case VAULT_ACCESS_REQUIRED -> HttpStatus.NOT_FOUND;
             case NO_WRITE_RIGHTS -> HttpStatus.FORBIDDEN;
-            case PATH_FORBIDDEN, SECRET_FOUND -> HttpStatus.BAD_REQUEST;
+            case INVALID_REQUEST, PATH_FORBIDDEN, SECRET_FOUND -> HttpStatus.BAD_REQUEST;
             case BASE_CHANGED, BRANCH_EXISTS -> HttpStatus.CONFLICT;
-            case PUSH_DENIED -> HttpStatus.BAD_GATEWAY;
         };
         String detail = switch (failure.code()) {
             case VAULT_ACCESS_REQUIRED -> "No such vault.";
-            case NO_WRITE_RIGHTS -> "GitLab write access is required.";
+            case NO_WRITE_RIGHTS -> "GitLab write access is required: your GitLab role in the Vault project must be "
+                    + "Rolle Developer or higher, and the connection needs write access.";
+            case INVALID_REQUEST -> "The proposal request is invalid. Check the title, the path and the base commit.";
             case PATH_FORBIDDEN -> "The proposal path is not allowed.";
             case SECRET_FOUND -> "A possible secret was found on line " + failure.line() + ".";
             case BASE_CHANGED -> "The vault changed. Refresh and submit again.";
             case BRANCH_EXISTS -> "A proposal with this identifier already exists.";
-            case PUSH_DENIED -> "GitLab rejected the proposal.";
         };
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
         problem.setProperty("code", failure.code().name());

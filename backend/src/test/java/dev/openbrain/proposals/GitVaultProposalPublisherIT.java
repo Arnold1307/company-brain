@@ -160,6 +160,45 @@ class GitVaultProposalPublisherIT {
         assertThat(push).contains("merge_request.description=erste Zeile\\nzweite Zeile");
     }
 
+    @Test void umlautNotePathIsPublishedAsOneFile() throws Exception {
+        var result = publisher.publish(proposal().withPath("inbox/Rückgabe Prozess.md"));
+        assertThat(result).isInstanceOf(VaultProposalPublisher.Published.class);
+        assertThat(git(bare, "-c", "core.quotepath=false", "diff-tree", "--no-commit-id", "--name-only", "-r",
+                "refs/heads/open-brain/mara/retouren-9c1").strip()).isEqualTo("inbox/Rückgabe Prozess.md");
+    }
+
+    @Test void existingNoteKeepsItsOriginalLineBreaksAndChangesOnlyTheProposedLines() throws Exception {
+        commitToMain("inbox/bestand.md", "eins\r\nzwei\r\ndrei\r\n");
+        var proposal = new ProposalCommit(TOKEN, new GitIdentity("Mara Weber", "mara@example.test"), "mara",
+                "open-brain/mara/bestand-1a2b3c", "inbox/bestand.md", "eins\nzwei\nDREI\n", base,
+                "Bestand", "Beschreibung", "finding/7");
+        var result = publisher.publish(proposal);
+        assertThat(result).isInstanceOf(VaultProposalPublisher.Published.class);
+        assertThat(git(bare, "show", "refs/heads/open-brain/mara/bestand-1a2b3c:inbox/bestand.md"))
+                .isEqualTo("eins\r\nzwei\r\nDREI\r\n");
+        assertThat(git(bare, "diff", "--numstat", base.value(), "refs/heads/open-brain/mara/bestand-1a2b3c").strip())
+                .isEqualTo("1\t1\tinbox/bestand.md");
+    }
+
+    @Test void newNoteOutsideTheProposalFolderIsRefusedBeforeAnyPush() throws Exception {
+        assertThatThrownBy(() -> publisher.publish(proposal().withPath("fachlich/neu.md")))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(git(bare, "for-each-ref", "refs/heads/open-brain").strip()).isEmpty();
+    }
+
+    /** Adds one commit to main in the bare Vault, moves the base to it and fetches it into the clone. */
+    private void commitToMain(String path, String content) throws Exception {
+        Path seed = temp.resolve("seed");
+        Files.createDirectories(seed.resolve(path).getParent());
+        Files.write(seed.resolve(path), content.getBytes(StandardCharsets.UTF_8));
+        // The seed must store the bytes as written; a Windows autocrlf setting would turn CRLF into LF in the blob.
+        git(seed, "-c", "core.autocrlf=false", "add", "--", path);
+        git(seed, "-c", "core.autocrlf=false", "commit", "-m", "add " + path);
+        git(seed, "push", "origin", "main");
+        base = new CommitSha(git(seed, "rev-parse", "HEAD").strip());
+        git(clone, "fetch", "origin");
+    }
+
     private ProposalCommit proposal() {
         return new ProposalCommit(TOKEN, new GitIdentity("Mara Weber", "mara@example.test"), "mara",
                 "open-brain/mara/retouren-9c1", "inbox/retouren.md", "# Retouren\nFrist: 30 Tage\n", base,
