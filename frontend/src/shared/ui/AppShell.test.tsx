@@ -32,4 +32,21 @@ describe('AppShell', () => {
     mount('/vault', new Response(JSON.stringify({ code: 'GITLAB_CONNECTION_REQUIRED' }), { status: 403 }))
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/onboarding/gitlab?next=%2Fvault'))
   })
+
+  it('counts open and in-progress findings in the navigation', async () => {
+    const session = { id: 1, name: 'Mara', email: 'mara@example.test', role: 'USER', onboarding: { completed: true, step: 3 }, gitlab: { state: 'CONNECTED', username: 'mara', expiresAt: null, canPropose: false }, sso: null }
+    const finding = { id: 1, type: 'WIDERSPRUCH', sources: [1], origin: 'NEU', status: 'OFFEN', stage: 'NOT_LIVE', title: 't', text: 't', evidence: [], history: [], createdAt: '2026-11-06T10:00:00Z', owners: [] }
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      const body = url.includes('status=OFFEN') ? { items: [finding, { ...finding, id: 2 }] }
+        : url.includes('status=IN_BEARBEITUNG') ? { items: [{ ...finding, id: 3, status: 'IN_BEARBEITUNG' }] }
+          : url.includes('/api/session') ? session
+            : { items: [] }
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    }))
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/vault']}><Routes><Route path="*" element={<AppShell><h1>Vault</h1></AppShell>} /></Routes></MemoryRouter></QueryClientProvider>)
+    const link = await screen.findByRole('link', { name: /Befunde/ })
+    await waitFor(() => expect(link).toHaveTextContent('3'))
+  })
 })

@@ -26,8 +26,6 @@ public class ListFindings {
 
     /** Finds one readable finding without exposing its domain identifier type to consumer modules. */
     public Optional<FindingView> findById(AccessScope scope, long id) {
-        return repository.list(scope, new FindingFilter(null, null, null)).stream()
-                .filter(finding -> finding.id().value() == id)
-                .findFirst();
+        return repository.findById(scope, id);
     }
 }

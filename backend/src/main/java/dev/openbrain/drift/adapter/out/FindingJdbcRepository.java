@@ -185,15 +185,26 @@ public class FindingJdbcRepository {
                 .single());
     }
 
+    private static final String FINDING_SELECT = """
+            select f.id, f.type, f.source_ids, f.origin, f.status, f.title, f.text, f.evidence, f.created_at,
+                   case when exists (select 1 from change_entry c where c.id = f.change_id and c.stage = 'NOT_LIVE') then 'NOT_LIVE' else 'LIVE' end as stage
+            from drift_finding f
+            where f.source_ids <@ :readable
+            """;
+
+    /** Reads one finding by id, only when every one of its sources is readable in the scope. */
+    public Optional<FindingView> findById(AccessScope scope, long id) {
+        List<Long> readable = scope.readable().stream().map(SourceId::value).toList();
+        if (readable.isEmpty()) return Optional.empty();
+        MapSqlParameterSource params = new MapSqlParameterSource("readable", new SqlArrayValue("bigint", readable.toArray()))
+                .addValue("id", id);
+        return named.query(FINDING_SELECT + " and f.id = :id limit 1", params, (rs, row) -> mapFinding(rs)).stream().findFirst();
+    }
+
     public List<FindingView> list(AccessScope scope, FindingFilter filter) {
         List<Long> readable = scope.readable().stream().map(SourceId::value).toList();
         if (readable.isEmpty()) return List.of();
-        StringBuilder sql = new StringBuilder("""
-                select f.id, f.type, f.source_ids, f.origin, f.status, f.title, f.text, f.evidence, f.created_at,
-                       case when exists (select 1 from change_entry c where c.id = f.change_id and c.stage = 'NOT_LIVE') then 'NOT_LIVE' else 'LIVE' end as stage
-                from drift_finding f
-                where f.source_ids <@ :readable
-                """);
+        StringBuilder sql = new StringBuilder(FINDING_SELECT);
         MapSqlParameterSource params = new MapSqlParameterSource("readable", new SqlArrayValue("bigint", readable.toArray()));
         if (filter.status() != null) {
             sql.append(" and f.status = :status");

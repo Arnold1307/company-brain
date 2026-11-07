@@ -140,7 +140,8 @@ h1 { margin-bottom: 10px; font-size: clamp(2rem, 3vw, 2.7rem); } h2 { margin-bot
 .finding-vault-ring { fill: transparent; stroke: var(--drift); stroke-width: 3; }
 .finding-detail .back-link { display: inline-block; margin-bottom: 20px; color: var(--soft); }
 .went-live-notice { padding: 12px 16px; border-left: 4px solid var(--drift); background: var(--drift-tint); font-weight: 700; }
-.finding-clash { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 28px 0; }
+.finding-clash { display: grid; grid-template-columns: minmax(0, 1fr) minmax(160px, .7fr) minmax(0, 1fr); gap: 14px; align-items: stretch; margin: 28px 0; }
+.clash-middle { display: grid; margin: 0; padding: 18px; place-items: center; border: 1px dashed var(--drift); border-radius: 14px; color: var(--drift); font-weight: 700; text-align: center; }
 .finding-clash blockquote { margin: 0; padding: 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); }
 .finding-clash blockquote:first-child { border-top: 3px solid var(--code); }
 .finding-clash blockquote:last-child { border-top: 3px solid var(--drift); }

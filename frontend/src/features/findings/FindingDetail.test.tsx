@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import FindingDetail from './FindingDetail'
@@ -17,13 +17,27 @@ const finding = {
   history: [], createdAt: '2026-11-06T10:00:00Z', owners: ['mweber'],
 }
 
+// The detail page loads the finding by id and the session; every other request is a test failure.
+function respondWith(current: object, session: object = { gitlab: { canPropose: false } }) {
+  apiMock.mockImplementation((path: string) => {
+    if (path === '/api/session') return Promise.resolve(session)
+    if (path === '/api/findings/5') return Promise.resolve(current)
+    return Promise.reject(new Error(`unexpected request ${path}`))
+  })
+}
+
+function patchBody() {
+  const patch = apiMock.mock.calls.find((call) => call[1]?.method === 'PATCH')
+  return patch ? JSON.parse(patch[1].body) : undefined
+}
+
 function renderDetail() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/findings/5']}><Routes><Route path="/findings/:id" element={<FindingDetail />} /></Routes></MemoryRouter></QueryClientProvider>)
 }
 
 describe('FindingDetail', () => {
-  beforeEach(() => { apiMock.mockReset(); apiMock.mockResolvedValue({ items: [finding] }) })
+  beforeEach(() => { apiMock.mockReset(); respondWith(finding) })
 
   it('shows both evidence quotes side by side', async () => {
     renderDetail()
@@ -31,26 +45,60 @@ describe('FindingDetail', () => {
     expect(screen.getByText(/Rückgaben sind innerhalb von 30 Tagen möglich/)).toBeVisible()
   })
 
+  it('fetches the single finding by id instead of searching a list', async () => {
+    renderDetail()
+    await screen.findByRole('heading', { name: finding.title })
+    expect(apiMock).toHaveBeenCalledWith('/api/findings/5')
+    expect(apiMock.mock.calls.some((call) => String(call[0]).startsWith('/api/findings?'))).toBe(false)
+  })
+
+  it('says the quotes do not fit together when the backend gives no difference', async () => {
+    renderDetail()
+    expect(await screen.findByText('passt nicht zusammen')).toBeVisible()
+  })
+
+  it('shows the short backend difference in the middle of the comparison', async () => {
+    respondWith({ ...finding, difference: 'Frist: 14 Tage gegen 30 Tage' })
+    renderDetail()
+    expect(await screen.findByText('Frist: 14 Tage gegen 30 Tage')).toBeVisible()
+    expect(screen.queryByText('passt nicht zusammen')).not.toBeInTheDocument()
+  })
+
+  it('moves a finding to in progress without accepting it or sending a reason', async () => {
+    renderDetail()
+    fireEvent.click(await screen.findByRole('button', { name: 'In Bearbeitung' }))
+    await waitFor(() => expect(patchBody()).toBeDefined())
+    expect(apiMock).toHaveBeenCalledWith('/api/findings/5', expect.objectContaining({ method: 'PATCH' }))
+    expect(patchBody()).toEqual({ status: 'IN_BEARBEITUNG' })
+  })
+
+  it('sends the typed reason when accepting', async () => {
+    renderDetail()
+    fireEvent.click(await screen.findByRole('button', { name: 'Akzeptieren' }))
+    fireEvent.change(screen.getByLabelText('Begründung'), { target: { value: ' Gilt für Altbestellungen ' } })
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Akzeptieren' }))
+    await waitFor(() => expect(patchBody()).toBeDefined())
+    expect(patchBody()).toEqual({ status: 'AKZEPTIERT', reason: 'Gilt für Altbestellungen' })
+  })
+
   it('offers a note draft only when the session can propose', async () => {
-    apiMock.mockImplementation((path: string) => path === '/api/session'
-      ? Promise.resolve({ gitlab: { canPropose: true } })
-      : Promise.resolve({ items: [finding] }))
+    respondWith(finding, { gitlab: { canPropose: true } })
     renderDetail()
     expect(await screen.findByRole('link', { name: 'Notizentwurf aus Befund erstellen' })).toHaveAttribute('href', '/proposals/new?kind=FINDING&id=5')
   })
 
   it('shows searched areas and makes clear when a gap was not found', async () => {
-    apiMock.mockResolvedValue({ items: [{ ...finding, type: 'FACHLICH_FEHLT', evidence: [
+    respondWith({ ...finding, type: 'FACHLICH_FEHLT', evidence: [
       { type: 'Quote', source: 2, path: 'README.md', ref: 'DEVELOP', commit: 'abc', text: 'Shop handles returns.' },
       { type: 'SearchedArea', source: 1, paths: ['fachlich/**', 'Retouren.md'], rejectedCandidates: [] },
-    ] }] })
+    ] })
     renderDetail()
     expect(await screen.findByText('Im Vault nicht gefunden')).toBeVisible()
     expect(screen.getByText('fachlich/**')).toBeVisible()
   })
 
   it('requires a reason before accepting and shows a live-open notice', async () => {
-    apiMock.mockResolvedValue({ items: [{ ...finding, stage: 'LIVE' }] })
+    respondWith({ ...finding, stage: 'LIVE' })
     renderDetail()
     await screen.findByRole('heading', { name: finding.title })
     fireEvent.click(screen.getByRole('button', { name: /Akzeptieren/i }))
@@ -59,5 +107,4 @@ describe('FindingDetail', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/Begründung/)
     expect(screen.getByText('Live gegangen mit offenem Befund')).toBeVisible()
   })
-
 })
