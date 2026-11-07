@@ -1,5 +1,6 @@
 package dev.openbrain.ingestion.application;
 
+import dev.openbrain.catalog.AiSettings;
 import dev.openbrain.catalog.Catalog;
 import dev.openbrain.knowledge.KnowledgeWriter;
 import dev.openbrain.platform.SecretScanner;
@@ -32,16 +33,21 @@ public final class EmbedPendingChunks implements StatusContributor {
     }
 
     public void run() {
-        var settings = catalog.ai();
-        reindex.run(settings);
+        run(catalog.ai());
+    }
+
+    /** Embeds pending chunks with the given settings; a changed model or dimension starts a shadow rebuild. */
+    public void run(AiSettings settings) {
         try {
+            reindex.run(settings);
             List<dev.openbrain.knowledge.PendingEmbedding> chunks = writer.pendingEmbeddings(BATCH_SIZE);
             while (!chunks.isEmpty()) {
                 List<String> texts = new ArrayList<>(chunks.size());
                 for (var chunk : chunks) {
-                    String masked = secrets.mask(chunk.text());
-                    if (!masked.equals(chunk.text())) secretMasked = true;
-                    texts.add(masked);
+                    // the warning comes from the check on the raw section text at sync time, because the stored
+                    // text is already masked; masking again here guarantees nothing secret reaches the provider
+                    if (chunk.secretMasked()) secretMasked = true;
+                    texts.add(secrets.mask(chunk.text()));
                 }
                 List<float[]> vectors = gateway.embed(texts);
                 if (vectors.size() != chunks.size()) throw new AiUnavailableException();

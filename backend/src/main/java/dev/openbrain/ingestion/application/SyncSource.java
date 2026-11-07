@@ -188,8 +188,10 @@ public final class SyncSource {
         List<SectionInput> sections = new ArrayList<>();
         for (Section s : parsed.sections()) {
             String safeText = SECRET_SCANNER.mask(s.text());
+            // the masked check runs on the raw section text, before the text is stored
+            boolean masked = !safeText.equals(s.text());
             sections.add(new SectionInput(s.headingPath(), s.anchor(), safeText,
-                    safeText.equals(s.text()) ? s.contentHash() : sha256(safeText)));
+                    masked ? sha256(safeText) : s.contentHash(), masked));
         }
         List<LinkInput> links = new ArrayList<>();
         for (ResolvedLink r : LinkResolver.resolve(parsed.links(), allPaths)) {

@@ -270,9 +270,12 @@ class KnowledgeStoreIT extends PostgresTestBase {
     }
 
     /** Gives the snapshot's chunks an embedding, as the embedding job (Task 21) would. */
+    /** Gives the snapshot's chunks an embedding of the configured model (example config: 1024 dimensions). */
     private SnapshotId embedded(SnapshotId s) {
         jdbc.update(
-                "update chunk set embedding = '[0.1,0.2,0.3]' where document_id in (select id from document where snapshot_id = ?)",
+                "update chunk set embedding = cast(? as vector), embedding_model = 'embedding-model'"
+                        + " where document_id in (select id from document where snapshot_id = ?)",
+                "[" + "0.1,".repeat(1023) + "0.1]",
                 s.value());
         return s;
     }

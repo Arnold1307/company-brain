@@ -29,11 +29,30 @@ class SpringAiGatewaysIT {
         server.verify(postRequestedFor(urlEqualTo("/v1/embeddings")).withHeader("Authorization", equalTo("Bearer k")));
     }
 
-    @Test void timeoutBecomesAiUnavailable() {
-        server.stubFor(post(urlEqualTo("/v1/embeddings")).willReturn(okJson("{}")
-                .withFixedDelay(500)));
-        var gateway = new SpringAiEmbeddingGateway(settings());
+    /** The provider answers, but only after the configured timeout has passed: the call must give up first. */
+    @Test void embeddingTimeoutBecomesAiUnavailable() {
+        server.stubFor(post(urlEqualTo("/v1/embeddings")).willReturn(okJson(EMBEDDING_BODY)
+                .withFixedDelay(3_000)));
+        var gateway = new SpringAiEmbeddingGateway(settings(Duration.ofSeconds(120), Duration.ofSeconds(1)));
+        long started = System.nanoTime();
         assertThatThrownBy(() -> gateway.embed(List.of("x"))).isInstanceOf(AiUnavailableException.class);
+        assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(3));
+    }
+
+    @Test void chatTimeoutBecomesAiUnavailable() {
+        server.stubFor(post(urlEqualTo("/v1/chat/completions")).willReturn(okJson(CHAT_BODY)
+                .withFixedDelay(3_000)));
+        var chat = new SpringAiChatGateway(settings(Duration.ofSeconds(1), Duration.ofSeconds(60)), new PromptLibrary());
+        long started = System.nanoTime();
+        assertThatThrownBy(() -> chat.structured(new PromptRef("answer", "Return JSON"), Map.of(), Answer.class))
+                .isInstanceOf(AiUnavailableException.class);
+        assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(3));
+    }
+
+    @Test void defaultTimeoutsAreTwoMinutesForChatAndOneMinuteForEmbeddings() {
+        var defaults = new AiSettings("https://llm.example.com/v1", "k", "chat", "embed", 2, 5);
+        assertThat(defaults.chatTimeout()).isEqualTo(Duration.ofMinutes(2));
+        assertThat(defaults.embeddingTimeout()).isEqualTo(Duration.ofSeconds(60));
     }
 
     @Test void invalidJsonBecomesAiUnavailable() {
@@ -76,8 +95,22 @@ class SpringAiGatewaysIT {
                 .hasMessageNotContaining("k");
     }
 
+    private static final String EMBEDDING_BODY = """
+            {"object":"list","data":[{"object":"embedding","index":0,"embedding":[0.1,0.2]}],"model":"test","usage":{"prompt_tokens":1,"total_tokens":1}}
+            """;
+
+    private static final String CHAT_BODY = """
+            {"id":"1","object":"chat.completion","created":1,"model":"chat-test","choices":[{"index":0,
+            "message":{"role":"assistant","content":"{\\"value\\":\\"ok\\"}"},"finish_reason":"stop"}]}
+            """;
+
     private AiSettings settings() {
-        return new AiSettings("http://localhost:" + server.port() + "/v1", "k", "chat-test", "embed-test", 2, 5);
+        return settings(AiSettings.DEFAULT_CHAT_TIMEOUT, AiSettings.DEFAULT_EMBEDDING_TIMEOUT);
+    }
+
+    private AiSettings settings(Duration chatTimeout, Duration embeddingTimeout) {
+        return new AiSettings("http://localhost:" + server.port() + "/v1", "k", "chat-test", "embed-test", 2, 5,
+                chatTimeout, embeddingTimeout);
     }
 
     record Answer(String value) {}

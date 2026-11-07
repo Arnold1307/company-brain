@@ -1,7 +1,6 @@
 package dev.openbrain.platform.ai;
 
 import dev.openbrain.catalog.AiSettings;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -27,7 +26,7 @@ public final class SpringAiChatGateway implements ChatModelGateway {
         this.prompts = prompts;
         this.model = OpenAiChatModel.builder().options(OpenAiChatOptions.builder()
                 .baseUrl(settings.baseUrl()).apiKey(settings.apiKey()).model(settings.chatModel())
-                .timeout(Duration.ofSeconds(10)).maxRetries(0).build()).build();
+                .timeout(settings.chatTimeout()).maxRetries(0).build()).build();
     }
 
     @Override

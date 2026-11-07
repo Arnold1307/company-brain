@@ -33,3 +33,5 @@ ai:
   embeddingModel: embedding-model
   embeddingDimensions: 1024
   dailyDriftCheckLimit: 200
+  chatTimeoutSeconds: 120       # optional, default 120
+  embeddingTimeoutSeconds: 60   # optional, default 60
