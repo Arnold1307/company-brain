@@ -14,6 +14,7 @@ vault:
   include: ["**/*.md"]
   exclude: [".obsidian/**", ".trash/**", "templates/**"]
   proposalFolder: inbox/
+  defaultOwners: ["vault-lead"]
 
 projects:
   - project: shop/backend
@@ -25,6 +26,7 @@ projects:
     docs: ["docs/**/*.md"]
     vaultPaths: ["fachlich/checkout/**"]   # optionaler Hinweis fuer den Drift-Abgleich
     driftIgnorePaths: ["docs/generated/**"]
+    owners: ["team-shop"]
 
 ai:
   baseUrl: https://llm.example.com/v1

@@ -45,7 +45,7 @@ class ResolveOwnersTest {
                 new VaultSettings("main", List.of("**/*.md"), List.of(), "inbox", List.of("default-owner")),
                 List.of(project), new AiSettings("", "", "", "", 1, 1),
                 new GitLabSettings("", "", ""), new AuthSettings(false));
-        when(scopes.forBackgroundDrift(PROJECT, VAULT))
+        when(scopes.forVault(VAULT))
                 .thenReturn(mock(AccessScope.class));
     }
 
@@ -55,7 +55,7 @@ class ResolveOwnersTest {
                 org.mockito.ArgumentMatchers.eq("fachlich/note.md"), org.mockito.ArgumentMatchers.isNull()))
                 .thenReturn(document(VAULT, "fachlich/note.md", Map.of("owner", "mweber")));
         assertThat(resolver().forSources(List.of(new SourceFile(VAULT, "fachlich/note.md"))))
-                .containsExactlyInAnyOrder("b", "mweber");
+                .containsExactly("mweber");
     }
 
     @Test
@@ -64,7 +64,7 @@ class ResolveOwnersTest {
                 org.mockito.ArgumentMatchers.eq("fachlich/note.md"), org.mockito.ArgumentMatchers.isNull()))
                 .thenReturn(document(VAULT, "fachlich/note.md", Map.of()));
         assertThat(resolver().forSources(List.of(new SourceFile(VAULT, "fachlich/note.md"))))
-                .containsExactlyInAnyOrder("b", "default-owner");
+                .containsExactly("default-owner");
     }
 
     @Test
@@ -82,7 +82,7 @@ class ResolveOwnersTest {
                 org.mockito.ArgumentMatchers.eq("fachlich/note.md"), org.mockito.ArgumentMatchers.isNull()))
                 .thenReturn(document(VAULT, "fachlich/note.md", Map.of("owner", 42)));
         assertThat(resolver().forSources(List.of(new SourceFile(VAULT, "fachlich/note.md"))))
-                .containsExactlyInAnyOrder("b", "default-owner");
+                .containsExactly("default-owner");
     }
 
     @Test
@@ -92,6 +92,15 @@ class ResolveOwnersTest {
                 .thenReturn(document(VAULT, "fachlich/note.md", Map.of("owner", "a")));
         assertThat(resolver().forSources(List.of(new SourceFile(VAULT, "fachlich/note.md"),
                 new SourceFile(PROJECT, "docs/README.md")))).containsExactlyInAnyOrder("a", "b");
+    }
+
+    @Test
+    void noteOutsideVaultPathsStillResolvesFrontmatterOwner() {
+        when(documents.read(org.mockito.ArgumentMatchers.any(AccessScope.class), org.mockito.ArgumentMatchers.eq(VAULT),
+                org.mockito.ArgumentMatchers.eq("other/note.md"), org.mockito.ArgumentMatchers.isNull()))
+                .thenReturn(document(VAULT, "other/note.md", Map.of("owner", "jdoe")));
+        assertThat(resolver().forSources(List.of(new SourceFile(VAULT, "other/note.md"))))
+                .containsExactly("jdoe");
     }
 
     @Test

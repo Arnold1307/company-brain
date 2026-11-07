@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../../shared/api/client'
+import OwnerList from './OwnerList'
 import { idValue, type FindingPage } from './types'
 
 export default function FindingsPage() {
@@ -18,7 +19,7 @@ export default function FindingsPage() {
     {query.isPending && <p role="status">Befunde werden geladen …</p>}
     {query.isError && <p role="alert">Befunde sind gerade nicht verfügbar.</p>}
     {query.data && (query.data.items.length === 0 ? <div className="empty-next-step"><h2>Keine {origin === 'NEU' ? 'neuen' : 'bestehenden'} Befunde</h2><p>Neue geprüfte Befunde erscheinen hier.</p><Link to="/changes">Änderungen ansehen</Link></div> : <ul className="finding-list">{query.data.items.map((finding) => <li key={idValue(finding.id)} className={`finding-card ${finding.type.toLowerCase()}`}>
-      <Link to={`/findings/${idValue(finding.id)}`}><span className="finding-card-title">{finding.title}</span><span>{finding.text}</span><small>{finding.stage === 'LIVE' ? 'Live' : 'Noch nicht live'} · {finding.status === 'OFFEN' ? 'Offen' : finding.status}</small>{finding.owners.length > 0 && <small>Verantwortlich: {finding.owners.join(', ')}</small>}</Link>
+      <Link to={`/findings/${idValue(finding.id)}`}><span className="finding-card-title">{finding.title}</span><span>{finding.text}</span><small>{finding.stage === 'LIVE' ? 'Live' : 'Noch nicht live'} · {finding.status === 'OFFEN' ? 'Offen' : finding.status}</small>{finding.owners.length > 0 && <small><OwnerList owners={finding.owners} /></small>}</Link>
     </li>)}</ul>)}
   </section>
 }
