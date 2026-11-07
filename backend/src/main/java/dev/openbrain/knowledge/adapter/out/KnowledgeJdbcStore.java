@@ -1,5 +1,6 @@
 package dev.openbrain.knowledge.adapter.out;
 
+import dev.openbrain.catalog.Catalog;
 import dev.openbrain.catalog.CommitSha;
 import dev.openbrain.catalog.RefKind;
 import dev.openbrain.catalog.SourceId;
@@ -60,11 +61,13 @@ class KnowledgeJdbcStore implements KnowledgeWriter, KnowledgeStore {
     private final JdbcClient jdbc;
     private final TransactionOperations tx;
     private final JsonMapper json;
+    private final Catalog catalog;
 
-    KnowledgeJdbcStore(JdbcClient jdbc, TransactionOperations tx, JsonMapper json) {
+    KnowledgeJdbcStore(JdbcClient jdbc, TransactionOperations tx, JsonMapper json, Catalog catalog) {
         this.jdbc = jdbc;
         this.tx = tx;
         this.json = json;
+        this.catalog = catalog;
     }
 
     // ---------------------------------------------------------------- writing
@@ -107,13 +110,19 @@ class KnowledgeJdbcStore implements KnowledgeWriter, KnowledgeStore {
                     .single();
             int position = 0;
             for (SectionInput section : document.sections()) {
-                // an unchanged section (same content hash) takes over an existing embedding instead of a new one
+                // an unchanged section takes over an existing embedding only if that embedding came from the
+                // configured model with the configured dimension; otherwise the chunk is embedded again
                 jdbc.sql("""
                                 insert into chunk (document_id, position, heading_path, anchor, text, content_hash,
-                                                   embedding)
-                                values (:document, :position, :headings, :anchor, :text, :hash,
+                                                   secret_masked, embedding, embedding_model)
+                                values (:document, :position, :headings, :anchor, :text, :hash, :masked,
                                         (select c.embedding from chunk c
                                           where c.content_hash = :hash and c.embedding is not null
+                                            and c.embedding_model = :model and vector_dims(c.embedding) = :dimensions
+                                          limit 1),
+                                        (select c.embedding_model from chunk c
+                                          where c.content_hash = :hash and c.embedding is not null
+                                            and c.embedding_model = :model and vector_dims(c.embedding) = :dimensions
                                           limit 1))
                                 """)
                         .param("document", documentId)
@@ -122,6 +131,9 @@ class KnowledgeJdbcStore implements KnowledgeWriter, KnowledgeStore {
                         .param("anchor", section.anchor())
                         .param("text", section.text())
                         .param("hash", section.contentHash())
+                        .param("masked", section.secretMasked())
+                        .param("model", catalog.ai().embeddingModel())
+                        .param("dimensions", catalog.ai().embeddingDimensions())
                         .update();
             }
             position = 0;
@@ -238,12 +250,13 @@ class KnowledgeJdbcStore implements KnowledgeWriter, KnowledgeStore {
                 .query(Boolean.class).optional().orElse(false);
         String column = rebuilding ? "pending_embedding" : "embedding";
         return jdbc.sql("""
-                        select c.id, c.text from chunk c join document d on d.id = c.document_id
+                        select c.id, c.text, c.secret_masked from chunk c join document d on d.id = c.document_id
                         join source_snapshot s on s.id = d.snapshot_id
                         where s.status = 'ACTIVE' and c.COLUMN_PLACEHOLDER is null order by c.id limit :limit
                         """.replace("COLUMN_PLACEHOLDER", column))
                 .param("limit", limit)
-                .query((rs, row) -> new PendingEmbedding(rs.getLong("id"), rs.getString("text")))
+                .query((rs, row) -> new PendingEmbedding(
+                        rs.getLong("id"), rs.getString("text"), rs.getBoolean("secret_masked")))
                 .list();
     }
 

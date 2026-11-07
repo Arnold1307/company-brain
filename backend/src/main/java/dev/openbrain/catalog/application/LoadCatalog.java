@@ -14,6 +14,7 @@ import java.io.IOException;
 import java.io.Reader;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -72,7 +73,13 @@ public class LoadCatalog {
                 required(ai, "ai.embeddingModel", "embeddingModel", problems),
                 positiveInt(ai, "ai.embeddingDimensions", "embeddingDimensions", null, problems),
                 positiveInt(
-                        ai, "ai.dailyDriftCheckLimit", "dailyDriftCheckLimit", DEFAULT_DAILY_DRIFT_CHECK_LIMIT, problems));
+                        ai, "ai.dailyDriftCheckLimit", "dailyDriftCheckLimit", DEFAULT_DAILY_DRIFT_CHECK_LIMIT, problems),
+                Duration.ofSeconds(positiveInt(
+                        ai, "ai.chatTimeoutSeconds", "chatTimeoutSeconds",
+                        (int) AiSettings.DEFAULT_CHAT_TIMEOUT.toSeconds(), problems)),
+                Duration.ofSeconds(positiveInt(
+                        ai, "ai.embeddingTimeoutSeconds", "embeddingTimeoutSeconds",
+                        (int) AiSettings.DEFAULT_EMBEDDING_TIMEOUT.toSeconds(), problems)));
 
         AuthSettings auth = readAuth(root, problems);
 

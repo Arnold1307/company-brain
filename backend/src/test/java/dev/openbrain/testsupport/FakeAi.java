@@ -28,6 +28,16 @@ public final class FakeAi implements ChatModelGateway, EmbeddingGateway {
     public @Nullable PromptRef lastPrompt() { return lastPrompt; }
     public int structuredCalls() { return structuredCalls.get(); }
 
+    /** Back to the initial state; the context is cached across test methods, so each test starts with this. */
+    public void reset() {
+        embeddedTexts.clear();
+        failing = false;
+        dimensions = 1024;
+        structuredResponse = null;
+        lastPrompt = null;
+        structuredCalls.set(0);
+    }
+
     @Override public List<float[]> embed(List<String> texts) {
         if (failing) throw new IllegalStateException("AI unavailable");
         embeddedTexts.addAll(texts);

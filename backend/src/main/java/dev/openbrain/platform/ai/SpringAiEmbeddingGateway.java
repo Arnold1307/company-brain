@@ -1,7 +1,6 @@
 package dev.openbrain.platform.ai;
 
 import dev.openbrain.catalog.AiSettings;
-import java.time.Duration;
 import java.util.List;
 import org.springframework.ai.document.MetadataMode;
 import org.springframework.ai.embedding.EmbeddingRequest;
@@ -18,7 +17,7 @@ public final class SpringAiEmbeddingGateway implements EmbeddingGateway {
                 .apiKey(settings.apiKey())
                 .model(settings.embeddingModel())
                 .dimensions(settings.embeddingDimensions())
-                .timeout(Duration.ofSeconds(10))
+                .timeout(settings.embeddingTimeout())
                 .maxRetries(0)
                 .build();
         this.model = OpenAiEmbeddingModel.builder().metadataMode(MetadataMode.NONE).options(options).build();
