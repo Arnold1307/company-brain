@@ -17,7 +17,9 @@ export default function AppShell({ children }: Props) {
   const [assistantOpen, setAssistantOpen] = useState(false)
   const [now, setNow] = useState(0)
   const sessionQuery = useQuery({ queryKey: ['session'], queryFn: () => api<Session>(apiPaths.session) })
-  const findingsQuery = useQuery({ queryKey: ['findings', 'shell-count'], queryFn: () => api<FindingPage>('/api/findings?status=OFFEN&size=100'), enabled: !!sessionQuery.data })
+  const openFindingsQuery = useQuery({ queryKey: ['findings', 'shell-count', 'OFFEN'], queryFn: () => api<FindingPage>('/api/findings?status=OFFEN&size=100'), enabled: !!sessionQuery.data })
+  const progressFindingsQuery = useQuery({ queryKey: ['findings', 'shell-count', 'IN_BEARBEITUNG'], queryFn: () => api<FindingPage>('/api/findings?status=IN_BEARBEITUNG&size=100'), enabled: !!sessionQuery.data })
+  const openFindingCount = (openFindingsQuery.data?.items.length ?? 0) + (progressFindingsQuery.data?.items.length ?? 0)
   const signOut = useMutation({
     mutationFn: () => api<undefined>(apiPaths.session, { method: 'DELETE' }),
     onSettled: async () => { await queryClient.clear(); navigate('/login', { replace: true }) },
@@ -55,7 +57,7 @@ export default function AppShell({ children }: Props) {
       <NavLink to="/vault" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Wissensraum</NavLink>
       <NavLink to="/projects" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Projekte</NavLink>
       <NavLink to="/changes" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Änderungen</NavLink>
-      <NavLink to="/findings" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Befunde{(findingsQuery.data?.items.length ?? 0) > 0 && <span className="finding-count">{findingsQuery.data?.items.length}</span>}</NavLink>
+      <NavLink to="/findings" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Befunde{openFindingCount > 0 && <span className="finding-count">{openFindingCount}</span>}</NavLink>
       <NavLink to="/proposals" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Vorschläge</NavLink>
       <NavLink to="/status" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Systemstatus</NavLink>
       <NavLink to="/profile" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Profil</NavLink>

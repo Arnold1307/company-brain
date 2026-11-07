@@ -54,6 +54,15 @@ class FindingAccessIT extends SyncTestBase {
     }
 
     @Test
+    void findingByIdIsReadableOnlyWithAllSources() {
+        var id = upsert.upsert(finding(Set.of(shop, vault), "cross-source-by-id"), USER);
+
+        assertThat(list.findById(scopeOf(vault), id.value())).isEmpty();
+        assertThat(list.findById(scopeOf(shop, vault), id.value())).isPresent()
+                .get().satisfies(view -> assertThat(view.title()).isEqualTo("Konflikt"));
+    }
+
+    @Test
     void hiddenFindingPatchIsNotFound() {
         var id = upsert.upsert(finding(Set.of(shop, vault), "cross-source"), USER);
 

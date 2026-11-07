@@ -6,7 +6,7 @@ import type { DocumentView, GraphView, UserSource, VaultTree } from '../../share
 import { renderMarkdown } from '../../shared/markdown/renderMarkdown'
 import FreshnessHint from '../../shared/ui/FreshnessHint'
 import KnowledgeMap from './KnowledgeMap'
-import type { FindingPage } from '../findings/types'
+import { vaultNoteNodeIds, type FindingPage } from '../findings/types'
 
 export default function VaultPage() {
   const [selectedPath, setSelectedPath] = useState('')
@@ -51,7 +51,7 @@ export default function VaultPage() {
         </article>}
       </div>
     </div>
-    {graph.data && <section className="map-section"><h2>Wissenskarte</h2><KnowledgeMap nodes={graph.data.nodes} edges={graph.data.edges} findingNodeIds={(findings.data?.items ?? []).flatMap((finding) => finding.evidence.flatMap((item) => 'path' in item ? [`note:${item.path}`] : item.paths.map((path) => `note:${path}`)))} onSelect={(target) => {
+    {graph.data && <section className="map-section"><h2>Wissenskarte</h2><KnowledgeMap nodes={graph.data.nodes} edges={graph.data.edges} findingNodeIds={vaultNoteNodeIds(findings.data?.items ?? [], vault?.id)} onSelect={(target) => {
       const found = tree.data.notes.find((note) => note.path === target || note.path.replace(/\.md$/i, '') === target)
       if (found) { selectPath(found.path); return }
       const graphNode = graph.data.nodes.find((node) => node.id === `project:${target}`)

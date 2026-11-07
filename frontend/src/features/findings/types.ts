@@ -15,6 +15,8 @@ export type Finding = {
   history: Array<{ from: string; to: string; reason?: string | null }>
   createdAt: string
   owners: string[]
+  /** Short difference between the two quotes, when the backend provides one. */
+  difference?: string | null
 }
 
 export type FindingPage = { items: Finding[] }
@@ -29,4 +31,12 @@ export function quoteEvidence(evidence: FindingEvidence[]) {
 
 export function searchedAreas(evidence: FindingEvidence[]) {
   return evidence.filter((item): item is Extract<FindingEvidence, { paths: string[] }> => 'paths' in item)
+}
+
+/** Graph node ids of the vault notes a finding really quotes. Searched areas are gaps, not notes, and are left out. */
+export function vaultNoteNodeIds(findings: Finding[], vaultSourceId: number | undefined): string[] {
+  if (vaultSourceId === undefined) return []
+  return findings.flatMap((finding) => quoteEvidence(finding.evidence)
+    .filter((item) => idValue(item.source) === vaultSourceId)
+    .map((item) => `note:${item.path}`))
 }

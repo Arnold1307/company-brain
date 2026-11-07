@@ -3,6 +3,7 @@ package dev.openbrain.drift.adapter.in;
 import dev.openbrain.drift.application.ChangeFindingStatus;
 import dev.openbrain.drift.application.FindingFilter;
 import dev.openbrain.drift.application.FindingPage;
+import dev.openbrain.drift.application.FindingView;
 import dev.openbrain.drift.application.ListFindings;
 import dev.openbrain.drift.domain.FindingId;
 import dev.openbrain.drift.domain.FindingOrigin;
@@ -51,6 +52,11 @@ class FindingController {
                 : owner.equalsIgnoreCase("me") ? usernames.username(user.id()).orElse("") : owner.trim();
         return listFindings.list(scope,
                 new FindingFilter(parse(status, FindingStatus.class), project, parse(origin, FindingOrigin.class), resolvedOwner));
+    }
+
+    @GetMapping("/{id}")
+    FindingView get(@PathVariable long id, AccessScope scope) {
+        return listFindings.findById(scope, id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 
     @PatchMapping("/{id}")
