@@ -2,6 +2,7 @@ package dev.openbrain.testsupport;
 
 import dev.openbrain.platform.ai.ChatModelGateway;
 import dev.openbrain.platform.ai.EmbeddingGateway;
+import dev.openbrain.platform.ai.PromptLibrary;
 import dev.openbrain.platform.ai.PromptRef;
 import dev.openbrain.platform.ai.ChatTurn;
 import java.util.ArrayList;
@@ -18,6 +19,7 @@ public final class FakeAi implements ChatModelGateway, EmbeddingGateway {
     private int dimensions = 1024;
     private @Nullable Object structuredResponse;
     private @Nullable PromptRef lastPrompt;
+    private PromptLibrary.@Nullable Rendered lastRendered;
     private final AtomicInteger structuredCalls = new AtomicInteger();
 
     public void fail() { failing = true; }
@@ -28,6 +30,15 @@ public final class FakeAi implements ChatModelGateway, EmbeddingGateway {
     public @Nullable PromptRef lastPrompt() { return lastPrompt; }
     public int structuredCalls() { return structuredCalls.get(); }
 
+    /** The trusted instructions the model received as its system message (the real gateway adds a JSON line). */
+    public String lastSystemMessage() { return lastRendered == null ? "" : lastRendered.instructions(); }
+
+    /** The untrusted data the model received as its user message; empty when the template has no data section. */
+    public String lastUserMessage() { return lastRendered == null ? "" : lastRendered.userData(); }
+
+    /** Everything the model received, system and user message together. */
+    public String lastPromptText() { return lastSystemMessage() + "\n" + lastUserMessage(); }
+
     /** Back to the initial state; the context is cached across test methods, so each test starts with this. */
     public void reset() {
         embeddedTexts.clear();
@@ -35,6 +46,7 @@ public final class FakeAi implements ChatModelGateway, EmbeddingGateway {
         dimensions = 1024;
         structuredResponse = null;
         lastPrompt = null;
+        lastRendered = null;
         structuredCalls.set(0);
     }
 
@@ -50,6 +62,8 @@ public final class FakeAi implements ChatModelGateway, EmbeddingGateway {
 
     @Override public <T> T structured(PromptRef prompt, Map<String, Object> vars, Class<T> type) {
         if (failing) throw new IllegalStateException("AI unavailable");
+        // Renders exactly like the real gateway, so a template problem fails here as it would in production.
+        lastRendered = new PromptLibrary().renderMessages(prompt, vars);
         lastPrompt = prompt;
         structuredCalls.incrementAndGet();
         if (structuredResponse == null || !type.isInstance(structuredResponse)) {

@@ -13,6 +13,7 @@ import dev.openbrain.catalog.RefKind;
 import dev.openbrain.catalog.SourceId;
 import dev.openbrain.identity.UserId;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,16 +43,28 @@ class ChatAccessIT extends PostgresTestBase {
 
     @Test void revokedSourceHidesWholeAnswer() {
         ChatId chat = chats.create(owner);
-        chats.append(chat, owner, "user", "Wie lange?", Mode.FRAGE, List.of());
+        chats.append(chat, owner, "user", "Wie lange?", Mode.FRAGE, List.of(), Set.of());
         chats.append(chat, owner, "assistant", "14 Tage [S1]", Mode.FRAGE,
                 List.of(new Citation("S1", shop, "fachlich/Retouren.md", "frist", RefKind.LIVE,
-                        "a1f3c90000000000000000000000000000000000", false)));
+                        "a1f3c90000000000000000000000000000000000", false)), Set.of(shop));
 
         var visible = getChat.get(chat, owner, scopeOf()).orElseThrow();
         var answer = visible.messages().get(1);
         assertThat(answer.text()).isEqualTo(GetChat.UNAVAILABLE);
         assertThat(answer.citations()).isEmpty();
         assertThat(answer.unavailable()).isTrue();
+    }
+
+    @Test void answerWithoutCitationsIsHiddenWhenItsSourceIsRevoked() {
+        ChatId chat = chats.create(owner);
+        chats.append(chat, owner, "user", "Idee?", Mode.IDEEN, List.of(), Set.of());
+        chats.append(chat, owner, "assistant", "Idee: Fristen prüfen.", Mode.IDEEN, List.of(), Set.of(shop));
+
+        assertThat(getChat.get(chat, owner, scopeOf(shop)).orElseThrow().messages().get(1).text())
+                .isEqualTo("Idee: Fristen prüfen.");
+        var hidden = getChat.get(chat, owner, scopeOf()).orElseThrow().messages().get(1);
+        assertThat(hidden.text()).isEqualTo(GetChat.UNAVAILABLE);
+        assertThat(hidden.unavailable()).isTrue();
     }
 
     private UserId user(String email) {

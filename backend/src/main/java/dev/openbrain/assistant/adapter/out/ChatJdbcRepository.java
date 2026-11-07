@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -28,7 +29,8 @@ public class ChatJdbcRepository implements ChatRepository {
         return new ChatId(java.util.Objects.requireNonNull(id));
     }
 
-    @Override public void append(ChatId chat, UserId owner, String role, String text, Mode mode, List<Citation> citations) {
+    @Override public void append(ChatId chat, UserId owner, String role, String text, Mode mode, List<Citation> citations,
+            Set<SourceId> sources) {
         Long messageId = jdbc.queryForObject("""
                 insert into chat_message(chat_id, role, text, mode)
                 select id, ?, ?, ? from chat where id = ? and owner_id = ? returning id
@@ -41,6 +43,9 @@ public class ChatJdbcRepository implements ChatRepository {
                     """, messageId, citation.id(), citation.source().value(), citation.path(), citation.anchor(),
                     citation.ref().name(), citation.commit(), citation.notLive());
         }
+        for (SourceId source : sources) {
+            jdbc.update("insert into chat_message_source(message_id, source_id) values (?, ?)", messageId, source.value());
+        }
     }
 
     @Override public Optional<ChatView> find(ChatId chat, UserId owner) {
@@ -52,9 +57,9 @@ public class ChatJdbcRepository implements ChatRepository {
                 select id, role, text, mode, created_at from chat_message where chat_id = ? order by id
                 """, (rs, row) -> {
             long id = rs.getLong("id");
-            List<Citation> citations = citations(id);
             return new ChatMessageView(id, rs.getString("role"), rs.getString("text"),
-                    Mode.valueOf(rs.getString("mode")), citations, false, rs.getTimestamp("created_at").toInstant());
+                    Mode.valueOf(rs.getString("mode")), citations(id), messageSources(id), false,
+                    rs.getTimestamp("created_at").toInstant());
         }, chat.value());
         ChatMeta meta = metas.getFirst();
         return Optional.of(new ChatView(new ChatId(meta.id()), meta.createdAt(), messages));
@@ -74,6 +79,11 @@ public class ChatJdbcRepository implements ChatRepository {
                 """, (rs, row) -> new Citation(rs.getString("citation_id"), new SourceId(rs.getLong("source_id")),
                 rs.getString("path"), rs.getString("anchor"), RefKind.valueOf(rs.getString("ref")),
                 rs.getString("commit_sha"), rs.getBoolean("not_live")), message);
+    }
+
+    private List<SourceId> messageSources(long message) {
+        return jdbc.query("select source_id from chat_message_source where message_id = ? order by source_id",
+                (rs, row) -> new SourceId(rs.getLong(1)), message);
     }
 
     private record ChatMeta(long id, Instant createdAt) {}
