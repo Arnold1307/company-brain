@@ -18,7 +18,7 @@ public class ListUsers {
         Admins.require(by);
         int safePage = Math.clamp(page, 0, 100_000);
         int safeSize = Math.clamp(size, 1, MAX_PAGE_SIZE);
-        var items = accounts.page(safePage * safeSize, safeSize).stream().map(UserView::of).toList();
+        var items = accounts.page(safePage * safeSize, safeSize);
         return new UserPage(items, safePage, safeSize, accounts.count());
     }
 }

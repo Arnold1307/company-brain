@@ -7,7 +7,7 @@ import UsersPage from './UsersPage'
 
 const adminSession = { id: 1, name: 'Ada Admin', email: 'ada@example.test', role: 'ADMIN', onboarding: { completed: true, step: 5 }, gitlab: { state: 'CONNECTED', username: 'ada', expiresAt: null, canPropose: false }, sso: null }
 const userSession = { ...adminSession, role: 'USER' }
-const users = { items: [{ id: 2, name: 'Mara', email: 'mara@example.test', role: 'USER', status: 'ACTIVE' }], page: 0, size: 50, total: 1 }
+const users = { items: [{ id: 2, name: 'Mara', email: 'mara@example.test', role: 'USER', status: 'ACTIVE', gitlabUsername: 'mara-gitlab', lastLoginAt: '2026-11-06T12:00:00Z' }], page: 0, size: 50, total: 1 }
 
 function Location() { const location = useLocation(); return <output data-testid="location">{location.pathname}</output> }
 function mount(role: 'ADMIN' | 'USER', responses: Record<string, Response> = {}) {
@@ -24,20 +24,23 @@ function mount(role: 'ADMIN' | 'USER', responses: Record<string, Response> = {})
 describe('admin user management', () => {
   it('shows administration navigation only to administrators', async () => {
     mount('USER')
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Benutzerverwaltung' })).toBeVisible())
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Benutzerverwaltung' })).toBeVisible()
+    )
     expect(screen.queryByRole('link', { name: 'Benutzerverwaltung' })).not.toBeInTheDocument()
     mount('ADMIN')
     expect(await screen.findByRole('link', { name: 'Benutzerverwaltung' })).toBeVisible()
   })
 
-  it('shows account status but never renders a PAT', async () => {
+  it('shows account status, last login and gitlab username, but never renders a PAT', async () => {
     mount('ADMIN')
     expect(await screen.findByText('mara@example.test')).toBeVisible()
     expect(screen.getByText('Aktiv')).toBeVisible()
+    expect(screen.getByText('mara-gitlab')).toBeVisible()
+    expect(screen.getByText(new Date('2026-11-06T12:00:00Z').toLocaleString('de-DE'))).toBeVisible()
     expect(document.body.textContent).not.toMatch(/glpat-|personal access token/i)
   })
 
-  it('displays an issued one-time link once and copies it', async () => {
+  it('displays an issued one-time link once without clickable anchor and copies it', async () => {
     const link = 'https://brain.example.test/activate?token=secret-once'
     mount('ADMIN', { 'GET /api/admin/users': new Response(JSON.stringify({ items: [], page: 0, size: 50, total: 0 }), { status: 200 }), 'POST /api/admin/users': new Response(JSON.stringify({ id: 3, email: 'new@example.test', name: 'Neu', role: 'USER', status: 'INVITED', link }), { status: 201 }), '/api/admin/users/2/reset-link': new Response(JSON.stringify({ link }), { status: 200 }) })
     const clipboard = vi.fn().mockResolvedValue(undefined)
@@ -47,7 +50,8 @@ describe('admin user management', () => {
     fireEvent.change(screen.getByLabelText('E-Mail'), { target: { value: 'new@example.test' } })
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Neu' } })
     fireEvent.click(screen.getByRole('button', { name: 'Einladung erstellen' }))
-    expect(await screen.findByRole('link', { name: link })).toHaveAttribute('href', link)
+    expect(await screen.findByText(link)).toBeVisible()
+    expect(screen.queryByRole('link', { name: link })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Link kopieren' }))
     await waitFor(() => expect(clipboard).toHaveBeenCalledWith(link))
     expect(screen.getAllByText(link)).toHaveLength(1)

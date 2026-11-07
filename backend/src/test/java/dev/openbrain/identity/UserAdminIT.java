@@ -165,6 +165,18 @@ class UserAdminIT extends IdentityTestBase {
     }
 
     @Test
+    void adminListsUsersWithGitLabUsernameAndLastLogin() {
+        signInAsUser();
+        admin.patch("/api/admin/users/" + maraId.value(), "{\"gitlabUsername\":\"mara-gitlab\"}");
+
+        Res r = admin.get("/api/admin/users");
+        assertThat(r.status()).isEqualTo(200);
+        assertThat(r.body()).contains("mara-gitlab");
+        assertThat(r.json("items[1].gitlabUsername")).isEqualTo("mara-gitlab");
+        assertThat(r.json("items[1].lastLoginAt")).isNotNull();
+    }
+
+    @Test
     void passwordChangeEndsOtherSessions() {
         var other = signInAsUser();
         var current = signInAsUser();

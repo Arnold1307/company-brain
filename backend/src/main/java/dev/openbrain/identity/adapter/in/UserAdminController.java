@@ -15,6 +15,7 @@ import dev.openbrain.identity.application.UserView;
 import dev.openbrain.identity.domain.Account;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import java.time.Instant;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
@@ -55,9 +56,23 @@ class UserAdminController {
         this.assignUsername = assignUsername;
     }
 
-    record UserJson(long id, String email, String name, String role, String status) {
+    record UserJson(
+            long id,
+            String email,
+            String name,
+            String role,
+            String status,
+            @Nullable String gitlabUsername,
+            @Nullable Instant lastLoginAt) {
         static UserJson of(UserView v) {
-            return new UserJson(v.id().value(), v.email(), v.name(), v.role().name(), v.status().name());
+            return new UserJson(
+                    v.id().value(),
+                    v.email(),
+                    v.name(),
+                    v.role().name(),
+                    v.status().name(),
+                    v.gitlabUsername(),
+                    v.lastLoginAt());
         }
     }
 
