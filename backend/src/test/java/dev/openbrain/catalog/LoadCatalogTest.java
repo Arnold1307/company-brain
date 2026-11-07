@@ -40,6 +40,8 @@ class LoadCatalogTest {
         assertThat(shop.ref().kind()).isEqualTo(SourceKind.PROJECT);
         assertThat(shop.liveBranch()).isEqualTo("prod");
         assertThat(shop.driftIgnorePaths()).containsExactly("docs/generated/**");
+        assertThat(shop.owners()).containsExactly("team-shop");
+        assertThat(catalog.vaultSettings().defaultOwners()).containsExactly("vault-lead");
         assertThat(catalog.ai().apiKey()).isEqualTo("sk-secret-key");
         assertThat(catalog.ai().embeddingDimensions()).isEqualTo(1024);
         assertThat(catalog.gitlab().baseUrl()).isEqualTo("https://gitlab.example.com");

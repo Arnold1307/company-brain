@@ -19,6 +19,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -285,7 +286,7 @@ public class FindingJdbcRepository {
             params.addValue("project", filter.project());
         }
         if (filter.owner() != null) {
-            sql.append(" and exists (select 1 from finding_owner fo where fo.finding_id = f.id and fo.owner = :owner)");
+            sql.append(" and exists (select 1 from finding_owner fo where fo.finding_id = f.id and lower(fo.owner) = lower(:owner))");
             params.addValue("owner", filter.owner());
         }
         sql.append(" order by case when exists (select 1 from change_entry c where c.id = f.change_id and c.stage = 'NOT_LIVE') "
@@ -406,7 +407,7 @@ public class FindingJdbcRepository {
                 owners(id));
     }
 
-    public void replaceOwners(FindingId finding, List<String> owners) {
+    public void replaceOwners(FindingId finding, Collection<String> owners) {
         jdbc.sql("delete from finding_owner where finding_id = :id").param("id", finding.value()).update();
         for (String owner : owners) {
             jdbc.sql("insert into finding_owner(finding_id, owner) values (:id, :owner) on conflict do nothing")

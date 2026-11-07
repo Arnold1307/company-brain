@@ -116,6 +116,18 @@ public final class AccessScopeResolver {
     }
 
     /**
+     * Trusted internal vault reading (e.g. note owner resolution) may read the configured vault.
+     */
+    public AccessScope forVault(SourceId vaultId) {
+        SourceRef vault = sources.stream().filter(ref -> ref.id().equals(vaultId)).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Vault is not configured"));
+        if (vault.kind() != SourceKind.VAULT) {
+            throw new IllegalArgumentException("Source is not a vault");
+        }
+        return new AccessScope(new UserId(0), Set.of(vaultId));
+    }
+
+    /**
      * Checks the PAT, then every source. Throws {@link GitLabCallFailed}: a refused token wins over an unreachable
      * GitLab, so a revoked PAT is reported as such even when some calls also failed.
      */
