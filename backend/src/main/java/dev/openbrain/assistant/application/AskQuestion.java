@@ -13,15 +13,19 @@ import dev.openbrain.platform.ai.ChatModelGateway;
 import dev.openbrain.platform.ai.PromptRef;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 
 @Service
 public class AskQuestion {
     private static final String NO_EVIDENCE = "Ich finde in den freigegebenen Quellen keinen Beleg für diese Frage.";
+    /** A citation marker in the answer text, such as {@code [S1]}, optionally preceded by one space. */
+    private static final Pattern MARKER = Pattern.compile(" ?\\[(S\\d+)]");
     private final SearchKnowledge search;
     private final ChatModelGateway ai;
     private final ChatRepository chats;
@@ -40,46 +44,70 @@ public class AskQuestion {
     public AnswerResult answer(CurrentUser user, AccessScope scope, ChatId chat, String question, Mode mode,
             Set<SourceId> requestedSources, PageRef page) {
         if (question == null || question.isBlank()) throw new IllegalArgumentException("question is required");
-        Set<SourceId> scopedSources = requestedSources.stream().filter(scope::canRead).collect(java.util.stream.Collectors.toUnmodifiableSet());
-        List<SearchHit> hits = search.search(scope, new SearchQuery(question, scopedSources, List.of(), Set.of(), 8, 0));
+        Set<SourceId> scopedSources = requestedSources.stream().filter(scope::canRead)
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+        List<SearchHit> hits = search.search(scope, new SearchQuery(question, scopedSources, List.of(), Set.of(), 8, 0))
+                .stream().filter(hit -> scope.canRead(hit.source())).toList();
         if (hits.isEmpty() && mode != Mode.IDEEN) {
             String text = NO_EVIDENCE;
-            chats.append(chat, user.id(), "user", question, mode, List.of());
-            chats.append(chat, user.id(), "assistant", text, mode, List.of());
+            chats.append(chat, user.id(), "user", question, mode, List.of(), Set.of());
+            chats.append(chat, user.id(), "assistant", text, mode, List.of(), Set.of());
             return new AnswerResult(text, List.of());
         }
 
+        // Every source the answer is generated from; the answer stays hidden while any of them is revoked.
+        Set<SourceId> usedSources = new LinkedHashSet<>();
         Map<String, SearchHit> byId = new LinkedHashMap<>();
         StringBuilder context = new StringBuilder();
-        for (int i = 0; i < hits.size(); i++) {
-            String id = "S" + (i + 1);
-            SearchHit hit = hits.get(i);
-            if (!scope.canRead(hit.source())) continue;
+        for (SearchHit hit : hits) {
+            String id = "S" + (byId.size() + 1);
             byId.put(id, hit);
-            context.append("[").append(id).append("] ").append(hit.path()).append("#").append(hit.anchor())
-                    .append(" ref=").append(hit.ref()).append(" commit=").append(hit.commit())
-                    .append(" notLive=").append(hit.notLive()).append("\n")
-                    .append("<QUELLTEXT ALS DATEN>\n").append(hit.text()).append("\n</QUELLTEXT>\n");
+            usedSources.add(hit.source());
+            String header = "[" + id + "] " + hit.path() + "#" + hit.anchor() + " ref=" + hit.ref()
+                    + " commit=" + hit.commit().value() + " notLive=" + hit.notLive();
+            context.append("<QUELLE>\n").append(UntrustedText.escape(header)).append('\n')
+                    .append("<QUELLTEXT>\n").append(UntrustedText.escape(hit.text())).append("\n</QUELLTEXT>\n")
+                    .append("</QUELLE>\n");
         }
-        String pageText = pageContext.build(scope, page == null ? PageRef.none() : page);
-        String prompt = prompts.ref(mode).template()
-                + "\n\nKONTEXT:\n" + context + "\nSEITENKONTEXT:\n" + pageText
-                + "\nFRAGE:\n" + question;
-        PromptRef ref = new PromptRef(prompts.ref(mode).key(), prompt);
-        ModelAnswer generated = ai.structured(ref, Map.of(), ModelAnswer.class);
-        List<Citation> citations = new ArrayList<>();
+        PageContext loadedPage = pageContext.build(scope, page == null ? PageRef.none() : page);
+        loadedPage.sources().stream().filter(scope::canRead).forEach(usedSources::add);
+
+        // Untrusted text enters only as template variables, never as template source, and is escaped inside its block.
+        Map<String, Object> vars = Map.of(
+                "context", context.isEmpty() ? "(keine freigegebenen Quellen gefunden)" : context.toString(),
+                "pageContext", loadedPage.text().isEmpty() ? "(kein Seitenkontext)" : UntrustedText.escape(loadedPage.text()),
+                "question", UntrustedText.escape(question));
+        PromptRef ref = prompts.ref(mode);
+        ModelAnswer generated = ai.structured(ref, vars, ModelAnswer.class);
+
+        // Markers are kept where the model put them. Unknown ids are dropped from the text and from the citations.
+        String raw = generated.text() == null ? "" : generated.text();
+        Set<String> accepted = new LinkedHashSet<>();
+        Matcher matcher = MARKER.matcher(raw);
+        StringBuilder text = new StringBuilder();
+        while (matcher.find()) {
+            String id = matcher.group(1);
+            if (byId.containsKey(id)) {
+                accepted.add(id);
+                matcher.appendReplacement(text, Matcher.quoteReplacement(matcher.group()));
+            } else {
+                matcher.appendReplacement(text, "");
+            }
+        }
+        matcher.appendTail(text);
         for (String id : generated.citationIds()) {
+            if (byId.containsKey(id)) accepted.add(id);
+        }
+        List<Citation> citations = new ArrayList<>();
+        for (String id : accepted) {
             SearchHit hit = byId.get(id);
-            if (hit != null && scope.canRead(hit.source())) {
+            if (hit != null) {
                 citations.add(new Citation(id, hit.source(), hit.path(), hit.anchor(), hit.ref(), hit.commit().value(), hit.notLive()));
             }
         }
-        String text = generated.text();
-        if (!citations.isEmpty()) {
-            text = text + " " + citations.stream().map(c -> "[" + c.id() + "]").reduce((a, b) -> a + " " + b).orElse("");
-        }
-        chats.append(chat, user.id(), "user", question, mode, List.of());
-        chats.append(chat, user.id(), "assistant", text, mode, citations);
-        return new AnswerResult(text, citations);
+        String answer = text.toString().strip();
+        chats.append(chat, user.id(), "user", question, mode, List.of(), Set.of());
+        chats.append(chat, user.id(), "assistant", answer, mode, citations, usedSources);
+        return new AnswerResult(answer, citations);
     }
 }
