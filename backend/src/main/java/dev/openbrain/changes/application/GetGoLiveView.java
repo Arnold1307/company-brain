@@ -1,33 +1,34 @@
 package dev.openbrain.changes.application;
 
 import dev.openbrain.catalog.Catalog;
+import dev.openbrain.ingestion.FileCommit;
 import dev.openbrain.catalog.ProjectSource;
 import dev.openbrain.catalog.SourceId;
 import dev.openbrain.changes.LiveStage;
-import dev.openbrain.changes.adapter.out.ChangeJdbcRepository;
+import dev.openbrain.changes.application.port.ChangeRepository;
 import dev.openbrain.changes.application.port.OpenLiveMergeRequests;
 import dev.openbrain.drift.application.FindingFilter;
 import dev.openbrain.drift.application.ListFindings;
 import dev.openbrain.identity.AccessScope;
-import dev.openbrain.ingestion.FileCommit;
 import dev.openbrain.ingestion.application.port.GitRepositoryReader;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import org.springframework.stereotype.Service;
 import org.jspecify.annotations.Nullable;
+import org.springframework.stereotype.Service;
 
 @Service
 public class GetGoLiveView {
     public static final class ProjectNotFound extends RuntimeException {}
 
     private final Catalog catalog;
-    private final ChangeJdbcRepository changes;
+    private final ChangeRepository changes;
     private final ListFindings findings;
     private final GitRepositoryReader git;
     private final OpenLiveMergeRequests mergeRequests;
 
-    public GetGoLiveView(Catalog catalog, ChangeJdbcRepository changes, ListFindings findings,
+    public GetGoLiveView(Catalog catalog, ChangeRepository changes, ListFindings findings,
             GitRepositoryReader git, OpenLiveMergeRequests mergeRequests) {
         this.catalog = catalog;
         this.changes = changes;
@@ -60,13 +61,12 @@ public class GetGoLiveView {
     }
 
     private @Nullable Integer readmeFreshness(ProjectSource project) {
-        if (project.readme() == null || project.readme().isBlank()) return null;
         try {
-            List<FileCommit> history = git.history(project, project.developBranch(), project.readme(), Instant.EPOCH);
+            List<dev.openbrain.ingestion.FileCommit> history = git.history(project, project.developBranch(), project.readme(), Instant.EPOCH);
             if (history.isEmpty()) return null;
-            FileCommit latest = history.getFirst();
-            return Math.max(0, git.commitsSince(project, project.developBranch(), latest.sha()));
-        } catch (RuntimeException ignored) {
+            long days = Duration.between(history.getFirst().at(), Instant.now()).toDays();
+            return (int) days;
+        } catch (RuntimeException failed) {
             return null;
         }
     }

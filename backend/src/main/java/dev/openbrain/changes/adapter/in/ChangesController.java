@@ -31,8 +31,12 @@ class ChangesController {
             @RequestParam(name = "from", required = false) @Nullable LocalDate from,
             @RequestParam(name = "to", required = false) @Nullable LocalDate to,
             @RequestParam(name = "stage", required = false) @Nullable String stage,
-            @RequestParam(name = "kind", required = false) @Nullable String kind) {
-        return changes.list(scope, new ChangeFilter(project, from, to, parseStage(stage), parseKind(kind)));
+            @RequestParam(name = "kind", required = false) @Nullable String kind,
+            @RequestParam(name = "page", defaultValue = "0") int page,
+            @RequestParam(name = "pageSize", required = false) @Nullable Integer pageSize,
+            @RequestParam(name = "size", required = false) @Nullable Integer size) {
+        int effectivePageSize = pageSize != null ? pageSize : (size != null ? size : ChangeFilter.DEFAULT_PAGE_SIZE);
+        return changes.list(scope, new ChangeFilter(project, from, to, parseStage(stage), parseKind(kind), page, effectivePageSize));
     }
 
     private static @Nullable LiveStage parseStage(@Nullable String value) {

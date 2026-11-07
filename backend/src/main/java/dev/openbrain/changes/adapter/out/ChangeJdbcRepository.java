@@ -6,20 +6,22 @@ import dev.openbrain.changes.ChangeKind;
 import dev.openbrain.changes.LiveStage;
 import dev.openbrain.changes.application.ChangeFilter;
 import dev.openbrain.changes.application.ChangeView;
+import dev.openbrain.changes.application.port.ChangeRepository;
 import dev.openbrain.identity.AccessScope;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.SqlArrayValue;
 import org.springframework.stereotype.Repository;
 
 @Repository
-public class ChangeJdbcRepository {
+public class ChangeJdbcRepository implements ChangeRepository {
 
     public record Candidate(
             SourceId source,
@@ -40,16 +42,17 @@ public class ChangeJdbcRepository {
         this.named = named;
     }
 
-    public ChangeId upsert(Candidate candidate, LiveStage stage, Instant now) {
-        Long id = jdbc.sql("""
+    @Override
+    public UpsertResult upsert(ChangeRepository.Candidate candidate, LiveStage stage, Instant now) {
+        return jdbc.sql("""
                         insert into change_entry (source_id, kind, normalized_key, occurred_at, author, commit_sha,
                                                   path, version, text, stage, live_since)
                         values (:source, :kind, :key, :occurred, :author, :commit, :path, :version, :text,
                                 :stage, case when :stage = 'LIVE' then cast(:now as timestamptz) else null end)
                         on conflict (source_id, kind, normalized_key) do update set
-                            occurred_at = excluded.occurred_at,
-                            author = excluded.author,
-                            commit_sha = excluded.commit_sha,
+                            occurred_at = least(change_entry.occurred_at, excluded.occurred_at),
+                            author = case when excluded.occurred_at < change_entry.occurred_at then excluded.author else change_entry.author end,
+                            commit_sha = case when excluded.occurred_at < change_entry.occurred_at then excluded.commit_sha else change_entry.commit_sha end,
                             path = excluded.path,
                             version = excluded.version,
                             text = excluded.text,
@@ -59,7 +62,7 @@ public class ChangeJdbcRepository {
                                 when change_entry.stage = 'NOT_LIVE' then cast(:now as timestamptz)
                                 else change_entry.live_since
                             end
-                        returning id
+                        returning id, (xmax = 0) as created, stage, live_since
                         """)
                 .param("source", candidate.source().value())
                 .param("kind", candidate.kind().name())
@@ -72,11 +75,17 @@ public class ChangeJdbcRepository {
                 .param("text", candidate.text())
                 .param("stage", stage.name())
                 .param("now", Timestamp.from(now))
-                .query(Long.class)
+                .query((rs, rowNum) -> {
+                    boolean created = rs.getBoolean("created");
+                    Timestamp liveSince = rs.getTimestamp("live_since");
+                    boolean stageChanged = !created && "LIVE".equals(rs.getString("stage"))
+                            && liveSince != null && Math.abs(liveSince.getTime() - now.toEpochMilli()) < 1000;
+                    return new UpsertResult(new ChangeId(rs.getLong("id")), created, stageChanged);
+                })
                 .single();
-        return new ChangeId(java.util.Objects.requireNonNull(id));
     }
 
+    @Override
     public void setLiveStage(SourceId source, List<String> liveKeys, Instant now) {
         if (liveKeys.isEmpty()) {
             jdbc.sql("""
@@ -103,6 +112,7 @@ public class ChangeJdbcRepository {
                 .update();
     }
 
+    @Override
     public Optional<String> activeCommit(SourceId source, String ref) {
         return jdbc.sql("""
                         select commit_sha from source_snapshot
@@ -114,6 +124,7 @@ public class ChangeJdbcRepository {
                 .optional();
     }
 
+    @Override
     public List<ChangeView> list(AccessScope scope, ChangeFilter filter) {
         List<SourceId> readable = List.copyOf(scope.readable());
         if (readable.isEmpty()) return List.of();
@@ -144,7 +155,12 @@ public class ChangeJdbcRepository {
             sql.append(" and c.kind = :kind");
             params.addValue("kind", filter.kind().name());
         }
-        sql.append(" order by c.occurred_at desc, c.id desc limit 500");
+        int limit = filter.pageSize() > 0 ? Math.min(filter.pageSize(), ChangeFilter.MAX_PAGE_SIZE) : ChangeFilter.MAX_PAGE_SIZE;
+        int offset = Math.max(0, filter.page()) * limit;
+        sql.append(" order by c.occurred_at desc, c.id desc limit :limit offset :offset");
+        params.addValue("limit", limit);
+        params.addValue("offset", offset);
+
         return named.query(sql.toString(), params, (rs, row) -> new ChangeView(
                         new ChangeId(rs.getLong("id")),
                         new SourceId(rs.getLong("source_id")),
@@ -159,6 +175,7 @@ public class ChangeJdbcRepository {
                         rs.getTimestamp("live_since") == null ? null : rs.getTimestamp("live_since").toInstant()));
     }
 
+    @Override
     public Optional<ChangeView> findReadableById(AccessScope scope, ChangeId id) {
         List<SourceId> readable = scope.readable().stream().toList();
         if (readable.isEmpty()) return Optional.empty();
