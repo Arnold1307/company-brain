@@ -3,11 +3,12 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { api, ApiError } from '../../shared/api/client'
 import type { Session } from '../../shared/api/client'
+import { formatLineDiff } from './diff'
 
 type Origin = { kind: 'CHAT' | 'FINDING' | 'CHANGE'; id: number }
 type Draft = { title: string; content: string; originalContent: string; path: string; baseCommit: string; origin: Origin }
 type GeneratedDraft = Omit<Draft, 'origin'>
-type Receipt = { id: number; path: string; branch: string; commit: string }
+type Receipt = { id: number; path: string; branch: string; commit: string; url?: string }
 const STORAGE_KEY = 'open-brain-proposal-draft'
 
 function readSaved(): Draft | null {
@@ -34,10 +35,7 @@ export default function ProposalEditor() {
   const [error, setError] = useState('')
   const [receipt, setReceipt] = useState<Receipt | null>(null)
 
-  const diff = draft ? [
-    ...(draft.originalContent ?? '').split('\n').filter(Boolean).map((line) => `− ${line}`),
-    ...draft.content.split('\n').map((line) => `+ ${line}`),
-  ].join('\n') : ''
+  const diff = draft ? formatLineDiff(draft.originalContent ?? '', draft.content) : ''
 
   useEffect(() => {
     if (draft) sessionStorage.setItem(STORAGE_KEY, JSON.stringify(draft))
@@ -90,7 +88,7 @@ export default function ProposalEditor() {
     <p className="eyebrow">WISSEN VERBESSERN</p>
     <h1>Vorschlag verfassen</h1>
     <p className="page-lead">Der Entwurf bleibt lokal in dieser Sitzung, bis du ihn ausdrücklich übermittelst.</p>
-    {receipt && <p role="status">Vorschlag wurde übermittelt: <a href={receipt.branch}>{receipt.path}</a></p>}
+    {receipt && <p role="status">Vorschlag wurde übermittelt: <a href={receipt.url || receipt.branch}>{receipt.path} in GitLab öffnen</a></p>}
     {!draft && <button type="button" className="button primary" disabled={!origin || generate.isPending} onClick={() => generate.mutate()}>{generate.isPending ? 'Entwurf wird erstellt …' : 'Entwurf erstellen'}</button>}
     {draft && <>
       <label htmlFor="proposal-title">Titel</label>

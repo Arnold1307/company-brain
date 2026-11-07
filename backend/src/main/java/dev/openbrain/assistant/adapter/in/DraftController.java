@@ -34,6 +34,19 @@ class DraftController {
                 .body(ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Origin or target is not readable."));
     }
 
+    @ExceptionHandler(DraftNote.PathForbidden.class)
+    ResponseEntity<ProblemDetail> pathForbidden() {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "The draft path is not allowed. New notes go to the proposal folder."));
+    }
+
+    @ExceptionHandler(DraftNote.DraftRejected.class)
+    ResponseEntity<ProblemDetail> rejected() {
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
+                .body(ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY,
+                        "The draft changed text outside the requested sections. Create the draft again."));
+    }
+
     @ExceptionHandler(DraftNote.DraftUnavailable.class)
     ResponseEntity<ProblemDetail> unavailable() {
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)

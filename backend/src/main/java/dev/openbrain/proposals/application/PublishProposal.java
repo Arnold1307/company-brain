@@ -39,7 +39,11 @@ public final class PublishProposal {
     /** Untrusted input: any field may be missing, so every field is nullable until {@link #publish} has validated it. */
     public record Request(@Nullable String title, @Nullable String content, @Nullable String path,
             @Nullable CommitSha baseCommit, @Nullable String origin) {}
-    public record Receipt(long id, String branch, String path, String commit) {}
+    public record Receipt(long id, String branch, String path, String commit, String url) {
+        public Receipt(long id, String branch, String path, String commit) {
+            this(id, branch, path, commit, "");
+        }
+    }
 
     private final Catalog catalog;
     private final GitLabProposalAccess connection;
@@ -104,7 +108,8 @@ public final class PublishProposal {
         return switch (result) {
             case VaultProposalPublisher.Published p -> {
                 var saved = proposals.save(user.id(), path, p.branch(), baseCommit, p.commit(), origin);
-                yield new Receipt(saved.id(), p.branch(), path, p.commit().value());
+                String url = catalog.gitlab().baseUrl().replaceAll("/+$", "") + "/" + catalog.vault().project() + "/-/tree/" + p.branch();
+                yield new Receipt(saved.id(), p.branch(), path, p.commit().value(), url);
             }
             case VaultProposalPublisher.BaseChanged changed -> throw new ProposalFailure(ProposalFailure.Code.BASE_CHANGED);
             case VaultProposalPublisher.BranchExists exists -> throw new ProposalFailure(ProposalFailure.Code.BRANCH_EXISTS);

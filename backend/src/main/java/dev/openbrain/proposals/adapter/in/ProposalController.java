@@ -5,6 +5,7 @@ import dev.openbrain.identity.CurrentUser;
 import dev.openbrain.proposals.application.ProposalFailure;
 import dev.openbrain.proposals.application.ListOpenProposals;
 import dev.openbrain.proposals.application.PublishProposal;
+import dev.openbrain.proposals.application.port.OpenProposalsReader;
 import dev.openbrain.proposals.application.port.VaultUnavailableException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -28,8 +29,8 @@ class ProposalController {
     }
 
     @GetMapping
-    ResponseEntity<?> open(CurrentUser user) {
-        return ResponseEntity.ok(list.list(user));
+    OpenProposalsReader.OpenProposals open(AccessScope scope, CurrentUser user) {
+        return list.list(scope, user);
     }
 
     @PostMapping
@@ -60,12 +61,6 @@ class ProposalController {
         problem.setProperty("code", failure.code().name());
         if (failure.code() == ProposalFailure.Code.SECRET_FOUND) problem.setProperty("line", failure.line());
         return problem;
-    }
-
-    @ExceptionHandler(ListOpenProposals.NotReadable.class)
-    ResponseEntity<ProblemDetail> notReadable() {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "No such vault."));
     }
 
     @ExceptionHandler(VaultUnavailableException.class)
