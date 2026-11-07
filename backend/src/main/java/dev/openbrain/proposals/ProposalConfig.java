@@ -7,6 +7,7 @@ import dev.openbrain.platform.SecretScanner;
 import dev.openbrain.proposals.application.PublishProposal;
 import dev.openbrain.knowledge.application.ReadDocument;
 import dev.openbrain.proposals.application.port.ProposalRepository;
+import dev.openbrain.proposals.application.port.VaultProposalPublisher;
 import java.time.Clock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

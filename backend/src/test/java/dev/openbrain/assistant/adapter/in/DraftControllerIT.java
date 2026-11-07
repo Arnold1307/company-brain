@@ -17,7 +17,7 @@ import dev.openbrain.identity.AccessScopeResolver;
 import dev.openbrain.identity.CurrentUser;
 import dev.openbrain.identity.Role;
 import dev.openbrain.identity.UserId;
-import dev.openbrain.proposals.VaultProposalPublisher;
+import dev.openbrain.proposals.application.port.VaultProposalPublisher;
 import dev.openbrain.proposals.application.PublishProposal;
 import java.util.List;
 import org.jspecify.annotations.Nullable;

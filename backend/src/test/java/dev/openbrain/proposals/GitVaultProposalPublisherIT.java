@@ -7,7 +7,8 @@ import dev.openbrain.catalog.CommitSha;
 import dev.openbrain.platform.GitProcess;
 import dev.openbrain.proposals.GitIdentity;
 import dev.openbrain.proposals.ProposalCommit;
-import dev.openbrain.proposals.VaultProposalPublisher;
+import dev.openbrain.proposals.application.port.VaultProposalPublisher;
+import dev.openbrain.proposals.application.port.VaultUnavailableException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -15,6 +16,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -56,13 +58,27 @@ class GitVaultProposalPublisherIT {
         assertThat(message).contains("Mara Weber", "Open-Brain-Origin: finding/7");
         assertThat(git.commands.toString()).contains("merge_request.create", "merge_request.target=main", "merge_request.title=Retourenregel");
         assertThat(git.commands.toString()).doesNotContain(TOKEN);
-        assertThat(Files.exists(temp.resolve("worktrees/open-brain-mara-retouren-9c1"))).isFalse();
         assertThat(git(bare, "rev-parse", "refs/heads/main").strip()).isEqualTo(base.value());
+    }
+
+    @Test void cleansUpItsWorktreeAfterPublishing() throws Exception {
+        publisher.publish(proposal());
+        try (Stream<Path> leftovers = Files.list(temp.resolve("worktrees"))) {
+            assertThat(leftovers).as("proposal worktree directories left behind").isEmpty();
+        }
+        long registered = git(clone, "worktree", "list", "--porcelain").lines().filter(l -> l.startsWith("worktree ")).count();
+        assertThat(registered).as("worktrees registered in the clone (only the clone itself expected)").isEqualTo(1);
     }
 
     @Test void refusesMainAndBranchesOutsideNamespace() {
         assertThatThrownBy(() -> publisher.publish(proposal().withBranch("main"))).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> publisher.publish(proposal().withBranch("feature/x"))).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test void refusesBranchInAnotherUsersNamespace() throws Exception {
+        assertThatThrownBy(() -> publisher.publish(proposal().withBranch("open-brain/other/retouren-9c1")))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(git(bare, "for-each-ref", "--format=%(refname)")).doesNotContain("open-brain/other/");
     }
 
     @Test void refusesForeignRemoteAndDoesNotWriteToIt() throws Exception {
@@ -77,11 +93,50 @@ class GitVaultProposalPublisherIT {
         assertThat(git(foreign, "for-each-ref", "--format=%(refname)")).isBlank();
     }
 
-    @Test void pushRejectionMapsToPushDenied() throws Exception {
+    @Test void refusesPushUrlOrUrlRewriteRuleThatCouldRedirectTheToken() throws Exception {
+        Path foreign = temp.resolve("foreign.git");
+        Files.createDirectories(foreign);
+        git(foreign, "init", "--bare", "-b", "main");
+
+        git(clone, "config", "remote.origin.pushurl", foreign.toString());
+        assertThatThrownBy(() -> publisher.publish(proposal())).isInstanceOf(GitVaultProposalPublisher.WrongRemoteException.class);
+        git(clone, "config", "--unset", "remote.origin.pushurl");
+
+        git(clone, "config", "url." + foreign + ".insteadOf", bare.toString());
+        assertThatThrownBy(() -> publisher.publish(proposal())).isInstanceOf(GitVaultProposalPublisher.WrongRemoteException.class);
+
+        assertThat(git(foreign, "for-each-ref", "--format=%(refname)")).isBlank();
+        assertThat(git(bare, "for-each-ref", "--format=%(refname)")).doesNotContain("open-brain/");
+        assertThat(git.commands.toString()).doesNotContain(TOKEN);
+    }
+
+    @Test void unreachableVaultIsUnavailableNotAnErrorWithTheToken() throws Exception {
+        Path missing = temp.resolve("missing.git");
+        git(clone, "remote", "set-url", "origin", missing.toString());
+        var broken = new GitVaultProposalPublisher(clone, temp.resolve("broken-worktrees"), "main", "inbox/", missing.toString(), git);
+        assertThatThrownBy(() -> broken.publish(proposal()))
+                .isInstanceOf(VaultUnavailableException.class)
+                .satisfies(e -> assertThat(e.getMessage()).doesNotContain(TOKEN));
+        assertThat(git.commands.toString()).doesNotContain(TOKEN);
+    }
+
+    @Test void pushTimeoutIsNotCountedAsRefusal() throws Exception {
+        Path hook = bare.resolve("hooks/pre-receive");
+        Files.writeString(hook, "#!/bin/sh\nsleep 30\n", StandardCharsets.UTF_8);
+        hook.toFile().setExecutable(true, false);
+        var slow = new GitVaultProposalPublisher(clone, temp.resolve("slow-worktrees"), "main", "inbox/", bare.toString(),
+                new GitProcess(List.of("git"), Duration.ofSeconds(3)));
+        assertThatThrownBy(() -> slow.publish(proposal())).isInstanceOf(VaultUnavailableException.class);
+        assertThat(git(bare, "rev-parse", "refs/heads/main").strip()).isEqualTo(base.value());
+    }
+
+    @Test void pushRejectionMapsToPushDeniedWithReason() throws Exception {
         Path hook = bare.resolve("hooks/pre-receive");
         Files.writeString(hook, "#!/bin/sh\nexit 1\n", StandardCharsets.UTF_8);
         hook.toFile().setExecutable(true, false);
-        assertThat(publisher.publish(proposal())).isInstanceOf(VaultProposalPublisher.PushDenied.class);
+        var result = publisher.publish(proposal());
+        assertThat(result).isInstanceOf(VaultProposalPublisher.PushDenied.class);
+        assertThat(((VaultProposalPublisher.PushDenied) result).reason()).contains("git push failed").doesNotContain(TOKEN);
         assertThat(git(bare, "rev-parse", "refs/heads/main").strip()).isEqualTo(base.value());
     }
 
@@ -89,6 +144,7 @@ class GitVaultProposalPublisherIT {
         assertThat(publisher.publish(proposal().withBaseCommit(new CommitSha("0000000000000000000000000000000000000000"))))
                 .isInstanceOf(VaultProposalPublisher.BaseChanged.class);
         assertThatThrownBy(() -> publisher.publish(proposal().withPath("inbox/../secret.md"))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> publisher.publish(proposal().withPath("inbox/.obsidian/app.md"))).isInstanceOf(IllegalArgumentException.class);
         assertThat(git.commands.toString()).doesNotContain(TOKEN);
     }
 
@@ -105,8 +161,9 @@ class GitVaultProposalPublisherIT {
     }
 
     private ProposalCommit proposal() {
-        return new ProposalCommit(TOKEN, new GitIdentity("Mara Weber", "mara@example.test"), "open-brain/mara/retouren-9c1",
-                "inbox/retouren.md", "# Retouren\nFrist: 30 Tage\n", base, "Retourenregel", "Beschreibung", "finding/7");
+        return new ProposalCommit(TOKEN, new GitIdentity("Mara Weber", "mara@example.test"), "mara",
+                "open-brain/mara/retouren-9c1", "inbox/retouren.md", "# Retouren\nFrist: 30 Tage\n", base,
+                "Retourenregel", "Beschreibung", "finding/7");
     }
 
     private static String git(Path dir, String... args) throws IOException, InterruptedException {

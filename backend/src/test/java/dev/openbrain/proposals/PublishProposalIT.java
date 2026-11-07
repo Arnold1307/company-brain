@@ -23,6 +23,7 @@ import dev.openbrain.knowledge.application.ReadDocument;
 import dev.openbrain.proposals.application.ProposalFailure;
 import dev.openbrain.proposals.application.PublishProposal;
 import dev.openbrain.proposals.application.port.ProposalRepository;
+import dev.openbrain.proposals.application.port.VaultProposalPublisher;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;

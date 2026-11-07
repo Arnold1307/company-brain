@@ -5,6 +5,7 @@ import dev.openbrain.identity.CurrentUser;
 import dev.openbrain.proposals.application.ProposalFailure;
 import dev.openbrain.proposals.application.ListOpenProposals;
 import dev.openbrain.proposals.application.PublishProposal;
+import dev.openbrain.proposals.application.port.VaultUnavailableException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -65,6 +66,12 @@ class ProposalController {
     ResponseEntity<ProblemDetail> notReadable() {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "No such vault."));
+    }
+
+    @ExceptionHandler(VaultUnavailableException.class)
+    ResponseEntity<ProblemDetail> vaultUnavailable() {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, "The Vault could not be reached. Try again later."));
     }
 
     @ExceptionHandler(ListOpenProposals.Unavailable.class)
