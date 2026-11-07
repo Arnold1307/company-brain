@@ -26,7 +26,6 @@ import org.springframework.stereotype.Component;
 public class GitVaultProposalPublisher implements VaultProposalPublisher {
     private static final Pattern BRANCH = Pattern.compile("open-brain/[a-z0-9][a-z0-9._-]{0,39}/[a-z0-9][a-z0-9._-]{0,79}");
     private static final Pattern OWNER = Pattern.compile("[a-z0-9][a-z0-9._-]{0,39}");
-    private static final Pattern PATH = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._/-]{0,239}");
     private static final Pattern EMAIL = Pattern.compile("[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
     private static final Pattern TRAILER = Pattern.compile("[a-z][a-z0-9-]{0,30}/[A-Za-z0-9._-]{1,100}");
     private static final Pattern PUSH_URL_KEY = Pattern.compile("remote\\..+\\.pushurl", Pattern.CASE_INSENSITIVE);
@@ -81,7 +80,7 @@ public class GitVaultProposalPublisher implements VaultProposalPublisher {
             Files.createDirectories(worktrees);
             write(clone, List.of("worktree", "add", "--detach", worktree.toString(), proposal.baseCommit().value()));
             added = true;
-            writeFile(worktree, proposal.path(), proposal.newContent());
+            writeProposal(worktree, proposal.path(), proposal.newContent());
             write(worktree, List.of("add", "--", proposal.path()));
             String staged = git.run(worktree, Optional.empty(),
                     List.of("diff", "--cached", "--name-only", "--"), Map.of()).strip();
@@ -179,7 +178,12 @@ public class GitVaultProposalPublisher implements VaultProposalPublisher {
         git.runWrite(dir, "", args, Map.of());
     }
 
-    private void writeFile(Path worktree, String path, String content) throws IOException {
+    /**
+     * Writes the proposed note into the isolated worktree at the base commit. A new note must sit in the proposal folder.
+     * An existing note keeps the line-break style of its original file, read here at the base commit, so the diff shows
+     * only the proposed lines.
+     */
+    private void writeProposal(Path worktree, String path, String content) throws IOException {
         Path root = worktree.toRealPath();
         Path target = root.resolve(path).normalize();
         if (!target.startsWith(root)) throw new IllegalArgumentException("proposal path escapes worktree");
@@ -188,8 +192,22 @@ public class GitVaultProposalPublisher implements VaultProposalPublisher {
             current = current.resolve(segment);
             if (Files.isSymbolicLink(current)) throw new IllegalArgumentException("proposal path traverses a symbolic link");
         }
+        boolean existing = Files.isRegularFile(target);
+        if (!existing && !path.startsWith(proposalFolder)) {
+            throw new IllegalArgumentException("a new proposal note must be created in the configured proposal folder");
+        }
+        String lineBreak = existing ? lineBreakOf(Files.readAllBytes(target)) : "\n";
+        String normalized = content.replace("\r\n", "\n").replace('\r', '\n');
         Files.createDirectories(target.getParent());
-        Files.writeString(target, content, StandardCharsets.UTF_8);
+        Files.writeString(target, lineBreak.equals("\n") ? normalized : normalized.replace("\n", lineBreak),
+                StandardCharsets.UTF_8);
+    }
+
+    private static String lineBreakOf(byte[] original) {
+        String text = new String(original, StandardCharsets.UTF_8);
+        if (text.contains("\r\n")) return "\r\n";
+        if (text.contains("\n")) return "\n";
+        return text.contains("\r") ? "\r" : "\n";
     }
 
     private void validate(ProposalCommit p) {
@@ -202,12 +220,10 @@ public class GitVaultProposalPublisher implements VaultProposalPublisher {
                 || !p.branch().startsWith("open-brain/" + p.ownerUsername() + "/")) {
             throw new IllegalArgumentException("proposal branch must be under open-brain/<requesting user>/<slug>");
         }
-        if (!PATH.matcher(p.path()).matches() || p.path().contains("\\") || p.path().contains("//")
-                || p.path().split("/").length < 2 || p.path().split("/")[0].equals(".git")
-                || !p.path().startsWith(proposalFolder) || List.of(p.path().split("/")).contains("..")
-                || List.of(p.path().split("/")).contains(".")) {
-            throw new IllegalArgumentException("proposal path must be a safe file under the configured proposal folder");
+        if (p.path().startsWith("/") || p.path().contains("//")) {
+            throw new IllegalArgumentException("proposal path must be a relative file path");
         }
+        // The path policy (including the umlaut-aware character set) lives in ProposalPathRules only.
         ProposalPathRules.Result rules = ProposalPathRules.check(p.path());
         if (!rules.allowed()) {
             throw new IllegalArgumentException("proposal path is not allowed: " + rules.reason());

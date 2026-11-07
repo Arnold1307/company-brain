@@ -1,5 +1,6 @@
 package dev.openbrain.catalog;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
 import java.util.regex.Pattern;
 
 /** A git commit id (SHA-1 or SHA-256, lower-case hex). */
@@ -10,6 +11,12 @@ public record CommitSha(String value) {
         if (value == null || !HEX.matcher(value).matches()) {
             throw new IllegalArgumentException("not a commit sha");
         }
+    }
+
+    /** Reads the id from a plain JSON string, the form the browser sends it in. */
+    @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
+    public static CommitSha fromJson(String value) {
+        return new CommitSha(value);
     }
 
     @Override

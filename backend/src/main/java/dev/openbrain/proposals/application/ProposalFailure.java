@@ -2,7 +2,7 @@ package dev.openbrain.proposals.application;
 
 /** Safe, user-facing failures from submitting a vault proposal. */
 public class ProposalFailure extends RuntimeException {
-    public enum Code { VAULT_ACCESS_REQUIRED, NO_WRITE_RIGHTS, PATH_FORBIDDEN, SECRET_FOUND, BASE_CHANGED, BRANCH_EXISTS, PUSH_DENIED }
+    public enum Code { VAULT_ACCESS_REQUIRED, INVALID_REQUEST, NO_WRITE_RIGHTS, PATH_FORBIDDEN, SECRET_FOUND, BASE_CHANGED, BRANCH_EXISTS }
     private final Code code;
     private final int line;
 

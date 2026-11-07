@@ -32,7 +32,6 @@ public class GitProcess {
      */
     private static final Set<String> ALLOWED_COMMANDS = Set.of(
             "clone", "fetch", "ls-remote", "rev-parse", "ls-tree", "show", "log", "diff", "rev-list", "sparse-checkout");
-    private static final Set<String> ALLOWED_WRITE_COMMANDS = Set.of("worktree", "add", "commit", "push");
     private static final List<String> READ_OPTIONS = List.of(
             "-c", "core.quotepath=false", "-c", "credential.helper=", "-c", "gc.auto=0");
     private static final Duration DEFAULT_TIMEOUT = Duration.ofMinutes(15);
@@ -107,17 +106,8 @@ public class GitProcess {
      * The token is provided only to GIT_ASKPASS via the environment.
      */
     public String runWrite(Path dir, String token, List<String> args, Map<String, String> pushOptions) {
-        String subcommand = args.isEmpty() ? "" : args.getFirst();
-        if (!ALLOWED_WRITE_COMMANDS.contains(subcommand)) {
-            throw new IllegalArgumentException("git " + subcommand + " is not allowed for writing");
-        }
-        validateWriteArguments(subcommand, args, pushOptions);
-        if (!subcommand.equals("push") && !pushOptions.isEmpty()) {
-            throw new IllegalArgumentException("push options are valid only for git push");
-        }
-        if (subcommand.equals("push") && pushOptions.keySet().stream().anyMatch(k -> !k.matches("merge_request\\.[a-z_]+"))) {
-            throw new IllegalArgumentException("unsupported merge request push option");
-        }
+        GitWriteGate.check(args, pushOptions);
+        String subcommand = args.getFirst();
         Path hooks;
         try {
             hooks = Files.createTempDirectory("open-brain-no-git-hooks");
@@ -214,51 +204,6 @@ public class GitProcess {
             deleteQuietly(stderr);
             deleteQuietly(emptyConfig);
         }
-    }
-
-    private static void validateWriteArguments(String command, List<String> args, Map<String, String> options) {
-        switch (command) {
-            case "worktree" -> {
-                boolean add = args.size() == 5 && args.get(1).equals("add") && args.get(2).equals("--detach");
-                boolean remove = args.size() == 4 && args.get(1).equals("remove") && args.get(2).equals("--force");
-                if (!add && !remove) throw new IllegalArgumentException("unsupported git worktree write");
-                if (!options.isEmpty()) throw new IllegalArgumentException("push options are valid only for git push");
-            }
-            case "add" -> {
-                if (args.size() != 3 || !args.get(1).equals("--") || !safeRelativePath(args.get(2)) || !options.isEmpty()) {
-                    throw new IllegalArgumentException("git add may stage exactly one safe path");
-                }
-            }
-            case "commit" -> {
-                if (args.size() != 5 || !args.get(1).equals("--no-gpg-sign")
-                        || !args.get(2).matches("--author=[^<>\\r\\n]{1,100} <[^<>\\s]+>")
-                        || !args.get(3).equals("-m") || args.get(4).contains("\u0000") || !options.isEmpty()) {
-                    throw new IllegalArgumentException("unsupported git commit arguments");
-                }
-            }
-            case "push" -> {
-                if (args.size() != 3 || !safeRemoteUrl(args.get(1))
-                        || !args.get(2).matches("HEAD:refs/heads/open-brain/[a-z0-9][a-z0-9._-]{0,39}/[a-z0-9][a-z0-9._-]{0,79}")) {
-                    throw new IllegalArgumentException(
-                            "git push is restricted to an explicit remote URL and an Open Brain proposal branch");
-                }
-                Set<String> allowed = Set.of("merge_request.create", "merge_request.target", "merge_request.title", "merge_request.description");
-                if (!allowed.containsAll(options.keySet()) || options.values().stream().anyMatch(v -> v.contains("\u0000") || v.contains("\r") || v.contains("\n"))) {
-                    throw new IllegalArgumentException("unsupported or unsafe merge request push options");
-                }
-            }
-            default -> throw new IllegalArgumentException("unsupported git write command");
-        }
-    }
-
-    private static boolean safeRelativePath(String path) {
-        return !path.isBlank() && !path.startsWith("/") && !path.contains("\\") && !path.contains("..")
-                && path.matches("[A-Za-z0-9][A-Za-z0-9._/-]{0,239}");
-    }
-
-    /** A URL or path as one argument: no option lookalike, no whitespace or control characters, no user info ({@code @}). */
-    private static boolean safeRemoteUrl(String url) {
-        return !url.startsWith("-") && url.matches("[^\\s@\\p{Cntrl}]{8,512}");
     }
 
     private static void kill(Process process) {
