@@ -13,6 +13,7 @@ import dev.openbrain.catalog.SourceKind;
 import dev.openbrain.catalog.SourceRef;
 import dev.openbrain.catalog.VaultSettings;
 import dev.openbrain.proposals.application.port.OpenProposalsReader;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -30,11 +31,11 @@ class GitLabOpenProposalReaderTest {
 
     @Test
     void readsOpenMergeRequestsOnlyFromConfiguredVaultWithUserPat() throws Exception {
-        var requested = new java.util.concurrent.atomic.AtomicReference<String>();
+        var requested = new java.util.concurrent.CopyOnWriteArrayList<String>();
         var token = new java.util.concurrent.atomic.AtomicReference<String>();
-        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         server.createContext("/api/v4/", exchange -> {
-            requested.set(exchange.getRequestURI().toString());
+            requested.add(exchange.getRequestURI().toString());
             token.set(exchange.getRequestHeaders().getFirst("PRIVATE-TOKEN"));
             byte[] body = "[{\"iid\":17,\"title\":\"Vault note\",\"web_url\":\"http://git.test/mr/17\",\"source_branch\":\"open-brain/alex/note\",\"created_at\":\"2026-11-01T12:00:00Z\"}]"
                     .getBytes(StandardCharsets.UTF_8);
@@ -53,17 +54,20 @@ class GitLabOpenProposalReaderTest {
 
         var proposals = reader.list("user-read-api-pat");
 
-        assertThat(requested.get()).contains("state=opened").contains("per_page=100");
-        assertThat(requested.get()).contains("knowledge%2Fcompany-vault").doesNotContain("shop%2Fbackend");
+        assertThat(requested).anySatisfy(uri -> assertThat(uri).contains("state=opened").contains("per_page=25"));
+        assertThat(requested).allSatisfy(uri -> {
+            assertThat(uri).contains("knowledge%2Fcompany-vault");
+            assertThat(uri).doesNotContain("shop%2Fbackend");
+        });
         assertThat(token.get()).isEqualTo("user-read-api-pat");
-        assertThat(proposals).hasSize(1);
-        assertThat(proposals.getFirst().title()).isEqualTo("Vault note");
+        assertThat(proposals.mergeRequests()).hasSize(1);
+        assertThat(proposals.mergeRequests().getFirst().title()).isEqualTo("Vault note");
     }
 
     @Test
     void reportsNoVaultReadAccessWithoutReturningProjectProposals() throws Exception {
         var requested = new java.util.concurrent.atomic.AtomicReference<String>();
-        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         server.createContext("/api/v4/", exchange -> {
             requested.set(exchange.getRequestURI().toString());
             exchange.sendResponseHeaders(403, -1);

@@ -2,13 +2,16 @@ package dev.openbrain.assistant.application;
 
 import dev.openbrain.catalog.Catalog;
 import dev.openbrain.catalog.CommitSha;
+import dev.openbrain.catalog.ProjectSource;
 import dev.openbrain.catalog.RefKind;
 import dev.openbrain.catalog.SourceId;
+import dev.openbrain.catalog.SourceRef;
 import dev.openbrain.changes.ChangeId;
 import dev.openbrain.changes.application.ListChanges;
 import dev.openbrain.drift.application.ListFindings;
 import dev.openbrain.identity.AccessScope;
 import dev.openbrain.identity.CurrentUser;
+import dev.openbrain.ingestion.application.port.GitRepositoryReader;
 import dev.openbrain.knowledge.application.DocumentNotFound;
 import dev.openbrain.knowledge.application.DocumentView;
 import dev.openbrain.knowledge.application.ReadDocument;
@@ -22,18 +25,30 @@ import java.text.Normalizer;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
 
-/** Produces an in-memory note proposal; it has no Git or publish dependency. */
+/**
+ * Produces an in-memory proposal for one note; it has no Git push or publish dependency. A new note gets a full body. An
+ * existing note is changed only in the sections the model names, and the rest of the file is kept byte for byte.
+ */
 @Service
 public final class DraftNote {
     public record Origin(String kind, long id) {}
     public record Request(Origin origin, @Nullable String targetPath) {}
-    public record Generated(String title, String content) {}
+    /** One section of an existing note: its exact heading text and the new body below the heading. */
+    public record SectionAnswer(@Nullable String heading, @Nullable String content) {}
+    /** Model answer: {@code content} for a new note, {@code sections} for an existing note. */
+    public record Generated(String title, @Nullable String content, @Nullable List<SectionAnswer> sections) {}
+    /** {@code originalContent} is the stored file (empty for a new note) so the editor can show what changed. */
     public record Draft(String path, String content, String originalContent, CommitSha baseCommit, String title) {}
+
     public static final class NotReadable extends RuntimeException { private static final long serialVersionUID = 1L; }
+    public static final class PathForbidden extends RuntimeException { private static final long serialVersionUID = 1L; }
+    /** The model's answer named sections that do not exist or changed parts that were not meant to change. */
+    public static final class DraftRejected extends RuntimeException { private static final long serialVersionUID = 1L; }
     public static final class DraftUnavailable extends RuntimeException { private static final long serialVersionUID = 1L; }
 
     private final Catalog catalog;
@@ -41,16 +56,18 @@ public final class DraftNote {
     private final ListFindings findings;
     private final GetChat chats;
     private final ReadDocument documents;
+    private final GitRepositoryReader repository;
     private final ChatModelGateway ai;
     private final PromptRef prompt;
 
     public DraftNote(Catalog catalog, ListChanges changes, ListFindings findings, GetChat chats,
-            ReadDocument documents, ChatModelGateway ai) {
+            ReadDocument documents, GitRepositoryReader repository, ChatModelGateway ai) {
         this.catalog = catalog;
         this.changes = changes;
         this.findings = findings;
         this.chats = chats;
         this.documents = documents;
+        this.repository = repository;
         this.ai = ai;
         this.prompt = loadPrompt();
     }
@@ -59,26 +76,23 @@ public final class DraftNote {
         if (request == null || request.origin() == null || !scope.userId().equals(user.id())
                 || !scope.canRead(catalog.vault().id())) throw new NotReadable();
         String sourceText = resolveOrigin(scope, user, request.origin());
-        String path = resolvePath(request.targetPath(), sourceText, request.origin());
         SourceId vault = catalog.vault().id();
-        DocumentView base;
-        String existing = "";
-        try {
-            base = documents.read(scope, vault, path, RefKind.MAIN);
-            existing = render(base);
-        } catch (DocumentNotFound missing) {
-            try { base = documents.read(scope, vault, "README.md", RefKind.MAIN); }
-            catch (RuntimeException unavailable) { throw new DraftUnavailable(); }
+        String path = resolvePath(request.targetPath(), sourceText, request.origin());
+        DocumentView existing = existingNote(scope, vault, path);
+        String original = "";
+        CommitSha base;
+        if (existing != null) {
+            original = storedText(existing);
+            base = new CommitSha(existing.commit());
+        } else {
+            // Like the publisher: a new note is created in the proposal folder only.
+            if (!path.startsWith(proposalFolder() + "/")) throw new PathForbidden();
+            base = baseCommit(scope, vault);
         }
-        Generated generated;
-        try {
-            generated = ai.structured(prompt,
-                    Map.of("origin", sourceText, "existing", existing, "targetPath", path), Generated.class);
-        } catch (RuntimeException unavailable) {
-            throw new DraftUnavailable();
-        }
-        if (generated == null || blank(generated.title()) || blank(generated.content())) throw new DraftUnavailable();
-        return new Draft(path, generated.content(), existing, new CommitSha(base.commit()), generated.title());
+        Generated generated = generate(path, sourceText, original, existing != null);
+        if (blank(generated.title())) throw new DraftUnavailable();
+        String content = existing == null ? newNote(generated) : editExisting(original, generated);
+        return new Draft(path, content, original, base, generated.title());
     }
 
     private String resolveOrigin(AccessScope scope, CurrentUser user, Origin origin) {
@@ -100,21 +114,85 @@ public final class DraftNote {
         };
     }
 
+    /** The path policy is {@link ProposalPathRules}; the proposal folder only decides where a new note goes. */
     private String resolvePath(@Nullable String requested, String sourceText, Origin origin) {
-        String folder = catalog.vaultSettings().proposalFolder().replaceAll("/+$", "");
         String path = requested == null || requested.isBlank()
-                ? folder + "/" + slug(sourceText) + "-" + origin.id() + ".md" : requested;
-        if (!path.startsWith(folder + "/") || !ProposalPathRules.check(path).allowed()) throw new NotReadable();
+                ? proposalFolder() + "/" + slug(sourceText) + "-" + origin.id() + ".md" : requested.strip();
+        if (!ProposalPathRules.check(path).allowed()) throw new PathForbidden();
         return path;
     }
 
-    private static String render(DocumentView doc) {
-        StringBuilder text = new StringBuilder("# ").append(doc.title()).append("\n\n");
-        doc.sections().forEach(section -> {
-            if (!section.headingPath().isEmpty()) text.append("## ").append(section.headingPath().getLast()).append("\n\n");
-            text.append(section.text()).append("\n\n");
-        });
-        return text.toString().strip();
+    private @Nullable DocumentView existingNote(AccessScope scope, SourceId vault, String path) {
+        try {
+            return documents.read(scope, vault, path, RefKind.MAIN);
+        } catch (DocumentNotFound missing) {
+            return null;
+        }
+    }
+
+    /** The file as stored at the snapshot commit, so unrelated lines and frontmatter survive the splice. */
+    private String storedText(DocumentView note) {
+        try {
+            return repository.readFile(vaultProject(), new CommitSha(note.commit()), note.path())
+                    .orElseThrow(DraftUnavailable::new);
+        } catch (RuntimeException unavailable) {
+            throw new DraftUnavailable();
+        }
+    }
+
+    private CommitSha baseCommit(AccessScope scope, SourceId vault) {
+        try {
+            return new CommitSha(documents.read(scope, vault, "README.md", RefKind.MAIN).commit());
+        } catch (RuntimeException unavailable) {
+            throw new DraftUnavailable();
+        }
+    }
+
+    private Generated generate(String path, String sourceText, String original, boolean existing) {
+        String headings = existing ? String.join("\n", NoteSplicer.headingTitles(original)) : "";
+        Generated generated;
+        try {
+            generated = ai.structured(prompt, Map.of("origin", sourceText, "existing", original,
+                    "targetPath", path, "headings", headings), Generated.class);
+        } catch (RuntimeException unavailable) {
+            throw new DraftUnavailable();
+        }
+        if (generated == null) throw new DraftUnavailable();
+        return generated;
+    }
+
+    private String newNote(Generated generated) {
+        String body = generated.content();
+        if (body == null || body.isBlank()) throw new DraftUnavailable();
+        // The publisher writes the frontmatter; a body that starts its own block would stack two.
+        if (body.stripLeading().lines().findFirst().orElse("").stripTrailing().equals("---")) throw new DraftRejected();
+        return body.strip() + "\n";
+    }
+
+    private String editExisting(String original, Generated generated) {
+        List<SectionAnswer> answers = generated.sections();
+        if (answers == null || answers.isEmpty()) throw new DraftRejected();
+        List<NoteSplicer.Edit> edits = new java.util.ArrayList<>();
+        for (SectionAnswer answer : answers) {
+            if (answer == null || answer.heading() == null || answer.content() == null) throw new DraftRejected();
+            edits.add(new NoteSplicer.Edit(answer.heading(), answer.content()));
+        }
+        try {
+            return NoteSplicer.splice(original, edits);
+        } catch (NoteSplicer.Rejected reason) {
+            throw new DraftRejected();
+        }
+    }
+
+    private String proposalFolder() {
+        return catalog.vaultSettings().proposalFolder().replaceAll("/+$", "");
+    }
+
+    private ProjectSource vaultProject() {
+        var settings = catalog.vaultSettings();
+        SourceRef vault = catalog.vault();
+        return new ProjectSource(vault, "Vault", settings.mainBranch(), settings.mainBranch(), "", "",
+                settings.include(), List.of(), List.of(), List.of());
     }
 
     private static String slug(String text) {
