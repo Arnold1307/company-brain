@@ -161,6 +161,25 @@ class RecordChangesIT extends SyncTestBase {
         assertThat(listChanges.list(scopeOf(vault), new ChangeFilter(null, null, null, null, null)).items()).isEmpty();
     }
 
+    @Test
+    void laterCommitDoesNotOverwriteIntroducingCommitMetadata() throws Exception {
+        repo.commit("CHANGELOG.md", "## [Unreleased]\n### Added\n- Express Versand\n");
+        syncSource.sync(shop, RefKind.DEVELOP);
+        var first = items().getFirst();
+        String originalCommit = first.commit();
+        Instant originalOccurredAt = first.occurredAt();
+
+        // Subsequent commit adds another entry to changelog
+        repo.commit("CHANGELOG.md", "## [Unreleased]\n### Added\n- Express Versand\n- Speditionsversand\n");
+        syncSource.sync(shop, RefKind.DEVELOP);
+
+        var updatedFirst = items().stream()
+                .filter(item -> item.text().equals("Express Versand"))
+                .findFirst().orElseThrow();
+        assertThat(updatedFirst.commit()).isEqualTo(originalCommit);
+        assertThat(updatedFirst.occurredAt()).isEqualTo(originalOccurredAt);
+    }
+
     private List<ChangeView> items() {
         return listChanges.list(scopeOf(shop), new ChangeFilter(null, null, null, null, null)).items();
     }

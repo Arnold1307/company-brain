@@ -5,21 +5,20 @@ import dev.openbrain.catalog.CommitSha;
 import dev.openbrain.catalog.ProjectSource;
 import dev.openbrain.catalog.RefKind;
 import dev.openbrain.catalog.SourceId;
-import dev.openbrain.changes.ChangeId;
 import dev.openbrain.changes.ChangeKind;
 import dev.openbrain.changes.LiveStage;
-import dev.openbrain.changes.adapter.out.ChangeJdbcRepository;
-import dev.openbrain.changes.adapter.out.ChangeJdbcRepository.Candidate;
+import dev.openbrain.changes.application.port.ChangeRepository;
+import dev.openbrain.changes.application.port.ChangeRepository.Candidate;
+import dev.openbrain.changes.application.port.ChangeRepository.UpsertResult;
 import dev.openbrain.changes.domain.ChangelogEntry;
 import dev.openbrain.changes.domain.ChangelogParser;
 import dev.openbrain.changes.domain.Structured;
-import dev.openbrain.catalog.SourceRef;
 import dev.openbrain.ingestion.FileCommit;
 import dev.openbrain.ingestion.RepoFile;
+import dev.openbrain.ingestion.application.port.GitRepositoryReader;
 import dev.openbrain.ingestion.events.SnapshotActivated;
 import dev.openbrain.platform.events.ChangesRecorded;
 import dev.openbrain.platform.events.RecordedChange;
-import dev.openbrain.ingestion.application.port.GitRepositoryReader;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -28,28 +27,32 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
-import org.jspecify.annotations.Nullable;
+import org.springframework.transaction.annotation.Transactional;
 
 /** Records changes from an activated documentation snapshot; Git dates, rather than heading dates, are authoritative. */
 @Service
-public final class RecordChanges {
+public class RecordChanges {
 
     private static final Duration BACKFILL = Duration.ofDays(90);
     private final Catalog catalog;
     private final GitRepositoryReader reader;
-    private final ChangeJdbcRepository changes;
+    private final ChangeRepository changes;
     private final ApplicationEventPublisher events;
     private final Clock clock;
 
     public RecordChanges(
             Catalog catalog,
             GitRepositoryReader reader,
-            ChangeJdbcRepository changes,
+            ChangeRepository changes,
             ApplicationEventPublisher events,
             Clock clock) {
         this.catalog = catalog;
@@ -60,6 +63,7 @@ public final class RecordChanges {
     }
 
     @EventListener
+    @Transactional
     public void record(SnapshotActivated event) {
         Instant now = clock.instant();
         Optional<ProjectSource> project = catalog.projects().stream()
@@ -69,8 +73,6 @@ public final class RecordChanges {
             recordProject(project.get(), event, now);
         } else if (catalog.vault().id().equals(event.source())) {
             recordVault(event, now);
-        } else {
-            return;
         }
     }
 
@@ -79,19 +81,63 @@ public final class RecordChanges {
         if (project.changelog().isBlank()) return;
         Optional<String> content = reader.readFile(project, event.commit(), project.changelog());
         if (content.isEmpty()) return;
-        List<FileCommit> history = reader.history(project, branch, project.changelog(), now.minus(BACKFILL));
-        if (history.isEmpty()) return;
+
+        List<FileCommit> allHistory = reader.history(project, branch, project.changelog(), Instant.EPOCH);
+        if (allHistory.isEmpty()) return;
+
+        Instant cutoff = now.minus(BACKFILL);
+        List<FileCommit> recentCommits = new ArrayList<>();
+        FileCommit boundaryCommit = null;
+        for (FileCommit fc : allHistory) {
+            if (!fc.at().isBefore(cutoff)) {
+                recentCommits.add(fc);
+            } else if (boundaryCommit == null) {
+                boundaryCommit = fc;
+                break;
+            }
+        }
+        if (recentCommits.isEmpty()) return;
 
         List<Candidate> candidates = new ArrayList<>();
         List<String> categories = new ArrayList<>();
         var parsed = ChangelogParser.parse(content.get());
+
         if (parsed instanceof Structured structured) {
+            List<FileCommit> commitsToInspect = new ArrayList<>(recentCommits);
+            if (boundaryCommit != null) {
+                commitsToInspect.add(boundaryCommit);
+            }
+
+            Map<CommitSha, Set<String>> keysByCommit = new LinkedHashMap<>();
+            for (FileCommit fc : commitsToInspect) {
+                Optional<String> atCommit = reader.readFile(project, fc.sha(), project.changelog());
+                if (atCommit.isEmpty()) continue;
+                var parsedAtCommit = ChangelogParser.parse(atCommit.get());
+                Set<String> keys = parsedAtCommit instanceof Structured s
+                        ? s.entries().stream().map(ChangelogEntry::normalizedKey).collect(Collectors.toSet())
+                        : Set.of();
+                keysByCommit.put(fc.sha(), keys);
+            }
+
+            Set<String> boundaryKeys = boundaryCommit != null
+                    ? keysByCommit.getOrDefault(boundaryCommit.sha(), Set.of())
+                    : Set.of();
+
             for (ChangelogEntry entry : structured.entries()) {
-                FileCommit occurrence = occurrence(entry, project, history);
-                if (occurrence != null) {
+                if (boundaryKeys.contains(entry.normalizedKey())) {
+                    continue;
+                }
+                FileCommit introducing = null;
+                for (FileCommit fc : recentCommits) {
+                    Set<String> keys = keysByCommit.get(fc.sha());
+                    if (keys != null && keys.contains(entry.normalizedKey())) {
+                        introducing = fc;
+                    }
+                }
+                if (introducing != null) {
                     candidates.add(new Candidate(
-                            event.source(), ChangeKind.CHANGELOG, entry.normalizedKey(), occurrence.at(),
-                            occurrence.author(), occurrence.sha().value(), project.changelog(),
+                            event.source(), ChangeKind.CHANGELOG, entry.normalizedKey(), introducing.at(),
+                            introducing.author(), introducing.sha().value(), project.changelog(),
                             entry.version().orElse(null), entry.text()));
                     categories.add(entry.category().name());
                 }
@@ -99,14 +145,14 @@ public final class RecordChanges {
         } else {
             String text = ((dev.openbrain.changes.domain.Unrecognized) parsed).content().strip();
             if (!text.isBlank()) {
-                FileCommit occurrence = history.getFirst();
+                FileCommit occurrence = recentCommits.getFirst();
                 Optional<String> previous = event.previous()
                         .flatMap(commit -> reader.readFile(project, commit, project.changelog()));
-                if (previous.isEmpty() && history.size() > 1) {
-                    previous = reader.readFile(project, history.get(1).sha(), project.changelog());
+                if (previous.isEmpty() && recentCommits.size() > 1) {
+                    previous = reader.readFile(project, recentCommits.get(1).sha(), project.changelog());
                 }
                 List<String> oldLines = previous.stream()
-                        .flatMap(value -> value.lines())
+                        .flatMap(String::lines)
                         .map(String::strip)
                         .filter(value -> !value.isBlank())
                         .toList();
@@ -122,37 +168,27 @@ public final class RecordChanges {
         }
 
         List<String> liveKeys = activeLiveKeys(project, event);
-        changes.setLiveStage(event.source(), liveKeys, now);
         List<RecordedChange> recorded = new ArrayList<>();
         for (int i = 0; i < candidates.size(); i++) {
             Candidate candidate = candidates.get(i);
             boolean live = liveKeys.contains(candidate.key());
-            ChangeId id = changes.upsert(candidate, live ? LiveStage.LIVE : LiveStage.NOT_LIVE, now);
-            recorded.add(new RecordedChange(id.value(), candidate.source(), candidate.kind().name(), event.ref(),
-                    candidate.commit(), candidate.path(), candidate.text(), categories.get(i), live, event.firstSync()));
-        }
-        changes.setLiveStage(event.source(), liveKeys, now);
-        events.publishEvent(new ChangesRecorded(event.source(), recorded, event.firstSync()));
-    }
-
-    private @Nullable FileCommit occurrence(ChangelogEntry entry, ProjectSource project, List<FileCommit> history) {
-        // The parser gives stable keys across release headings. Choose the newest history event whose snapshot
-        // contains this exact semantic entry; inspecting each commit avoids trusting the changelog's stated date.
-        for (FileCommit commit : history) {
-            Optional<String> atCommit = reader.readFile(project, commit.sha(), project.changelog());
-            if (atCommit.isEmpty()) continue;
-            if (ChangelogParser.parse(atCommit.get()) instanceof Structured structured
-                    && structured.entries().stream().anyMatch(e -> e.normalizedKey().equals(entry.normalizedKey()))) {
-                return commit;
+            UpsertResult result = changes.upsert(candidate, live ? LiveStage.LIVE : LiveStage.NOT_LIVE, now);
+            if (result.created() || result.stageChanged() || event.firstSync()) {
+                recorded.add(new RecordedChange(result.id().value(), candidate.source(), candidate.kind().name(), event.ref(),
+                        candidate.commit(), candidate.path(), candidate.text(), categories.get(i), live, event.firstSync()));
             }
         }
-        return null;
+        changes.setLiveStage(event.source(), liveKeys, now);
+        if (!recorded.isEmpty() || event.firstSync()) {
+            events.publishEvent(new ChangesRecorded(event.source(), recorded, event.firstSync()));
+        }
     }
 
     private List<String> activeLiveKeys(ProjectSource project, SnapshotActivated event) {
-        Optional<String> commit = event.ref() == RefKind.LIVE
-                ? Optional.of(event.commit().value())
-                : changes.activeCommit(event.source(), RefKind.LIVE.name());
+        Optional<String> commit = changes.activeCommit(event.source(), RefKind.LIVE.name());
+        if (commit.isEmpty() && event.ref() == RefKind.LIVE) {
+            commit = Optional.of(event.commit().value());
+        }
         if (commit.isEmpty()) return List.of();
         Optional<String> content = reader.readFile(project, new CommitSha(commit.get()), project.changelog());
         if (content.isEmpty()) return List.of();
@@ -173,13 +209,17 @@ public final class RecordChanges {
                 Candidate candidate = new Candidate(event.source(), ChangeKind.VAULT,
                         hash(file.path() + ":" + commit.sha().value()), commit.at(), commit.author(),
                         commit.sha().value(), file.path(), null, text);
-                ChangeId id = changes.upsert(candidate, LiveStage.LIVE, now);
-                recorded.add(new RecordedChange(id.value(), candidate.source(), candidate.kind().name(), RefKind.MAIN,
-                        candidate.commit(), candidate.path(), candidate.text(), ChangelogEntry.Category.OTHER.name(), true,
-                        event.firstSync()));
+                UpsertResult result = changes.upsert(candidate, LiveStage.LIVE, now);
+                if (result.created() || result.stageChanged() || event.firstSync()) {
+                    recorded.add(new RecordedChange(result.id().value(), candidate.source(), candidate.kind().name(), RefKind.MAIN,
+                            candidate.commit(), candidate.path(), candidate.text(), ChangelogEntry.Category.OTHER.name(), true,
+                            event.firstSync()));
+                }
             }
         }
-        events.publishEvent(new ChangesRecorded(event.source(), recorded, event.firstSync()));
+        if (!recorded.isEmpty() || event.firstSync()) {
+            events.publishEvent(new ChangesRecorded(event.source(), recorded, event.firstSync()));
+        }
     }
 
     private ProjectSource asProject() {
