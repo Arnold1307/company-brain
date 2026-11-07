@@ -51,6 +51,21 @@ class RecordChangesIT extends SyncTestBase {
     }
 
     @Test
+    void publishedChangeCarriesTheChangelogCategory() throws Exception {
+        repo.commit("CHANGELOG.md", "## [Unreleased]\n### Added\n- Express Versand\n### Fixed\n- Retourenfrist\n");
+        syncSource.sync(shop, RefKind.DEVELOP);
+
+        var published = applicationEvents.stream(dev.openbrain.platform.events.ChangesRecorded.class)
+                .filter(event -> event.source().equals(shop)).toList().getLast();
+        assertThat(published.changes())
+                .extracting(dev.openbrain.platform.events.RecordedChange::text,
+                        dev.openbrain.platform.events.RecordedChange::category)
+                .containsExactlyInAnyOrder(
+                        org.assertj.core.groups.Tuple.tuple("Express Versand", "ADDED"),
+                        org.assertj.core.groups.Tuple.tuple("Retourenfrist", "FIXED"));
+    }
+
+    @Test
     void entryReachingLiveGetsLiveSinceEvenAfterSquashLikeCopy() throws Exception {
         repo.commit("CHANGELOG.md", "## [Unreleased]\n### Added\n- Express Versand\n");
         syncSource.sync(shop, RefKind.DEVELOP);

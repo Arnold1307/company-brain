@@ -47,6 +47,17 @@ class DailyDriftCheckBudgetTest {
         assertThat(budget.retryAt()).isEqualTo(Instant.parse("2026-11-07T00:00:00Z"));
     }
 
+    @Test
+    void statusPageShowsTheReachedLimit() {
+        var clock = Clock.fixed(Instant.parse("2026-11-06T10:15:00Z"), ZoneOffset.UTC);
+        var budget = new DailyDriftCheckBudget(new MemoryBudget(), 1, clock);
+        var status = new dev.openbrain.drift.application.DriftStatusContributor(budget);
+        assertThat(status.notes()).isEmpty();
+        budget.tryConsume();
+        assertThat(status.notes()).singleElement()
+                .satisfies(note -> assertThat(note.message()).contains("Tageslimit erreicht"));
+    }
+
     private static final class MemoryBudget implements DriftBudgetStore {
         private final Map<String, Integer> days = new java.util.HashMap<>();
 

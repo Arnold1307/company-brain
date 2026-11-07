@@ -14,6 +14,7 @@ import dev.openbrain.drift.domain.Quote;
 import dev.openbrain.drift.domain.SearchedArea;
 import dev.openbrain.drift.domain.SourceRefKey;
 import dev.openbrain.knowledge.application.SearchHit;
+import dev.openbrain.platform.ai.AiInvalidOutputException;
 import dev.openbrain.platform.ai.AiUnavailableException;
 import dev.openbrain.platform.ai.ChatModelGateway;
 import dev.openbrain.platform.ai.PromptLibrary;
@@ -68,6 +69,9 @@ public class AiDriftAnalyzer implements DriftAnalyzer {
         ModelVerdict raw;
         try {
             raw = chat.structured(prompt, variables, ModelVerdict.class);
+        } catch (AiInvalidOutputException invalid) {
+            // Discarded and counted like a finding without valid evidence; a retry would most likely fail alike.
+            return DriftVerdict.rejected();
         } catch (AiUnavailableException unavailable) {
             throw unavailable;
         } catch (RuntimeException failure) {

@@ -32,6 +32,16 @@ public final class SpringAiChatGateway implements ChatModelGateway {
 
     @Override
     public <T> T structured(PromptRef ref, Map<String, Object> vars, Class<T> type) {
+        String text = complete(ref, vars);
+        try {
+            return json.readValue(text, type);
+        } catch (RuntimeException invalid) {
+            // The model answered, but not with the requested structure: not an outage, retrying will not help.
+            throw new AiInvalidOutputException();
+        }
+    }
+
+    private String complete(PromptRef ref, Map<String, Object> vars) {
         try {
             PromptLibrary.Rendered rendered = prompts.renderMessages(ref, vars);
             List<Message> messages = new ArrayList<>();
@@ -42,7 +52,7 @@ public final class SpringAiChatGateway implements ChatModelGateway {
             var output = result == null ? null : result.getOutput();
             String text = output == null ? null : output.getText();
             if (text == null || text.isBlank()) throw new AiUnavailableException();
-            return json.readValue(text, type);
+            return text;
         } catch (RuntimeException ignored) {
             throw new AiUnavailableException();
         }
