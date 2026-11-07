@@ -14,10 +14,11 @@ public class DriftBudgetJdbcStore implements DriftBudgetStore {
 
     @Override public boolean increment(LocalDate utcDay, int limit) {
         return jdbc.update("""
-                insert into drift_check_budget(budget_day, checks_used) values (?, 1)
+                insert into drift_check_budget(budget_day, checks_used)
+                select ?, 1 where ? > 0
                 on conflict (budget_day) do update set checks_used = drift_check_budget.checks_used + 1
                   where drift_check_budget.checks_used < ?
-                """, Date.valueOf(utcDay), limit) == 1;
+                """, Date.valueOf(utcDay), limit, limit) == 1;
     }
 
     @Override public int used(LocalDate utcDay) {

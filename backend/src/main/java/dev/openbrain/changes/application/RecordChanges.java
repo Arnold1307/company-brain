@@ -83,6 +83,7 @@ public final class RecordChanges {
         if (history.isEmpty()) return;
 
         List<Candidate> candidates = new ArrayList<>();
+        List<String> categories = new ArrayList<>();
         var parsed = ChangelogParser.parse(content.get());
         if (parsed instanceof Structured structured) {
             for (ChangelogEntry entry : structured.entries()) {
@@ -92,6 +93,7 @@ public final class RecordChanges {
                             event.source(), ChangeKind.CHANGELOG, entry.normalizedKey(), occurrence.at(),
                             occurrence.author(), occurrence.sha().value(), project.changelog(),
                             entry.version().orElse(null), entry.text()));
+                    categories.add(entry.category().name());
                 }
             }
         } else {
@@ -114,6 +116,7 @@ public final class RecordChanges {
                     String key = hash("CHANGELOG:" + normalized);
                     candidates.add(new Candidate(event.source(), ChangeKind.CHANGELOG, key, occurrence.at(),
                             occurrence.author(), occurrence.sha().value(), project.changelog(), null, addedLine));
+                    categories.add(ChangelogEntry.Category.OTHER.name());
                 }
             }
         }
@@ -121,11 +124,12 @@ public final class RecordChanges {
         List<String> liveKeys = activeLiveKeys(project, event);
         changes.setLiveStage(event.source(), liveKeys, now);
         List<RecordedChange> recorded = new ArrayList<>();
-        for (Candidate candidate : candidates) {
+        for (int i = 0; i < candidates.size(); i++) {
+            Candidate candidate = candidates.get(i);
             boolean live = liveKeys.contains(candidate.key());
             ChangeId id = changes.upsert(candidate, live ? LiveStage.LIVE : LiveStage.NOT_LIVE, now);
             recorded.add(new RecordedChange(id.value(), candidate.source(), candidate.kind().name(), event.ref(),
-                    candidate.commit(), candidate.path(), candidate.text(), "OTHER", live, event.firstSync()));
+                    candidate.commit(), candidate.path(), candidate.text(), categories.get(i), live, event.firstSync()));
         }
         changes.setLiveStage(event.source(), liveKeys, now);
         events.publishEvent(new ChangesRecorded(event.source(), recorded, event.firstSync()));
@@ -171,7 +175,8 @@ public final class RecordChanges {
                         commit.sha().value(), file.path(), null, text);
                 ChangeId id = changes.upsert(candidate, LiveStage.LIVE, now);
                 recorded.add(new RecordedChange(id.value(), candidate.source(), candidate.kind().name(), RefKind.MAIN,
-                        candidate.commit(), candidate.path(), candidate.text(), "OTHER", true, event.firstSync()));
+                        candidate.commit(), candidate.path(), candidate.text(), ChangelogEntry.Category.OTHER.name(), true,
+                        event.firstSync()));
             }
         }
         events.publishEvent(new ChangesRecorded(event.source(), recorded, event.firstSync()));

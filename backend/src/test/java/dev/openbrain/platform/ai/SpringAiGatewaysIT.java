@@ -43,6 +43,17 @@ class SpringAiGatewaysIT {
                 .isInstanceOf(AiUnavailableException.class);
     }
 
+    @Test void invalidModelJsonIsInvalidOutputNotAnOutage() {
+        server.stubFor(post(urlEqualTo("/v1/chat/completions")).willReturn(okJson("""
+                {"id":"1","object":"chat.completion","created":1,"model":"chat-test","choices":[{"index":0,
+                "message":{"role":"assistant","content":"kein json"},"finish_reason":"stop"}]}
+                """)));
+        var chat = new SpringAiChatGateway(settings(), new PromptLibrary());
+        assertThatThrownBy(() -> chat.structured(new PromptRef("answer", "Return JSON"), Map.of(), Answer.class))
+                .isInstanceOf(AiInvalidOutputException.class)
+                .hasMessageNotContaining("kein json");
+    }
+
     @Test void dataBelowMarkerIsSentAsUserMessage() {
         server.stubFor(post(urlEqualTo("/v1/chat/completions")).willReturn(okJson("""
                 {"id":"1","object":"chat.completion","created":1,"model":"chat-test","choices":[{"index":0,

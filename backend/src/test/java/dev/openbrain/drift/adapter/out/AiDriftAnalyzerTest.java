@@ -14,6 +14,7 @@ import dev.openbrain.drift.domain.DriftVerdict;
 import dev.openbrain.drift.domain.FindingType;
 import dev.openbrain.knowledge.application.Freshness;
 import dev.openbrain.knowledge.application.SearchHit;
+import dev.openbrain.platform.ai.AiInvalidOutputException;
 import dev.openbrain.platform.ai.AiUnavailableException;
 import dev.openbrain.platform.ai.ChatModelGateway;
 import dev.openbrain.platform.ai.ChatTurn;
@@ -132,6 +133,17 @@ class AiDriftAnalyzerTest {
             assertThat(verdict.finding()).as(json).isFalse();
             assertThat(verdict.evidenceRejected()).as(json).isTrue();
         }
+    }
+
+    @Test void invalidModelJsonIsDiscardedNotAnOutage() {
+        ChatModelGateway invalid = new JsonGateway("{}") {
+            @Override public <T> T structured(PromptRef prompt, Map<String, Object> vars, Class<T> type) {
+                throw new AiInvalidOutputException();
+            }
+        };
+        DriftVerdict verdict = analyzer(invalid).compare(change(ChangelogEntry.Category.ADDED, true), candidates());
+        assertThat(verdict.finding()).isFalse();
+        assertThat(verdict.evidenceRejected()).isTrue();
     }
 
     @Test void gatewayFailureIsReportedAsOutage() {
