@@ -51,7 +51,7 @@ public class CheckDocGap {
         boolean codeChanged = relevant.stream().anyMatch(path -> !isDocumentation(source, path));
         boolean docsChanged = relevant.stream().anyMatch(path -> isDocumentation(source, path));
         String fingerprint = codeChanged && !docsChanged
-                ? Fingerprint.ofDocGap(source.ref().id(), live.get().value()).value()
+                ? Fingerprint.ofDocGap(source.ref().id(), live.get()).value()
                 : null;
         findings.resolveDocGaps(source.ref().id(), fingerprint);
         if (fingerprint == null) return;

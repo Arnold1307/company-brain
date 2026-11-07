@@ -9,7 +9,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class EvidenceValidatorTest {
-    private static final String COMMIT = "abc";
+    private static final String COMMIT = "0123456789abcdef0123456789abcdef01234567";
     private final EvidenceValidator validator = new EvidenceValidator();
     private final SourceId project = new SourceId(1);
     private final SourceId vault = new SourceId(2);
@@ -56,7 +56,7 @@ class EvidenceValidatorTest {
     }
 
     @Test void quoteCommitMustMatchSnapshot() {
-        var verdict = contradiction(q(project, "14 Tage"), new Quote(vault, "note.md", RefKind.MAIN, "other", "30 days"));
+        var verdict = contradiction(q(project, "14 Tage"), new Quote(vault, "note.md", RefKind.MAIN, "1111111111111111111111111111111111111111", "30 days"));
         assertThat(validator.validate(verdict, sources("14 Tage", "30 days")).ok()).isFalse();
     }
 

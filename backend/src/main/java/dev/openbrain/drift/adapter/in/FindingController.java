@@ -28,7 +28,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/findings")
 class FindingController {
 
-    record StatusRequest(FindingStatus status, @Nullable String reason) {}
+    record StatusRequest(@Nullable FindingStatus status, @Nullable String reason) {}
 
     private final ListFindings listFindings;
     private final ChangeFindingStatus changeStatus;
@@ -65,17 +65,29 @@ class FindingController {
             @PathVariable long id,
             AccessScope scope,
             CurrentUser currentUser,
-            @RequestBody StatusRequest request) {
+            @RequestBody(required = false) @Nullable StatusRequest request) {
+        if (request == null || request.status() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Status ist erforderlich");
+        }
         try {
             changeStatus.change(new FindingId(id), scope, currentUser, request.status(), request.reason());
         } catch (ChangeFindingStatus.FindingNotFound e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        } catch (ChangeFindingStatus.ReasonRequired e) {
+        } catch (dev.openbrain.drift.domain.DriftFinding.ReasonRequired e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Grund ist erforderlich");
+        } catch (dev.openbrain.drift.domain.DriftFinding.InvalidTransition | IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
         }
     }
 
     private static <T extends Enum<T>> @Nullable T parse(@Nullable String value, Class<T> type) {
-        return value == null || value.isBlank() ? null : Enum.valueOf(type, value.trim().toUpperCase(Locale.ROOT));
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        try {
+            return Enum.valueOf(type, value.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ungültiger Parameterwert: " + value);
+        }
     }
 }

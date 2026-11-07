@@ -22,7 +22,7 @@ public final class EvidenceValidator {
             if (source == null || source.sections().stream().noneMatch(section -> containsNormalized(section, quote.text()))) {
                 return invalid("quote does not match source text");
             }
-            if (!source.commit().equals(quote.commit())) return invalid("quote commit does not match the source snapshot");
+            if (!source.commit().equals(quote.commit().value())) return invalid("quote commit does not match the source snapshot");
         }
         return switch (verdict.type()) {
             case WIDERSPRUCH -> contradiction(verdict.quotes(), sources);

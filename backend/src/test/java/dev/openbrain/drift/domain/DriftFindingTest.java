@@ -73,6 +73,51 @@ class DriftFindingTest {
     }
 
     @Test
+    void cannotTransitionFromAccepted() {
+        DriftFinding finding = finding();
+        finding.accept(USER, "bewusst zurueckgestellt");
+
+        assertThatThrownBy(() -> finding.startWork(USER))
+                .isInstanceOf(DriftFinding.InvalidTransition.class);
+        assertThatThrownBy(() -> finding.resolve(USER, "erledigt"))
+                .isInstanceOf(DriftFinding.InvalidTransition.class);
+        assertThatThrownBy(() -> finding.reopen(USER))
+                .isInstanceOf(DriftFinding.InvalidTransition.class);
+        assertThat(finding.status()).isEqualTo(AKZEPTIERT);
+    }
+
+    @Test
+    void userResolvesAndReopens() {
+        DriftFinding finding = finding();
+        finding.resolve(USER, "manuell behoben");
+
+        assertThat(finding.status()).isEqualTo(BEHOBEN);
+        assertThat(finding.history()).extracting(FindingStatusChange::to).containsExactly(BEHOBEN);
+
+        finding.reopen(USER);
+        assertThat(finding.status()).isEqualTo(OFFEN);
+        assertThat(finding.history()).extracting(FindingStatusChange::to).containsExactly(BEHOBEN, OFFEN);
+    }
+
+    @Test
+    void sameStatusTransitionIsNoOp() {
+        DriftFinding finding = finding();
+        finding.changeStatus(OFFEN, USER, null);
+
+        assertThat(finding.status()).isEqualTo(OFFEN);
+        assertThat(finding.history()).isEmpty();
+    }
+
+    @Test
+    void docGapFingerprintWithCommitShaMatchesString() {
+        dev.openbrain.catalog.CommitSha sha = new dev.openbrain.catalog.CommitSha("0123456789abcdef0123456789abcdef01234567");
+        Fingerprint fromSha = Fingerprint.ofDocGap(new SourceId(1), sha);
+        Fingerprint fromString = Fingerprint.ofDocGap(new SourceId(1), "0123456789abcdef0123456789abcdef01234567");
+
+        assertThat(fromSha).isEqualTo(fromString);
+    }
+
+    @Test
     void docGapFingerprintChangesWithLiveCommit() {
         Fingerprint first = Fingerprint.ofDocGap(new SourceId(1), "commit-1");
         Fingerprint second = Fingerprint.ofDocGap(new SourceId(1), "commit-2");
@@ -89,7 +134,7 @@ class DriftFindingTest {
                         dev.openbrain.drift.domain.FindingOrigin.NEU,
                         "title",
                         "text",
-                        List.of(new Quote(new SourceId(2), "README.md", dev.openbrain.catalog.RefKind.LIVE, "sha", "quote")),
+                        List.of(new Quote(new SourceId(2), "README.md", dev.openbrain.catalog.RefKind.LIVE, "0123456789abcdef0123456789abcdef01234567", "quote")),
                         null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Evidence source");

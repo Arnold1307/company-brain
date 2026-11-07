@@ -11,9 +11,15 @@ import org.jspecify.annotations.Nullable;
 /** Domain model for a finding and its auditable status transitions. */
 public final class DriftFinding {
 
-    public static final class ReasonRequired extends IllegalArgumentException {
+    public static class ReasonRequired extends IllegalArgumentException {
         public ReasonRequired() {
             super("A reason is required to accept a finding");
+        }
+    }
+
+    public static class InvalidTransition extends IllegalStateException {
+        public InvalidTransition(FindingStatus from, FindingStatus to) {
+            super("Cannot transition finding from " + from + " to " + to);
         }
     }
 
@@ -56,12 +62,27 @@ public final class DriftFinding {
         return new DriftFinding(type, sources, fingerprint, origin, stage, text, evidence);
     }
 
+    public static DriftFinding reconstitute(
+            FindingType type,
+            Set<SourceId> sources,
+            String origin,
+            String stage,
+            String text,
+            List<Evidence> evidence,
+            FindingStatus status) {
+        DriftFinding finding = new DriftFinding(type, sources, "", origin, stage, text, evidence);
+        finding.status = status;
+        return finding;
+    }
+
     public void startWork(UserId actor) {
-        if (status == FindingStatus.AKZEPTIERT) return;
+        if (status == FindingStatus.AKZEPTIERT) {
+            throw new InvalidTransition(status, FindingStatus.IN_BEARBEITUNG);
+        }
         transition(FindingStatus.IN_BEARBEITUNG, actor, null);
     }
 
-    public void accept(UserId actor, String reason) {
+    public void accept(UserId actor, @Nullable String reason) {
         if (reason == null || reason.isBlank()) throw new ReasonRequired();
         transition(FindingStatus.AKZEPTIERT, actor, reason.trim());
     }
@@ -74,6 +95,32 @@ public final class DriftFinding {
 
     public void seenAgain() {
         if (status == FindingStatus.BEHOBEN) transition(FindingStatus.OFFEN, null, null);
+    }
+
+    public void resolve(UserId actor, @Nullable String reason) {
+        if (status == FindingStatus.AKZEPTIERT) {
+            throw new InvalidTransition(status, FindingStatus.BEHOBEN);
+        }
+        transition(FindingStatus.BEHOBEN, actor, reason != null ? reason.trim() : null);
+    }
+
+    public void reopen(UserId actor) {
+        if (status == FindingStatus.AKZEPTIERT) {
+            throw new InvalidTransition(status, FindingStatus.OFFEN);
+        }
+        transition(FindingStatus.OFFEN, actor, null);
+    }
+
+    public void changeStatus(FindingStatus target, UserId actor, @Nullable String reason) {
+        if (status == target) {
+            return;
+        }
+        switch (target) {
+            case IN_BEARBEITUNG -> startWork(actor);
+            case AKZEPTIERT -> accept(actor, reason);
+            case BEHOBEN -> resolve(actor, reason);
+            case OFFEN -> reopen(actor);
+        }
     }
 
     private void transition(FindingStatus next, @Nullable UserId actor, @Nullable String reason) {

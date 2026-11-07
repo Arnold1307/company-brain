@@ -93,6 +93,56 @@ class FindingAccessIT extends SyncTestBase {
                 .satisfies(view -> assertThat(view.owners()).containsExactly("mweber"));
     }
 
+    @Test
+    void upsertReopensBehobenFinding() {
+        var id = upsert.upsert(finding(Set.of(shop), "drift-flapping"), USER);
+        changeStatus.change(id, scopeOf(shop), USER, FindingStatus.BEHOBEN, "fixed");
+
+        var findingView = list.findById(scopeOf(shop), id.value()).orElseThrow();
+        assertThat(findingView.status()).isEqualTo(FindingStatus.BEHOBEN);
+
+        var reUpsertedId = upsert.upsert(finding(Set.of(shop), "drift-flapping"), USER);
+        assertThat(reUpsertedId).isEqualTo(id);
+
+        var reopenedView = list.findById(scopeOf(shop), id.value()).orElseThrow();
+        assertThat(reopenedView.status()).isEqualTo(FindingStatus.OFFEN);
+        assertThat(reopenedView.history()).extracting(h -> h.to()).contains(FindingStatus.BEHOBEN, FindingStatus.OFFEN);
+        assertThat(reopenedView.history().getLast().reason()).isEqualTo("Wieder aufgetreten");
+    }
+
+    @Test
+    void upsertPreservesAkzeptiertFinding() {
+        var id = upsert.upsert(finding(Set.of(shop), "drift-accepted"), USER);
+        changeStatus.change(id, scopeOf(shop), USER, FindingStatus.AKZEPTIERT, "wont-fix");
+
+        var findingView = list.findById(scopeOf(shop), id.value()).orElseThrow();
+        assertThat(findingView.status()).isEqualTo(FindingStatus.AKZEPTIERT);
+
+        var reUpsertedId = upsert.upsert(finding(Set.of(shop), "drift-accepted"), USER);
+        assertThat(reUpsertedId).isEqualTo(id);
+
+        var stillAcceptedView = list.findById(scopeOf(shop), id.value()).orElseThrow();
+        assertThat(stillAcceptedView.status()).isEqualTo(FindingStatus.AKZEPTIERT);
+    }
+
+    @Test
+    void sameStatusPatchIsNoOpAndDoesNotThrow() {
+        var id = upsert.upsert(finding(Set.of(shop), "drift-same-status"), USER);
+        changeStatus.change(id, scopeOf(shop), USER, FindingStatus.OFFEN, null);
+
+        var findingView = list.findById(scopeOf(shop), id.value()).orElseThrow();
+        assertThat(findingView.status()).isEqualTo(FindingStatus.OFFEN);
+    }
+
+    @Test
+    void patchRejectsTransitionFromAkzeptiert() {
+        var id = upsert.upsert(finding(Set.of(shop), "drift-terminal"), USER);
+        changeStatus.change(id, scopeOf(shop), USER, FindingStatus.AKZEPTIERT, "akzeptiert");
+
+        assertThatThrownBy(() -> changeStatus.change(id, scopeOf(shop), USER, FindingStatus.IN_BEARBEITUNG, null))
+                .isInstanceOf(dev.openbrain.drift.domain.DriftFinding.InvalidTransition.class);
+    }
+
     private NewFinding finding(Set<SourceId> sources, String key) {
         return finding(sources, key, null);
     }
