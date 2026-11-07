@@ -4,6 +4,7 @@ import dev.openbrain.catalog.SourceId;
 import dev.openbrain.drift.application.FindingFilter;
 import dev.openbrain.drift.application.FindingView;
 import dev.openbrain.drift.application.NewFinding;
+import dev.openbrain.drift.domain.DriftFinding;
 import dev.openbrain.drift.domain.Evidence;
 import dev.openbrain.drift.domain.FindingId;
 import dev.openbrain.drift.domain.FindingOrigin;
@@ -18,9 +19,12 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -33,6 +37,8 @@ import tools.jackson.databind.json.JsonMapper;
 @Repository
 public class FindingJdbcRepository {
 
+    public record UpsertResult(FindingId id, boolean created, boolean reopened) {}
+
     private final JdbcClient jdbc;
     private final NamedParameterJdbcTemplate named;
     private final JsonMapper json;
@@ -44,20 +50,47 @@ public class FindingJdbcRepository {
     }
 
     public FindingId upsert(NewFinding finding, UserId actor) {
-        return upsert(finding, actor, true);
+        return upsertWithOutcome(finding, actor, true).id();
     }
 
     public FindingId upsertSystem(NewFinding finding) {
-        return upsert(finding, null, false);
+        return upsertWithOutcome(finding, null, false).id();
     }
 
-    private FindingId upsert(NewFinding finding, @Nullable UserId actor, boolean recordActor) {
+    public UpsertResult upsertWithOutcome(NewFinding finding, UserId actor) {
+        return upsertWithOutcome(finding, actor, true);
+    }
+
+    public UpsertResult upsertSystemWithOutcome(NewFinding finding) {
+        return upsertWithOutcome(finding, null, false);
+    }
+
+    private UpsertResult upsertWithOutcome(NewFinding finding, @Nullable UserId actor, boolean recordActor) {
         String evidence = writeEvidence(finding.evidence());
-        Optional<Long> inserted = jdbc.sql("""
-                        insert into drift_finding(type, source_ids, fingerprint, origin, title, text, evidence, change_id)
-                        values (:type, :sources, :fingerprint, :origin, :title, :text, cast(:evidence as jsonb), :change)
-                        on conflict (fingerprint) do nothing
-                        returning id
+        IntermediateResult result = jdbc.sql("""
+                        with existing as (
+                            select id, status from drift_finding where fingerprint = :fingerprint
+                        ), upserted as (
+                            insert into drift_finding(type, source_ids, fingerprint, origin, title, text, evidence, change_id)
+                            values (:type, :sources, :fingerprint, :origin, :title, :text, cast(:evidence as jsonb), :change)
+                            on conflict (fingerprint) do update set
+                                status = case
+                                    when drift_finding.type <> 'DOKU_NICHT_GEPFLEGT' and drift_finding.status = 'BEHOBEN' then 'OFFEN'
+                                    else drift_finding.status
+                                end,
+                                status_reason = case
+                                    when drift_finding.type <> 'DOKU_NICHT_GEPFLEGT' and drift_finding.status = 'BEHOBEN' then null
+                                    else drift_finding.status_reason
+                                end,
+                                updated_at = case
+                                    when drift_finding.type <> 'DOKU_NICHT_GEPFLEGT' and drift_finding.status = 'BEHOBEN' then now()
+                                    else drift_finding.updated_at
+                                end
+                            returning id, (xmax = 0) as created
+                        )
+                        select u.id, u.created, e.status as previous_status
+                        from upserted u
+                        left join existing e on true
                         """)
                 .param("type", finding.type().name())
                 .param("sources", new SqlArrayValue("bigint", finding.sources().stream().map(SourceId::value).toArray()))
@@ -67,16 +100,29 @@ public class FindingJdbcRepository {
                 .param("text", finding.text())
                 .param("evidence", evidence)
                 .param("change", finding.changeId())
-                .query(Long.class)
-                .optional();
-        Long requiredId = inserted.orElseGet(() -> jdbc.sql("select id from drift_finding where fingerprint = :fingerprint")
-                .param("fingerprint", finding.fingerprint().value()).query(Long.class).single());
-        if (inserted.isPresent()) jdbc.sql("insert into drift_finding_status_history(finding_id, to_status, actor_id) values (:id, 'OFFEN', :actor)")
-                .param("id", requiredId)
-                .param("actor", recordActor ? Objects.requireNonNull(actor).value() : null)
-                .update();
-        return new FindingId(requiredId);
+                .query((rs, rowNum) -> {
+                    long id = rs.getLong("id");
+                    boolean created = rs.getBoolean("created");
+                    String prevStatus = rs.getString("previous_status");
+                    boolean reopened = !created && "BEHOBEN".equals(prevStatus) && finding.type() != FindingType.DOKU_NICHT_GEPFLEGT;
+                    return new IntermediateResult(id, created, reopened);
+                })
+                .single();
+
+        if (result.created()) {
+            jdbc.sql("insert into drift_finding_status_history(finding_id, to_status, actor_id) values (:id, 'OFFEN', :actor)")
+                    .param("id", result.id())
+                    .param("actor", recordActor ? Objects.requireNonNull(actor).value() : null)
+                    .update();
+        } else if (result.reopened()) {
+            jdbc.sql("insert into drift_finding_status_history(finding_id, from_status, to_status, actor_id, reason) values (:id, 'BEHOBEN', 'OFFEN', null, 'Wieder aufgetreten')")
+                    .param("id", result.id())
+                    .update();
+        }
+        return new UpsertResult(new FindingId(result.id()), result.created(), result.reopened());
     }
+
+    private record IntermediateResult(long id, boolean created, boolean reopened) {}
 
     /** Resolves obsolete automatic documentation-gap findings, but keeps an accepted finding for its live commit. */
     public void resolveDocGaps(SourceId source, @Nullable String currentFingerprint) {
@@ -162,6 +208,26 @@ public class FindingJdbcRepository {
     public boolean changeStatus(FindingId id, AccessScope scope, FindingStatus status, UserId actor, @Nullable String reason) {
         List<Long> readable = scope.readable().stream().map(SourceId::value).toList();
         if (readable.isEmpty()) return false;
+        Optional<FindingView> optionalFinding = findById(scope, id.value());
+        if (optionalFinding.isEmpty()) {
+            return false;
+        }
+        FindingView current = optionalFinding.get();
+        if (current.status() == status) {
+            return true;
+        }
+
+        DriftFinding domain = DriftFinding.reconstitute(
+                current.type(),
+                current.sources(),
+                current.origin().name(),
+                current.stage(),
+                current.text(),
+                current.evidence(),
+                current.status());
+
+        domain.changeStatus(status, actor, reason);
+
         return Boolean.TRUE.equals(jdbc.sql("""
                         with candidate as (
                           select id, status from drift_finding
@@ -178,7 +244,7 @@ public class FindingJdbcRepository {
                         """)
                 .param("id", id.value())
                 .param("status", status.name())
-                .param("reason", reason)
+                .param("reason", reason != null ? reason.trim() : null)
                 .param("actor", actor.value())
                 .param("readable", new SqlArrayValue("bigint", readable.toArray()))
                 .query(Boolean.class)
@@ -224,7 +290,101 @@ public class FindingJdbcRepository {
         }
         sql.append(" order by case when exists (select 1 from change_entry c where c.id = f.change_id and c.stage = 'NOT_LIVE') "
                 + "then 0 else 1 end, f.created_at desc, f.id desc limit 500");
-        return named.query(sql.toString(), params, (rs, row) -> mapFinding(rs));
+
+        List<RawFinding> rawList = named.query(sql.toString(), params, (rs, row) -> mapRawFinding(rs));
+        if (rawList.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> ids = rawList.stream().map(r -> r.id().value()).toList();
+        Map<FindingId, List<FindingStatusChange>> historyByFinding = loadHistoryForFindings(ids);
+        Map<FindingId, List<String>> ownersByFinding = loadOwnersForFindings(ids);
+
+        return rawList.stream()
+                .map(raw -> new FindingView(
+                        raw.id(),
+                        raw.type(),
+                        raw.sources(),
+                        raw.origin(),
+                        raw.status(),
+                        raw.stage(),
+                        raw.title(),
+                        raw.text(),
+                        raw.evidence(),
+                        historyByFinding.getOrDefault(raw.id(), List.of()),
+                        raw.createdAt(),
+                        ownersByFinding.getOrDefault(raw.id(), List.of())))
+                .toList();
+    }
+
+    private record RawFinding(
+            FindingId id,
+            FindingType type,
+            Set<SourceId> sources,
+            FindingOrigin origin,
+            FindingStatus status,
+            String stage,
+            String title,
+            String text,
+            List<Evidence> evidence,
+            Instant createdAt) {}
+
+    private RawFinding mapRawFinding(ResultSet rs) throws SQLException {
+        Long[] ids = (Long[]) rs.getArray("source_ids").getArray();
+        List<SourceId> sources = Arrays.stream(ids).map(SourceId::new).toList();
+        FindingId id = new FindingId(rs.getLong("id"));
+        return new RawFinding(
+                id,
+                FindingType.valueOf(rs.getString("type")),
+                java.util.Set.copyOf(sources),
+                FindingOrigin.valueOf(rs.getString("origin")),
+                FindingStatus.valueOf(rs.getString("status")),
+                rs.getString("stage"),
+                rs.getString("title"),
+                rs.getString("text"),
+                readEvidence(rs.getString("evidence")),
+                rs.getTimestamp("created_at").toInstant());
+    }
+
+    private Map<FindingId, List<FindingStatusChange>> loadHistoryForFindings(List<Long> findingIds) {
+        if (findingIds.isEmpty()) return Map.of();
+        MapSqlParameterSource params = new MapSqlParameterSource("ids", new SqlArrayValue("bigint", findingIds.toArray()));
+        Map<FindingId, List<FindingStatusChange>> result = new LinkedHashMap<>();
+        named.query("""
+                select finding_id, from_status, to_status, actor_id, reason, changed_at
+                from drift_finding_status_history
+                where finding_id = any(:ids)
+                order by id
+                """, params, rs -> {
+            FindingId id = new FindingId(rs.getLong("finding_id"));
+            FindingStatusChange change = new FindingStatusChange(
+                    rs.getString("from_status") == null ? null : FindingStatus.valueOf(rs.getString("from_status")),
+                    FindingStatus.valueOf(rs.getString("to_status")),
+                    rs.getObject("actor_id", Long.class) == null ? null : new UserId(rs.getLong("actor_id")),
+                    rs.getTimestamp("changed_at").toInstant(),
+                    rs.getString("reason"));
+            result.computeIfAbsent(id, k -> new ArrayList<>()).add(change);
+        });
+        return result;
+    }
+
+    private Map<FindingId, List<String>> loadOwnersForFindings(List<Long> findingIds) {
+        if (findingIds.isEmpty()) return Map.of();
+        MapSqlParameterSource params = new MapSqlParameterSource("ids", new SqlArrayValue("bigint", findingIds.toArray()));
+        Map<FindingId, List<String>> result = new LinkedHashMap<>();
+        named.query("""
+                select finding_id, owner
+                from finding_owner
+                where finding_id = any(:ids)
+                order by finding_id, lower(owner), owner
+                """, params, rs -> {
+            FindingId id = new FindingId(rs.getLong("finding_id"));
+            String owner = rs.getString("owner");
+            if (owner != null) {
+                result.computeIfAbsent(id, k -> new ArrayList<>()).add(owner);
+            }
+        });
+        return result;
     }
 
     private FindingView mapFinding(ResultSet rs) throws SQLException {
@@ -276,7 +436,7 @@ public class FindingJdbcRepository {
         for (Evidence item : evidence) {
             if (item instanceof dev.openbrain.drift.domain.Quote quote) {
                 data.add(java.util.Map.of("kind", "QUOTE", "source", quote.source().value(), "path", quote.path(),
-                        "ref", quote.ref().name(), "commit", quote.commit(), "text", quote.text()));
+                        "ref", quote.ref().name(), "commit", quote.commit().value(), "text", quote.text()));
             } else if (item instanceof dev.openbrain.drift.domain.SearchedArea area) {
                 data.add(java.util.Map.of("kind", "SEARCHED_AREA", "source", area.source().value(), "paths", area.paths(),
                         "rejectedCandidates", area.rejectedCandidates()));

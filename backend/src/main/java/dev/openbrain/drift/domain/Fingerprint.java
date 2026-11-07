@@ -1,5 +1,6 @@
 package dev.openbrain.drift.domain;
 
+import dev.openbrain.catalog.CommitSha;
 import dev.openbrain.catalog.SourceId;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -17,6 +18,10 @@ public record Fingerprint(String value) {
                 .collect(Collectors.joining(","));
         String quotePart = quotes.stream().map(Fingerprint::normalize).sorted().collect(Collectors.joining("\n"));
         return hash(type.name() + "\n" + sourcePart + "\n" + quotePart);
+    }
+
+    public static Fingerprint ofDocGap(SourceId source, CommitSha liveCommit) {
+        return ofDocGap(source, liveCommit.value());
     }
 
     public static Fingerprint ofDocGap(SourceId source, String liveCommit) {

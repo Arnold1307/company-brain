@@ -13,7 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ChangeFindingStatus {
 
     public static final class FindingNotFound extends RuntimeException {}
-    public static final class ReasonRequired extends IllegalArgumentException {}
+    public static class ReasonRequired extends dev.openbrain.drift.domain.DriftFinding.ReasonRequired {}
 
     private final FindingJdbcRepository repository;
 
@@ -23,7 +23,14 @@ public class ChangeFindingStatus {
 
     @Transactional
     public void change(FindingId id, AccessScope scope, CurrentUser actor, FindingStatus status, @Nullable String reason) {
-        if (status == FindingStatus.AKZEPTIERT && (reason == null || reason.isBlank())) throw new ReasonRequired();
-        if (!repository.changeStatus(id, scope, status, actor.id(), reason)) throw new FindingNotFound();
+        if (status == null) {
+            throw new IllegalArgumentException("Status ist erforderlich");
+        }
+        if (status == FindingStatus.AKZEPTIERT && (reason == null || reason.isBlank())) {
+            throw new ReasonRequired();
+        }
+        if (!repository.changeStatus(id, scope, status, actor.id(), reason)) {
+            throw new FindingNotFound();
+        }
     }
 }
