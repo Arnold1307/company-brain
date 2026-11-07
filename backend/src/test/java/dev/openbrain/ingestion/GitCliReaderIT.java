@@ -134,8 +134,9 @@ class GitCliReaderIT {
         repo.commit("README.md", "a");
         readDocs();
         assertThat(process.recordedArgs()).isNotEmpty().noneMatch(a -> a.contains(TOKEN));
-        assertThat(process.run(cloneDir(), Optional.empty(), List.of("config", "--get", "remote.origin.url"), Map.of()))
-                .doesNotContain(TOKEN);
+        assertThat(process.readLocalConfig(cloneDir())).noneMatch(entry -> entry.value().contains(TOKEN));
+        assertThatThrownBy(() -> process.run(cloneDir(), Optional.empty(), List.of("config", "--unset", "remote.origin.url"), Map.of()))
+                .isInstanceOf(IllegalArgumentException.class);
         assertThat(Files.readString(cloneDir().resolve(".git/config"))).doesNotContain(TOKEN);
     }
 

@@ -2,20 +2,21 @@ package dev.openbrain.proposals.adapter.out;
 
 import dev.openbrain.catalog.Catalog;
 import dev.openbrain.catalog.CommitSha;
-import dev.openbrain.catalog.SourceRef;
-import dev.openbrain.proposals.GitIdentity;
-import dev.openbrain.proposals.ProposalCommit;
-import dev.openbrain.proposals.VaultProposalPublisher;
 import dev.openbrain.platform.GitProcess;
+import dev.openbrain.proposals.ProposalCommit;
+import dev.openbrain.proposals.ProposalPathRules;
+import dev.openbrain.proposals.application.port.VaultProposalPublisher;
+import dev.openbrain.proposals.application.port.VaultUnavailableException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -24,9 +25,13 @@ import org.springframework.stereotype.Component;
 @Component
 public class GitVaultProposalPublisher implements VaultProposalPublisher {
     private static final Pattern BRANCH = Pattern.compile("open-brain/[a-z0-9][a-z0-9._-]{0,39}/[a-z0-9][a-z0-9._-]{0,79}");
+    private static final Pattern OWNER = Pattern.compile("[a-z0-9][a-z0-9._-]{0,39}");
     private static final Pattern PATH = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._/-]{0,239}");
     private static final Pattern EMAIL = Pattern.compile("[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
     private static final Pattern TRAILER = Pattern.compile("[a-z][a-z0-9-]{0,30}/[A-Za-z0-9._-]{1,100}");
+    private static final Pattern PUSH_URL_KEY = Pattern.compile("remote\\..+\\.pushurl", Pattern.CASE_INSENSITIVE);
+    private static final Pattern REWRITE_KEY = Pattern.compile("url\\..+\\.(push)?insteadof", Pattern.CASE_INSENSITIVE);
+    private static final int MAX_REASON = 300;
 
     private final Path clone;
     private final Path worktrees;
@@ -62,11 +67,10 @@ public class GitVaultProposalPublisher implements VaultProposalPublisher {
         validate(proposal);
         verifyRemote();
         String branch = proposal.branch();
-        if (!git.run(clone, java.util.Optional.empty(),
-                List.of("ls-remote", "--heads", "origin", "refs/heads/" + branch), Map.of()).isBlank()) {
+        if (!remoteRef(proposal.pat(), branch).isBlank()) {
             return new BranchExists(branch);
         }
-        String actualBase = remoteHead(mainBranch);
+        String actualBase = remoteBaseHead(proposal.pat());
         if (!actualBase.equals(proposal.baseCommit().value())) {
             return new BaseChanged(proposal.baseCommit(), actualBase);
         }
@@ -75,36 +79,41 @@ public class GitVaultProposalPublisher implements VaultProposalPublisher {
         boolean added = false;
         try {
             Files.createDirectories(worktrees);
-            write(List.of("worktree", "add", "--detach", worktree.toString(), proposal.baseCommit().value()));
+            write(clone, List.of("worktree", "add", "--detach", worktree.toString(), proposal.baseCommit().value()));
             added = true;
             writeFile(worktree, proposal.path(), proposal.newContent());
-            writeIn(worktree, List.of("add", "--", proposal.path()));
-            String staged = git.run(worktree, java.util.Optional.empty(),
+            write(worktree, List.of("add", "--", proposal.path()));
+            String staged = git.run(worktree, Optional.empty(),
                     List.of("diff", "--cached", "--name-only", "--"), Map.of()).strip();
             if (!staged.equals(proposal.path())) {
                 throw new IllegalStateException("proposal worktree contains changes outside the requested path");
             }
             String message = proposal.title() + "\n\nOpen-Brain-Origin: " + proposal.originTrailer();
-            writeIn(worktree, List.of("commit", "--no-gpg-sign", "--author=" + proposal.author().name() + " <"
+            write(worktree, List.of("commit", "--no-gpg-sign", "--author=" + proposal.author().name() + " <"
                     + proposal.author().email() + ">", "-m", message));
-            String commit = git.run(worktree, java.util.Optional.empty(), List.of("rev-parse", "HEAD"), Map.of()).strip();
+            String commit = git.run(worktree, Optional.empty(), List.of("rev-parse", "HEAD"), Map.of()).strip();
 
             // Recheck both protected conditions immediately before the only network write.
-            if (!remoteHead(mainBranch).equals(proposal.baseCommit().value())) {
-                return new BaseChanged(proposal.baseCommit(), remoteHead(mainBranch));
+            String headNow = remoteBaseHead(proposal.pat());
+            if (!headNow.equals(proposal.baseCommit().value())) {
+                return new BaseChanged(proposal.baseCommit(), headNow);
             }
-            if (!git.run(clone, java.util.Optional.empty(),
-                    List.of("ls-remote", "--heads", "origin", "refs/heads/" + branch), Map.of()).isBlank()) {
+            if (!remoteRef(proposal.pat(), branch).isBlank()) {
                 return new BranchExists(branch);
             }
             try {
-                git.runWrite(worktree, proposal.pat(), List.of("push", "origin", "HEAD:refs/heads/" + branch), mrOptions(proposal));
-            } catch (GitProcess.GitFailedException e) {
-                return new PushDenied(branch);
+                // An explicit URL, not the remote name: no pushurl or insteadOf can change where the token goes.
+                git.runWrite(worktree, proposal.pat(),
+                        List.of("push", expectedRemote, "HEAD:refs/heads/" + branch), mrOptions(proposal));
+            } catch (GitProcess.GitRejectedException e) {
+                return new PushDenied(branch, truncate(e.getMessage()));
             }
             return new Published(branch, new CommitSha(commit));
         } catch (IOException e) {
             throw new IllegalStateException("could not prepare isolated proposal worktree", e);
+        } catch (GitProcess.GitFailedException e) {
+            // timeouts, interrupted or unrunnable git: the Vault could not be written, which is not a refusal
+            throw new VaultUnavailableException();
         } finally {
             if (added) {
                 try {
@@ -116,30 +125,58 @@ public class GitVaultProposalPublisher implements VaultProposalPublisher {
         }
     }
 
+    /**
+     * The clone must fetch and push only to the configured Vault project. A second origin URL, a push URL or a URL rewrite
+     * rule could send the token elsewhere, so each is refused. Only key names appear in messages, never values.
+     */
     private void verifyRemote() {
-        String origin = git.run(clone, java.util.Optional.empty(), List.of("config", "--get", "remote.origin.url"), Map.of()).strip();
-        if (!origin.equals(expectedRemote)) {
+        List<GitProcess.ConfigEntry> config = readConfig();
+        List<String> origins = config.stream()
+                .filter(e -> e.key().equalsIgnoreCase("remote.origin.url"))
+                .map(GitProcess.ConfigEntry::value)
+                .toList();
+        if (origins.size() != 1 || !origins.getFirst().equals(expectedRemote)) {
             throw new WrongRemoteException("Vault clone origin does not match configured Vault project");
+        }
+        if (config.stream().anyMatch(e -> PUSH_URL_KEY.matcher(e.key()).matches())) {
+            throw new WrongRemoteException("Vault clone sets a push URL; remove the remote pushurl setting");
+        }
+        if (config.stream().anyMatch(e -> REWRITE_KEY.matcher(e.key()).matches())) {
+            throw new WrongRemoteException("Vault clone rewrites URLs; remove the insteadOf setting");
         }
     }
 
-    private String remoteHead(String branch) {
-        String result = git.run(clone, java.util.Optional.empty(),
-                List.of("ls-remote", "--heads", "origin", "refs/heads/" + branch), Map.of()).strip();
-        if (result.isBlank()) throw new IllegalStateException("configured Vault base branch is missing");
+    private List<GitProcess.ConfigEntry> readConfig() {
+        try {
+            return git.readLocalConfig(clone);
+        } catch (GitProcess.GitFailedException e) {
+            throw new VaultUnavailableException();
+        }
+    }
+
+    /** The commit a ref points to on the Vault remote, or blank. Runs with the token, because the remote may require it. */
+    private String remoteRef(String pat, String branch) {
+        return lsRemote(pat, "refs/heads/" + branch);
+    }
+
+    private String remoteBaseHead(String pat) {
+        String result = lsRemote(pat, "refs/heads/" + mainBranch);
+        if (result.isBlank()) {
+            throw new IllegalStateException("configured Vault base branch is missing");
+        }
         return result.split("\\s+", 2)[0];
     }
 
-    private void write(List<String> args) {
-        git.runWrite(clone, "", args, Map.of());
+    private String lsRemote(String pat, String ref) {
+        try {
+            return git.run(clone, Optional.of(pat), List.of("ls-remote", "--heads", expectedRemote, ref), Map.of()).strip();
+        } catch (GitProcess.GitFailedException e) {
+            throw new VaultUnavailableException();
+        }
     }
 
-    private void writeIn(Path dir, List<String> args) {
+    private void write(Path dir, List<String> args) {
         git.runWrite(dir, "", args, Map.of());
-    }
-
-    private void writeIn(Path dir, List<String> args, Map<String, String> options) {
-        git.runWrite(dir, "", args, options);
     }
 
     private void writeFile(Path worktree, String path, String content) throws IOException {
@@ -157,14 +194,23 @@ public class GitVaultProposalPublisher implements VaultProposalPublisher {
 
     private void validate(ProposalCommit p) {
         if (p.pat() == null || p.pat().isBlank()) throw new IllegalArgumentException("PAT is required");
-        if (!BRANCH.matcher(p.branch()).matches() || p.branch().contains("..") || p.branch().endsWith(".lock")) {
-            throw new IllegalArgumentException("proposal branch must be under open-brain/<user>/<slug>");
+        if (p.ownerUsername() == null || !OWNER.matcher(p.ownerUsername()).matches()) {
+            throw new IllegalArgumentException("invalid requesting GitLab username");
+        }
+        // The namespace comes from the authenticated requester, so one user cannot push into another user's branches.
+        if (!BRANCH.matcher(p.branch()).matches() || p.branch().contains("..") || p.branch().endsWith(".lock")
+                || !p.branch().startsWith("open-brain/" + p.ownerUsername() + "/")) {
+            throw new IllegalArgumentException("proposal branch must be under open-brain/<requesting user>/<slug>");
         }
         if (!PATH.matcher(p.path()).matches() || p.path().contains("\\") || p.path().contains("//")
                 || p.path().split("/").length < 2 || p.path().split("/")[0].equals(".git")
                 || !p.path().startsWith(proposalFolder) || List.of(p.path().split("/")).contains("..")
                 || List.of(p.path().split("/")).contains(".")) {
             throw new IllegalArgumentException("proposal path must be a safe file under the configured proposal folder");
+        }
+        ProposalPathRules.Result rules = ProposalPathRules.check(p.path());
+        if (!rules.allowed()) {
+            throw new IllegalArgumentException("proposal path is not allowed: " + rules.reason());
         }
         if (!p.author().name().matches("[^\\r\\n<>]{1,100}") || !EMAIL.matcher(p.author().email()).matches()) {
             throw new IllegalArgumentException("invalid commit author");
@@ -182,6 +228,13 @@ public class GitVaultProposalPublisher implements VaultProposalPublisher {
                 "merge_request.target", mainBranch,
                 "merge_request.title", p.title(),
                 "merge_request.description", p.description().replace("\r\n", "\n").replace("\n", "\\n"));
+    }
+
+    private static String truncate(@Nullable String text) {
+        if (text == null) {
+            return "";
+        }
+        return text.length() <= MAX_REASON ? text : text.substring(0, MAX_REASON);
     }
 
     private static String normalizeFolder(String value) {

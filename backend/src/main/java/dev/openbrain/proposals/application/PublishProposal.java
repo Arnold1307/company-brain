@@ -14,16 +14,20 @@ import dev.openbrain.proposals.application.port.ProposalRepository;
 import dev.openbrain.platform.SecretScanner;
 import dev.openbrain.proposals.GitIdentity;
 import dev.openbrain.proposals.ProposalCommit;
-import dev.openbrain.proposals.VaultProposalPublisher;
+import dev.openbrain.proposals.application.port.VaultProposalPublisher;
 import java.text.Normalizer;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Locale;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /** Checks scope and write rights before handling submitted content or asking the publisher to write. */
 public final class PublishProposal {
+    private static final Logger LOG = LoggerFactory.getLogger(PublishProposal.class);
+
     public record Request(String title, String content, @Nullable String path, CommitSha baseCommit, @Nullable String origin) {}
     public record Receipt(long id, String branch, String path, String commit) {}
 
@@ -72,10 +76,12 @@ public final class PublishProposal {
             isNew = true;
         }
         String content = isNew ? frontmatter(request.title(), request.content()) : preserveNewlines(request.content());
-        String branch = "open-brain/" + identity.username().toLowerCase(Locale.ROOT) + "/" + slug + "-" + shortId;
+        // The namespace is the requester's own GitLab username from the vault identity, never a value from the request.
+        String owner = identity.username().toLowerCase(Locale.ROOT);
+        String branch = "open-brain/" + owner + "/" + slug + "-" + shortId;
         String origin = request.origin() == null ? "" : request.origin();
         var result = publisher.publish(new ProposalCommit(pats.patOf(user.id()),
-                new GitIdentity(user.name(), user.email()), branch, path, content, request.baseCommit(),
+                new GitIdentity(user.name(), user.email()), owner, branch, path, content, request.baseCommit(),
                 request.title(), "Vorschlag aus Open Brain", originTrailer(origin, user.id().value())));
         if (result instanceof VaultProposalPublisher.Published p) {
             var saved = proposals.save(user.id(), path, p.branch(), request.baseCommit(), p.commit(),
@@ -84,6 +90,10 @@ public final class PublishProposal {
         }
         if (result instanceof VaultProposalPublisher.BaseChanged) throw new ProposalFailure(ProposalFailure.Code.BASE_CHANGED);
         if (result instanceof VaultProposalPublisher.BranchExists) throw new ProposalFailure(ProposalFailure.Code.BRANCH_EXISTS);
+        if (result instanceof VaultProposalPublisher.PushDenied denied) {
+            // The reason is git's scrubbed message; it is logged for operators and never returned to the browser.
+            LOG.warn("Vault refused proposal branch {}: {}", denied.branch(), denied.reason());
+        }
         throw new ProposalFailure(ProposalFailure.Code.PUSH_DENIED);
     }
 
