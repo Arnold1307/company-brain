@@ -40,6 +40,16 @@ class IngestionConfig {
     private static final Logger LOG = LoggerFactory.getLogger(IngestionConfig.class);
 
     @Bean
+    @org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
+    dev.openbrain.ingestion.application.port.RemoteUrlResolver remoteUrlResolver(CatalogHolder catalogHolder) {
+        return ref -> {
+            String base = catalogHolder.require().gitlab().baseUrl();
+            String clean = base.endsWith("/") ? base.substring(0, base.length() - 1) : base;
+            return clean + "/" + ref.project() + ".git";
+        };
+    }
+
+    @Bean
     SyncSource syncSource(
             CatalogHolder catalogHolder,
             GitRepositoryReader reader,
