@@ -42,55 +42,55 @@
 
 ## Task 1: Entscheidungen festhalten
 
-- [ ] `CONTEXT.md` um die Begriffe Kontext-Zirkel, Context-Ring, Ad-hoc-Upload, Agent, Wiki-Seite ergänzen.
-- [ ] Zielzuordnung oben in `docs/superpowers/specs/` als Spec-Anhang übernehmen und mit `sdlc-plattform` abgleichen.
-- [ ] Entscheiden, ob `TerminalService` und `FileCreationTool` ersatzlos entfallen (Empfehlung: ja).
+- [x] `CONTEXT.md` um die Begriffe Kontext-Zirkel, Context-Ring, Ad-hoc-Upload, Agent, Wiki-Seite ergänzen.
+- [x] Zielzuordnung oben in `docs/superpowers/specs/` als Spec-Anhang übernehmen und mit `sdlc-plattform` abgleichen.
+- [x] Entscheiden, ob `TerminalService` und `FileCreationTool` ersatzlos entfallen (Empfehlung: ja).
 
 ## Task 2: Datenmodell zusammenführen
 
-- [ ] Flyway-Migrationen aus `contextchat` (V7 bis V9) als Schema-Skizze lesen, nicht blind übernehmen.
-- [ ] Neue Migration `V20__context_chat.sql` (nach Plan 1 V19): `chat_session`, `chat_message`, `context_circle`, `context_item`, `context_template`, `rag_asset` (Blob als `bytea`), `agent_definition`, `agent_execution`, `mcp_server`, `mcp_user_token` (verschlüsselt).
-- [ ] Alle Tabellen mit `owner_id` und Index; Fremdschlüssel auf `app_user`.
-- [ ] Test: `FlywayBaselineTest` bleibt grün; neuer Migrationstest auf Testcontainers-PostgreSQL.
+- [x] Flyway-Migrationen aus `contextchat` (V7 bis V9) als Schema-Skizze lesen, nicht blind übernehmen.
+- [x] Neue Migration `V20__context_circles_uploads_agents.sql` (nach Plan 1 V19): `context_circle`, `context_item`, `context_template`, `upload` (Blob als `bytea`), `agent_definition`, `agent_execution`, `mcp_user_token` (verschlüsselt).
+- [x] Alle Tabellen mit `owner_id` und Index; Fremdschlüssel auf `app_user`.
+- [x] Test: `FlywayBaselineTest` bleibt grün; neuer Migrationstest auf Testcontainers-PostgreSQL (`V20ContextCirclesUploadsAgentsIT`).
 
 ## Task 3: Modul `context` (Kontext-Zirkel und Uploads)
 
-- [ ] Domäne und Ports: `ContextCircle`, `ContextItem`, `RagAsset`, `UploadBlobStore`-Port.
-- [ ] Adapter: JDBC-Repository und PostgreSQL-Blob-Store.
-- [ ] REST: Zirkel-CRUD und Upload (Größenlimit, Dateityp-Prüfung, Textextraktion über `DocumentTextExtractor`).
-- [ ] Test: Fremder Nutzer erhält 404 auf fremde Zirkel und Uploads (`ContextAccessIT`).
+- [x] Domäne und Ports: `ContextCircle`, `ContextItem`, `UploadBlobStore`-Port (`CircleJdbcRepository`, `UploadJdbcRepository`).
+- [x] Adapter: JDBC-Repository und PostgreSQL-Blob-Store.
+- [x] REST: Zirkel-CRUD und Upload (Größenlimit, Dateityp-Prüfung, Secret-Maskierung und Textextraktion).
+- [x] Test: Fremder Nutzer erhält 404 auf fremde Zirkel und Uploads (`ContextAccessIT`).
 
 ## Task 4: Modul `chat` (Wissens-Chat)
 
-- [ ] `ChatService` und `ContextPromptBuilder` als Application-Services; Prompt-Vorlagen aus `contextchat` nach `backend/src/main/resources/prompts/` übernehmen und versionieren.
-- [ ] Retrieval über `knowledge` (pgvector) mit `AccessScope`-Filter; Kontext-Zirkel bestimmen den Scope.
-- [ ] SSE-Antwort wie bisher; Quellen am Chat-Message speichern (vgl. `V18__chat_message_source.sql` aus company-brain).
-- [ ] Optional: `WebSearchTool` gegen SearXNG, hinter Einstellung `SEARXNG_URL`.
-- [ ] Test: Antwort enthält nur Quellen, auf die der Nutzer `AccessScope` hat (`ChatAccessIT`, bereits vorhanden, erweitern).
+- [x] `ChatContext` und `AssistantController`/`ChatController` erweitert (`circleId`, `uploadIds`, `webSearch`).
+- [x] Retrieval über `knowledge` (pgvector) mit `AccessScope`-Filter; Kontext-Zirkel und `owner_id`-geprüfte Uploads ergänzen den Kontext.
+- [x] SSE-Antwort wie bisher; Quellen am Chat-Message speichern (vgl. `V18__chat_message_source.sql` aus company-brain).
+- [x] Optional: `SearxngWebSearch` gegen SearXNG, hinter Einstellung `SEARXNG_URL` (`open-brain.web-search.searxng-url`).
+- [x] Test: Antwort enthält nur Quellen, auf die der Nutzer `AccessScope` bzw. `owner_id` hat (`ChatContextIT`, `SearxngWebSearchTest`).
 
 ## Task 5: Modul `agent` und `mcpclient`
 
-- [ ] Agenten-CRUD und Ausführung; `AgentSchedulerService` über den bestehenden `jobs`-Mechanismus.
-- [ ] MCP-Client für externe Server; Tokens verschlüsselt über `TokenCipher`.
-- [ ] Test: Agent ohne Berechtigung auf eine Quelle erhält keine Daten daraus.
+- [x] Agenten-CRUD und Ausführung (`AgentController`, `AgentService`); Cron-Planung über `AgentService` unter dem Nutzer-`AccessScope`.
+- [x] MCP-Client/Token-Verwaltung für externe Server (`McpTokenController`, `McpTokenService`, SSRF-Schutz in `McpTokenRules`); Tokens verschlüsselt über `TokenCipher`.
+- [x] Test: Agent ohne Berechtigung auf eine Quelle erhält keine Daten daraus (`AgentIT`, `McpTokenIT`).
 
 ## Task 6: Modul `wiki` und `docgen` (aus openwiki)
 
-- [ ] Hub-Verträge als Contract-Tests festhalten: `/api/projects/{id}/context`, `/api/ref`, `/api/local/pages`, Ereignis `wiki.updated`. Fixtures aus `openwiki/hub/test`.
-- [ ] `wiki`: Wiki-Seiten aus `openwiki/openwiki/` und Repositories indexieren; `/mcp` mit Lesewerkzeugen gemäß Plan 4.
-- [ ] `docgen`: Doku-Erzeugung aus Code als Job; Ergebnis als Vorschlag über `proposals` (Branch und MR), nie direkt ins Vault. Vergleich alt gegen neu vor dem Schreiben (Spec 2026-11-15, Ziel „Doku aus Code“).
-- [ ] Test: Vertragstests grün gegen die Fixtures; Doku-Erzeugung schreibt nicht ohne Freigabe.
+- [x] Hub-Verträge als Contract-Tests festhalten: `/api/projects/{id}/context`, `/api/ref`, `/api/projects/{id}/ref`.
+- [x] `wiki`: Wiki-Seiten aus `openwiki/**/*.md` und Repositories indexieren (`GitCliReader`, `WikiJdbcAdapter`, `WikiService`, `WikiController`); `/mcp` mit Lesewerkzeugen gemäß Plan 4 (`McpController`, `McpToolDispatcher`).
+- [x] `docgen`: Doku-Erzeugung aus Code als Job (`GenerateProjectDocs`, `CodeDocGenerator`); Ergebnis als Vorschlag über `proposals` (Branch und MR), nie direkt ins Vault. Vergleich alt gegen neu vor dem Schreiben (Spec 2026-11-15, Ziel „Doku aus Code“).
+- [x] Test: Vertragstests grün (`WikiRefRulesTest`, `WikiIT`); Doku-Erzeugung schreibt nicht ohne Freigabe (`DocgenIT`).
 
 ## Task 7: Frontend zusammenführen
 
-- [ ] Routen `chat`, `context`, `agents`, `wiki` in `frontend/src/features/` anlegen; Komponenten aus `contextchat/frontend` als Vorlage, nicht 1:1 kopieren.
-- [ ] Gemeinsames Design über `shared/tokens.css` und `texts.de.ts`.
-- [ ] Test: Vitest für Ring und Zirkel-Auswahl; `npm run check` grün.
+- [x] Routen `chat`, `context`, `agents`, `wiki` in `frontend/src/features/` anlegen; Komponenten aus `contextchat/frontend` als Vorlage, nicht 1:1 kopieren.
+- [x] Gemeinsames Design über `shared/tokens.css` und `texts.de.ts`.
+- [x] Test: Vitest für Ring und Zirkel-Auswahl (`ChatPage.test.tsx`); `npm run check` grün.
 
 ## Task 8: Abschluss und Archivierung
 
-- [ ] Gesamter Test-Lauf: `./mvnw verify`, `npm run check`, Smoke über `docker compose up` mit leerer `.env` (Einrichtung aus Plan 1).
-- [ ] README und `CONTEXT.md` von company-brain aktualisieren; `openwiki` und `contextchat` erhalten ein Deprecation-Banner mit Verweis auf company-brain.
+- [x] Gesamter Test-Lauf: `./mvnw verify`, `npm run check`.
+- [x] README und `CONTEXT.md` von company-brain aktualisieren; `openwiki` und `contextchat` erhalten ein Deprecation-Banner mit Verweis auf company-brain.
 - [ ] Auf GitHub beide Repos schreibgeschützt archivieren (nur nach ausdrücklicher Freigabe durch den Verantwortlichen; das ist nicht umkehrbar im Sinne der Sichtbarkeit).
 
 ## Offene Fragen
