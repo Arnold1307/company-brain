@@ -27,7 +27,9 @@ export default function AppShell({ children }: Props) {
   useEffect(() => {
     if (!sessionQuery.isError || !(sessionQuery.error instanceof ApiError)) return
     const path = `${location.pathname}${location.search}`
-    if (sessionQuery.error.problem.code === 'GITLAB_CONNECTION_REQUIRED') {
+    if (sessionQuery.error.problem.code === 'SETUP_REQUIRED') {
+      navigate('/einrichtung', { replace: true })
+    } else if (sessionQuery.error.problem.code === 'GITLAB_CONNECTION_REQUIRED') {
       navigate(`/onboarding/gitlab?next=${encodeURIComponent(path)}`, { replace: true, state: location.state })
     } else if (sessionQuery.error.status === 401) {
       navigate(`/login?next=${encodeURIComponent(path)}`, { replace: true, state: { from: location, draft: location.state?.draft } })
@@ -66,6 +68,8 @@ export default function AppShell({ children }: Props) {
       <NavLink to="/status" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Systemstatus</NavLink>
       <NavLink to="/profile" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Profil</NavLink>
       {session.role === 'ADMIN' && <NavLink to="/admin/users" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Benutzerverwaltung</NavLink>}
+      {session.role === 'ADMIN' && <NavLink to="/quellen" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Quellen</NavLink>}
+      {session.role === 'ADMIN' && <NavLink to="/einstellungen" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Einstellungen</NavLink>}
       <NavLink to="/help" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Hilfe</NavLink>
       <div className="sidebar-user"><span className="avatar" aria-hidden="true">{session.name.slice(0, 1).toUpperCase()}</span><span><b>{session.name}</b><small>{session.email}</small></span><button type="button" className="quiet-button" onClick={() => signOut.mutate()} aria-label="Abmelden">↗</button></div>
     </nav>

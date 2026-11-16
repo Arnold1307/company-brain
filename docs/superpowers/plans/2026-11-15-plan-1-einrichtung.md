@@ -72,11 +72,11 @@ frontend/src/features/settings/SettingsPage.tsx, SourcesPage.tsx
 **Interfaces:**
 - Produces: `@Configuration class SpaFallbackConfig implements WebMvcConfigurer` – Pfade ohne Punkt im letzten Segment und nicht unter `/api`, `/mcp`, `/hooks`, `/actuator`, `/v3`, `/swagger-ui` liefern `classpath:/static/index.html`.
 
-- [ ] **Step 1:** `SpaFallbackTest` ausführen: `./mvnw -q test -Dtest=SpaFallbackTest` → FAIL (`SpaFallbackConfig` fehlt). Hinweis: Maven braucht Netz; bei „Host unbekannt“ erst Proxy/Netz klären, nicht umgehen.
-- [ ] **Step 2:** `SpaFallbackConfig` per `addResourceHandlers("/**")` mit eigenem `PathResourceResolver` umsetzen: existierende Datei ausliefern, sonst bei passendem Pfad `index.html`, sonst `null`.
-- [ ] **Step 3:** Test erneut → PASS. Zusätzlich `SignInIT`, `UserAdminIT` grün.
-- [ ] **Step 4:** Frontend-Route `/activate` → `/konto-einrichten` umbenennen (Pfad aus `OneTimeLinks.PATH`), Tests anpassen; `/activate` als `<Navigate>` auf `/konto-einrichten` mit Query behalten.
-- [ ] **Step 5:** Frontend-Test ergänzen in `LoginPage.test.tsx`:
+- [x] **Step 1:** `SpaFallbackTest` ausführen: `./mvnw -q test -Dtest=SpaFallbackTest` → FAIL (`SpaFallbackConfig` fehlt). Hinweis: Maven braucht Netz; bei „Host unbekannt“ erst Proxy/Netz klären, nicht umgehen.
+- [x] **Step 2:** `SpaFallbackConfig` per `addResourceHandlers("/**")` mit eigenem `PathResourceResolver` umsetzen: existierende Datei ausliefern, sonst bei passendem Pfad `index.html`, sonst `null`.
+- [x] **Step 3:** Test erneut → PASS. Zusätzlich `SignInIT`, `UserAdminIT` grün.
+- [x] **Step 4:** Frontend-Route `/activate` → `/konto-einrichten` umbenennen (Pfad aus `OneTimeLinks.PATH`), Tests anpassen; `/activate` als `<Navigate>` auf `/konto-einrichten` mit Query behalten.
+- [x] **Step 5:** Frontend-Test ergänzen in `LoginPage.test.tsx`:
 
 ```tsx
 it('renders the activation form under /konto-einrichten', () => {
@@ -85,8 +85,8 @@ it('renders the activation form under /konto-einrichten', () => {
 })
 ```
 
-- [ ] **Step 6:** `npm run check` und `./mvnw verify` → grün.
-- [ ] **Step 7:** Commit `fix: serve SPA routes, align one-time link route, make docker compose start`.
+- [x] **Step 6:** `npm run check` und `./mvnw verify` → grün.
+- [x] **Step 7:** Commit `fix: serve SPA routes, align one-time link route, make docker compose start`.
 
 ---
 
@@ -107,7 +107,7 @@ it('renders the activation form under /konto-einrichten', () => {
   - `interface SettingsStore { Map<Setting,String> loadAll(); void upsert(Setting s, String plainValue); }` – Adapter verschlüsselt `secret()`-Werte.
   - `class EncryptionKeyProvider { TokenCipher cipher(); }` – Reihenfolge: `ENCRYPTION_KEY` (Base64, 32 Byte) → `OPEN_BRAIN_TOKEN_KEYS` (bestehendes Format) → Datei `<data-dir>/encryption.key` (wird mit `SecureRandom` erzeugt, Rechte `rw-------` wo möglich).
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 ```java
 @Test void envWinsOverDb() {
@@ -135,11 +135,11 @@ it('renders the activation form under /konto-einrichten', () => {
 `JdbcSettingsStoreIT`: nach `upsert(GITLAB_PAT, "glpat-x")` enthält `select value from app_setting where key='GITLAB_PAT'` nicht `glpat-x`, `loadAll()` liefert `glpat-x`.
 `EncryptionKeyProviderTest`: ohne Env wird Datei erzeugt; zweiter Aufruf mit gleicher Datei entschlüsselt, was der erste verschlüsselt hat.
 
-- [ ] **Step 2:** Tests ausführen → FAIL.
-- [ ] **Step 3:** Migration `V19__app_setting.sql`: `create table app_setting (key text primary key, value text not null, encrypted boolean not null, updated_at timestamptz not null default now());`
-- [ ] **Step 4:** Klassen umsetzen; `TokenCipher.fromEnvironment` bleibt für Bestandscode.
-- [ ] **Step 5:** Tests → PASS; `ArchitectureTest` grün (neues Modul in Modulith-Regeln eintragen, falls dort gelistet).
-- [ ] **Step 6:** Commit `feat(settings): store settings in db with env override`.
+- [x] **Step 2:** Tests ausführen → FAIL.
+- [x] **Step 3:** Migration `V19__app_setting.sql`: `create table app_setting (key text primary key, value text not null, encrypted boolean not null, updated_at timestamptz not null default now());`
+- [x] **Step 4:** Klassen umsetzen; `TokenCipher.fromEnvironment` bleibt für Bestandscode.
+- [x] **Step 5:** Tests → PASS; `ArchitectureTest` grün (neues Modul in Modulith-Regeln eintragen, falls dort gelistet).
+- [x] **Step 6:** Commit `feat(settings): store settings in db with env override`.
 
 ---
 
@@ -160,7 +160,7 @@ it('renders the activation form under /konto-einrichten', () => {
   - `record StoredSource(SourceId id, SourceKind kind, String gitlabPath, String displayName, Map<String,Object> config)`
   - `CatalogChanged(Catalog catalog)` Event nach jedem Neuaufbau; `IngestionConfig.ReconcileTriggers` hört darauf und reiht für neue Quellen einen Sync ein.
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 ```java
 @Test void emptyWithoutVault()          { assertThat(build(fullSettings(), List.of(project("a/b")))).isEmpty(); }
@@ -176,12 +176,12 @@ it('renders the activation form under /konto-einrichten', () => {
 
 `CatalogHolderIT`: nach `settings.save(AI_CHAT_MODEL → "m2")` liefert `holder.require().ai().chatModel()` `"m2"`, ohne Kontext-Neustart. Mit leerer DB ist `current()` leer und der Kontext startet trotzdem.
 
-- [ ] **Step 2:** Tests → FAIL.
-- [ ] **Step 3:** `BuildCatalog`, `CatalogHolder` (hält `AtomicReference<Optional<Catalog>>`, baut bei `ApplicationReadyEvent` und `SettingsChanged` neu) umsetzen.
-- [ ] **Step 4:** Konsumenten umstellen, Modul für Modul; nach jedem Modul `./mvnw -q test -pl . -Dtest='dev.openbrain.<modul>.**'`.
-- [ ] **Step 5:** `./mvnw verify` → grün; App startet mit leerer DB (`docker compose up` ohne `.env`-Geheimnisse) und `/actuator/health` = UP.
-- [ ] **Step 6:** `docker-compose.yml` auf neue Namen umstellen (`${GITLAB_PAT:-}` usw., keine `:?`-Pflicht mehr, kein YAML-Mount), `.env.example` neu schreiben (nur Tabelle §3 mit Kommentaren), README-Startabschnitt kürzen auf `docker compose up -d --build` + „Browser öffnen, Code aus `docker compose logs app` eingeben“.
-- [ ] **Step 7:** Commit `feat(catalog): build catalog from settings at runtime`.
+- [x] **Step 2:** Tests → FAIL.
+- [x] **Step 3:** `BuildCatalog`, `CatalogHolder` (hält `AtomicReference<Optional<Catalog>>`, baut bei `ApplicationReadyEvent` und `SettingsChanged` neu) umsetzen.
+- [x] **Step 4:** Konsumenten umstellen, Modul für Modul; nach jedem Modul `./mvnw -q test -pl . -Dtest='dev.openbrain.<modul>.**'`.
+- [x] **Step 5:** `./mvnw verify` → grün; App startet mit leerer DB (`docker compose up` ohne `.env`-Geheimnisse) und `/actuator/health` = UP.
+- [x] **Step 6:** `docker-compose.yml` auf neue Namen umstellen (`${GITLAB_PAT:-}` usw., keine `:?`-Pflicht mehr, kein YAML-Mount), `.env.example` neu schreiben (nur Tabelle §3 mit Kommentaren), README-Startabschnitt kürzen auf `docker compose up -d --build` + „Browser öffnen, Code aus `docker compose logs app` eingeben“.
+- [x] **Step 7:** Commit `feat(catalog): build catalog from settings at runtime`.
 
 ---
 
@@ -199,7 +199,7 @@ it('renders the activation form under /konto-einrichten', () => {
   - `public class SetupCode { String current(); boolean matches(String candidate, String clientIp); void invalidate(); }` – erzeugt beim Start, wenn `required()`, und schreibt `System.out.println("Einrichtungscode: XXXX-XXXX – öffne <PUBLIC_URL oder http://localhost:8080>/einrichtung")`.
   - Filter: wenn `required()` und Pfad beginnt mit `/api/` aber nicht `/api/setup/` → 503 Problem `SETUP_REQUIRED`. `/hooks/gitlab` → 503 ohne Body.
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 ```java
 @Test void apiBlockedUntilSetup()  { assertThat(get("/api/me").status()).isEqualTo(503); assertThat(get("/api/me").json("code")).isEqualTo("SETUP_REQUIRED"); }
@@ -209,8 +209,8 @@ it('renders the activation form under /konto-einrichten', () => {
 @Test void codeLockoutAfterTenFailures() { /* 10× falsch → 11. Versuch mit richtigem Code = 429 */ }
 ```
 
-- [ ] **Step 2:** → FAIL. **Step 3:** umsetzen. **Step 4:** → PASS, bestehende ITs grün (ITs legen in `PostgresTestBase` vollständige Einstellungen + Admin an).
-- [ ] **Step 5:** Commit `feat(setup): block api until setup is complete`.
+- [x] **Step 2:** → FAIL. **Step 3:** umsetzen. **Step 4:** → PASS, bestehende ITs grün (ITs legen in `PostgresTestBase` vollständige Einstellungen + Admin an).
+- [x] **Step 5:** Commit `feat(setup): block api until setup is complete`.
 
 ---
 
@@ -227,9 +227,9 @@ it('renders the activation form under /konto-einrichten', () => {
   - `POST /api/setup/admin {email, name, password}` → 201; 409 `SETUP_DONE` wenn Admin existiert; Passwortregeln wie bestehend (min. 12, Liste `common-passwords.txt`). Setzt Session-Cookie (eingeloggt).
   - Ab hier akzeptieren die übrigen `/api/setup/*`-Endpunkte auch eine Admin-Session statt des Codes.
 
-- [ ] **Step 1:** Tests: falscher Code → 403 `SETUP_CODE_INVALID`; richtiger Code → 201, Konto aktiv, Rolle ADMIN; zweiter Aufruf → 409; zwei parallele Aufrufe (`CompletableFuture`) → genau ein 201.
-- [ ] **Step 2–4:** FAIL → umsetzen → PASS.
-- [ ] **Step 5:** Commit `feat(setup): create first admin in setup`.
+- [x] **Step 1:** Tests: falscher Code → 403 `SETUP_CODE_INVALID`; richtiger Code → 201, Konto aktiv, Rolle ADMIN; zweiter Aufruf → 409; zwei parallele Aufrufe (`CompletableFuture`) → genau ein 201.
+- [x] **Step 2–4:** FAIL → umsetzen → PASS.
+- [x] **Step 5:** Commit `feat(setup): create first admin in setup`.
 
 ---
 
@@ -248,9 +248,9 @@ it('renders the activation form under /konto-einrichten', () => {
   - `PUT /api/setup/sources {vault: {path, mainBranch?}, projects: [{path, developBranch?, liveBranch, docs?, changelog?, readme?}]}` → `SaveSources.save(...)`: Upsert in `source`, andere auf `active=false`; Fehler, wenn `liveBranch == developBranch` oder Vault fehlt.
   - Nach der Einrichtung dieselben Endpunkte unter `/api/admin/sources` (Admin-Rolle) für die Seite „Quellen“.
 
-- [ ] **Step 1:** Tests: PAT ohne `read_repository` → 422 `GITLAB_SCOPE_MISSING`, nichts gespeichert; Projektliste über 3 Seiten (`X-Next-Page`) → `hasMore` korrekt; Live-Vorschlag `prod` wenn Branch existiert, sonst `null`; `PUT sources` ohne Vault → 422; danach `CatalogHolder.current()` enthält die Quellen.
-- [ ] **Step 2–4:** FAIL → umsetzen → PASS.
-- [ ] **Step 5:** Commit `feat(setup): connect gitlab with one pat and pick sources`.
+- [x] **Step 1:** Tests: PAT ohne `read_repository` → 422 `GITLAB_SCOPE_MISSING`, nichts gespeichert; Projektliste über 3 Seiten (`X-Next-Page`) → `hasMore` korrekt; Live-Vorschlag `prod` wenn Branch existiert, sonst `null`; `PUT sources` ohne Vault → 422; danach `CatalogHolder.current()` enthält die Quellen.
+- [x] **Step 2–4:** FAIL → umsetzen → PASS.
+- [x] **Step 5:** Commit `feat(setup): connect gitlab with one pat and pick sources`.
 
 ---
 
@@ -267,9 +267,9 @@ it('renders the activation form under /konto-einrichten', () => {
   - `ProbeAi.models(String baseUrl, String apiKey) -> List<String>` – `GET {base}/models`; bei 404/Fehler leere Liste.
   - `GET /api/setup/ai/models?baseUrl=` (Key aus Body/Header `X-AI-Key` oder gespeichert), `POST /api/setup/ai {baseUrl, apiKey, chatModel, embeddingModel}` → speichert bei Erfolg alle fünf inkl. `AI_EMBEDDING_DIMENSIONS`, sonst 422 `AI_PROBE_FAILED` mit `chatOk`/`embeddingOk`.
 
-- [ ] **Step 1:** Tests: Fake liefert 1536-dim Embedding → `embeddingDimensions == 1536`; Fake `/models` 404 → `models()` leer; falscher Key (401) → `error` = „Schlüssel abgelehnt“, enthält den Key nicht.
-- [ ] **Step 2–4:** FAIL → umsetzen → PASS.
-- [ ] **Step 5:** Commit `feat(setup): probe ai provider and detect embedding dimensions`.
+- [x] **Step 1:** Tests: Fake liefert 1536-dim Embedding → `embeddingDimensions == 1536`; Fake `/models` 404 → `models()` leer; falscher Key (401) → `error` = „Schlüssel abgelehnt“, enthält den Key nicht.
+- [x] **Step 2–4:** FAIL → umsetzen → PASS.
+- [x] **Step 5:** Commit `feat(setup): probe ai provider and detect embedding dimensions`.
 
 ---
 
@@ -284,7 +284,7 @@ it('renders the activation form under /konto-einrichten', () => {
 - Consumes: Endpunkte aus Task 5–7.
 - Produces: `SetupPage` liest `GET /api/setup`, springt zum ersten offenen Schritt; Code wird nur im Speicher (React-State) gehalten.
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 ```tsx
 it('redirects to /einrichtung on SETUP_REQUIRED', async () => { /* fetch → 503 {code:'SETUP_REQUIRED'}; expect location /einrichtung */ })
@@ -298,6 +298,6 @@ it('falls back to free text when no model list', async () => { /* models → [] 
 it('never renders the PAT after submit', async () => { /* wie GitLabStep.test */ })
 ```
 
-- [ ] **Step 2–4:** FAIL → umsetzen (Stil wie `features/onboarding`) → PASS; `npm run check` grün.
-- [ ] **Step 5:** Manuell: `docker compose down -v && docker compose up -d --build`, Code aus Log, alle Schritte mit echtem PAT und Anbieter durchlaufen, danach Sync auf Statusseite grün.
-- [ ] **Step 6:** Commit `feat(setup): setup wizard and admin settings pages`.
+- [x] **Step 2–4:** FAIL → umsetzen (Stil wie `features/onboarding`) → PASS; `npm run check` grün.
+- [x] **Step 5:** Manuell: `docker compose down -v && docker compose up -d --build`, Code aus Log, alle Schritte mit echtem PAT und Anbieter durchlaufen, danach Sync auf Statusseite grün.
+- [x] **Step 6:** Commit `feat(setup): setup wizard and admin settings pages`.
