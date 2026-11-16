@@ -203,7 +203,7 @@ public class GitCliReader implements GitRepositoryReader {
         return dir;
     }
 
-    /** Readme, changelog and the docs patterns of the configuration. */
+    /** Readme, changelog, openwiki pages and the docs patterns of the configuration. */
     private static List<String> docPatterns(ProjectSource source) {
         LinkedHashSet<String> patterns = new LinkedHashSet<>();
         for (String p : Stream.concat(Stream.of(source.readme(), source.changelog()), source.docs().stream()).toList()) {
@@ -211,6 +211,7 @@ public class GitCliReader implements GitRepositoryReader {
                 patterns.add(p);
             }
         }
+        patterns.add("openwiki/**/*.md");
         return List.copyOf(patterns);
     }
 
