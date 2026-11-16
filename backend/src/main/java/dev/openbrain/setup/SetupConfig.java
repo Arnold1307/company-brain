@@ -49,6 +49,15 @@ class SetupConfig {
     }
 
     @Bean
+    dev.openbrain.setup.application.ProbeAi probeAi(
+            tools.jackson.databind.json.JsonMapper json,
+            dev.openbrain.settings.application.SettingsService settings,
+            SetupState setupState,
+            SetupCode setupCode) {
+        return new dev.openbrain.setup.application.ProbeAi(json, settings, setupState, setupCode);
+    }
+
+    @Bean
     SetupStartupBanner setupStartupBanner(SetupState setupState, SetupCode setupCode, Settings settings) {
         return new SetupStartupBanner(setupState, setupCode, settings);
     }
