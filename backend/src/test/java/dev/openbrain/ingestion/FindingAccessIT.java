@@ -85,6 +85,7 @@ class FindingAccessIT extends SyncTestBase {
     @Test
     void ownerFilterDoesNotExpandReadableSourceScope() {
         var id = upsert.upsert(finding(Set.of(shop, vault), "owned-cross-source"), USER);
+        jdbc.update("delete from finding_owner where finding_id = ?", id.value());
         jdbc.update("insert into finding_owner(finding_id, owner) values (?, ?)", id.value(), "mweber");
 
         FindingFilter mine = new FindingFilter(null, null, null, "mweber");

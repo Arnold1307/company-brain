@@ -2,7 +2,7 @@
 
 Zeigt, wo die fachliche Doku und der Code eines Projekts auseinanderlaufen. Open Brain liest ein fachliches **Vault** (GitLab-Projekt mit Notizen, Branch `main`) und die zugehörigen **Code-Projekte** (Changelog, README, Doku auf `developBranch` und `liveBranch`) und meldet **Befunde**: Widersprüche oder Lücken, jeweils mit wörtlichen Zitaten als Beleg. Änderungen am Vault werden nur als **Vorschlag** über Branch und Merge Request eingebracht und von einer Person freigegeben.
 
-Rolle im SDLC-Workspace (ADR-003): Abweichungsprüfung zwischen Doku und Code. Kein zweites Wiki (das ist openwiki) und keine Chat-Oberfläche (das ist contextchat, das Open Brain per MCP nutzt). Gesamtbild: [`sdlc-plattform/PROJEKTUEBERSICHT.md`](../sdlc-plattform/PROJEKTUEBERSICHT.md).
+Rolle im SDLC-Workspace (ADR-003, konsolidiert): Einheitliche Wissens-Plattform für Code-Wiki (`wiki`), Code-zu-Doku (`docgen`), Abweichungsprüfung (`drift`), Wissens-Chat mit Context-Ring, Kontext-Zirkeln, Ad-hoc-Uploads und Agenten sowie `/mcp`-Server. Gesamtbild: [`sdlc-plattform/PROJEKTUEBERSICHT.md`](../sdlc-plattform/PROJEKTUEBERSICHT.md).
 
 ## Funktionen
 
@@ -13,7 +13,7 @@ Rolle im SDLC-Workspace (ADR-003): Abweichungsprüfung zwischen Doku und Code. K
 - **Vorschläge:** Änderungen am Vault über Branch und MR mit menschlicher Freigabe.
 - **Konten:** Eigene Benutzerverwaltung, optional Entra ID; GitLab-Zugriff pro Person über eine verschlüsselt gespeicherte GitLab-Verbindung.
 
-Begriffe und ihre Namen im Code: [`CONTEXT.md`](CONTEXT.md). Design und Plan: [`docs/superpowers/specs/2026-11-05-open-brain-design.md`](docs/superpowers/specs/2026-11-05-open-brain-design.md), [`docs/superpowers/plans/2026-11-05-open-brain.md`](docs/superpowers/plans/2026-11-05-open-brain.md).
+Begriffe und ihre Namen im Code: [`CONTEXT.md`](CONTEXT.md). Design und Pläne: [`docs/superpowers/specs/2026-11-05-open-brain-design.md`](docs/superpowers/specs/2026-11-05-open-brain-design.md), [`docs/superpowers/plans/2026-11-05-open-brain.md`](docs/superpowers/plans/2026-11-05-open-brain.md), [`docs/superpowers/specs/2026-11-15-einfacher-start-und-doku-bruecke-design.md`](docs/superpowers/specs/2026-11-15-einfacher-start-und-doku-bruecke-design.md).
 
 ## Aufbau
 
@@ -26,8 +26,12 @@ Begriffe und ihre Namen im Code: [`CONTEXT.md`](CONTEXT.md). Design und Plan: [`
 ## Start
 
 ```bash
+cp .env.example .env   # Geheimnisse eintragen, Schlüssel z. B. per `openssl rand -base64 32`
 docker compose up -d --build
 ```
+
+- Konfiguration: Standard ist `backend/config/open-brain.example.yaml`; eine eigene Datei per `OPEN_BRAIN_CONFIG_FILE` in `.env` setzen.
+- Pflicht in `.env`: `OPEN_BRAIN_TOKEN_KEYS`, `OPEN_BRAIN_GITLAB_SERVICE_TOKEN`, `OPEN_BRAIN_WEBHOOK_SECRET`, `OPEN_BRAIN_AI_KEY`. Fehlt eine, bricht `docker compose` mit Hinweis ab.
 
 - App: `http://localhost:8080`
 - Datenbank: `localhost:5432`, DB `openbrain`, Benutzer `openbrain`, Passwort aus `OPEN_BRAIN_DB_PASSWORD` (Standard nur für lokal)
