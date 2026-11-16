@@ -29,6 +29,11 @@ public interface AccountRepository {
     /** Locks the rows of all active administrators and returns their ids. */
     List<UserId> lockActiveAdmins();
 
+    /** Whether at least one active administrator exists. */
+    default boolean hasActiveAdmin() {
+        return !lockActiveAdmins().isEmpty();
+    }
+
     /** Creates an invited account, or returns empty when the email is taken. */
     Optional<UserId> insertInvited(String email, String name, Role role, Instant now);
 

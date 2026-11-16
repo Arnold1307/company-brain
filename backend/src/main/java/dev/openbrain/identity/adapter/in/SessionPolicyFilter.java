@@ -28,7 +28,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 class SessionPolicyFilter extends OncePerRequestFilter {
 
     /** Spring Session's filter runs at Integer.MIN_VALUE + 50, the Spring Security chain at -100. */
-    static final int ORDER = -101;
+    static final int ORDER = -102;
 
     /** Registered explicitly (not as a scanned filter) so web slice tests of other modules do not pull it in. */
     @Configuration(proxyBeanMethods = false)

@@ -62,9 +62,18 @@ class UserJdbcRepository implements AccountRepository, AuthEventLog {
 
     @Override
     public List<UserId> lockActiveAdmins() {
+        jdbc.sql("select pg_advisory_xact_lock(7388701)").query((rs, n) -> 1).list();
         return jdbc.sql("select id from app_user where role = 'ADMIN' and status = 'ACTIVE' order by id for update")
                 .query((rs, n) -> new UserId(rs.getLong("id")))
                 .list();
+    }
+
+    @Override
+    public boolean hasActiveAdmin() {
+        return Boolean.TRUE.equals(
+                jdbc.sql("select exists(select 1 from app_user where role = 'ADMIN' and status = 'ACTIVE')")
+                        .query(Boolean.class)
+                        .single());
     }
 
     @Override
