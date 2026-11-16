@@ -46,11 +46,18 @@ public class GitCliReader implements GitRepositoryReader {
     private final Supplier<Optional<String>> tokenSupplier;
 
     @Autowired
-    GitCliReader(CatalogHolder catalogHolder, GitProcess git, @Value("${open-brain.data-dir:./data}") String dataDir) {
+    GitCliReader(
+            CatalogHolder catalogHolder,
+            GitProcess git,
+            org.springframework.beans.factory.ObjectProvider<dev.openbrain.ingestion.application.port.RemoteUrlResolver>
+                    remoteUrlResolver,
+            @Value("${open-brain.data-dir:./data}") String dataDir) {
         this(
                 Path.of(dataDir),
                 git,
-                ref -> trimSlash(catalogHolder.require().gitlab().baseUrl()) + "/" + ref.project() + ".git",
+                remoteUrlResolver.getIfAvailable(
+                        () -> ref -> trimSlash(catalogHolder.require().gitlab().baseUrl()) + "/" + ref.project() + ".git")
+                        ::remoteUrl,
                 () -> catalogHolder.current()
                         .map(c -> c.gitlab().serviceToken())
                         .filter(t -> !t.isBlank()));
