@@ -48,6 +48,11 @@ public class AskQuestion {
         return answer(user, scope, chat, question, mode, requestedSources, page, List.of());
     }
 
+    public AnswerResult answer(CurrentUser user, AccessScope scope, ChatId chat, String question, String modeName,
+            Set<SourceId> requestedSources, PageRef page, List<String> userContext) {
+        return answer(user, scope, chat, question, Mode.valueOf(modeName), requestedSources, page, userContext);
+    }
+
     /**
      * @param userContext plain-text blocks the person attached (circle, uploads); escaped here and capped in total
      *     size. They count as evidence for the answer only in the prompt; citations still refer to sources only.
