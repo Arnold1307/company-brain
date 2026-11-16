@@ -16,6 +16,10 @@ import FindingsPage from './features/findings/FindingsPage'
 import FindingDetail from './features/findings/FindingDetail'
 import ProposalsPage from './features/proposals/ProposalsPage'
 import ProposalEditor from './features/proposals/ProposalEditor'
+import ChatPage from './features/chat/ChatPage'
+import ContextPage from './features/context/ContextPage'
+import AgentsPage from './features/agents/AgentsPage'
+import WikiPage from './features/wiki/WikiPage'
 
 function GoLiveRedirect() { const { id } = useParams(); return <Navigate to={`/projects/${id}?tab=go-live`} replace /> }
 function ActivateRedirect() { return <Navigate to={{ pathname: '/konto-einrichten', search: window.location.search }} replace /> }
@@ -31,6 +35,10 @@ const router = createBrowserRouter([
     { path: '/help', element: <HelpPage /> },
     { path: '/admin/users', element: <UsersPage /> },
     { path: '/', element: <StartPage /> },
+    { path: '/chat', element: <ChatPage /> },
+    { path: '/context', element: <ContextPage /> },
+    { path: '/agents', element: <AgentsPage /> },
+    { path: '/wiki', element: <WikiPage /> },
     { path: '/changes', element: <ChangesPage /> },
     { path: '/findings', element: <FindingsPage /> },
     { path: '/findings/:id', element: <FindingDetail /> },
