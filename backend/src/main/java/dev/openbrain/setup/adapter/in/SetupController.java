@@ -10,6 +10,8 @@ import dev.openbrain.setup.application.CompleteSetup;
 import dev.openbrain.setup.application.ListGitLabProjects;
 import dev.openbrain.setup.application.ListGitLabProjects.GitLabChecked;
 import dev.openbrain.setup.application.ListGitLabProjects.SuggestedProjectPage;
+import dev.openbrain.setup.application.ProbeAi;
+import dev.openbrain.setup.application.ProbeAi.AiProbeResult;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -35,19 +37,23 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Exposes setup wizard endpoints under {@code /api/setup} and admin source endpoints under {@code /api/admin/sources}. */
+/**
+ * Exposes setup wizard endpoints under {@code /api/setup} and admin source/GitLab/AI endpoints under
+ * {@code /api/admin/**}.
+ */
 @RestController
 class SetupController {
 
     static final String SETUP_CODE_HEADER = "X-Setup-Code";
+    static final String AI_KEY_HEADER = "X-AI-Key";
 
     private final SetupState setupState;
     private final CompleteSetup completeSetup;
     private final ListGitLabProjects gitLabProjects;
+    private final ProbeAi probeAi;
     private final Clock clock;
     private final SecurityContextRepository contexts = new HttpSessionSecurityContextRepository();
 
@@ -55,10 +61,12 @@ class SetupController {
             SetupState setupState,
             CompleteSetup completeSetup,
             ListGitLabProjects gitLabProjects,
+            ProbeAi probeAi,
             Clock clock) {
         this.setupState = setupState;
         this.completeSetup = completeSetup;
         this.gitLabProjects = gitLabProjects;
+        this.probeAi = probeAi;
         this.clock = clock;
     }
 
@@ -105,6 +113,19 @@ class SetupController {
 
     record SaveSourcesRequest(@Nullable VaultRequest vault, @Nullable List<ProjectRequest> projects) {}
 
+    record AiSetupRequest(
+            @Nullable String baseUrl,
+            @Nullable String apiKey,
+            @Nullable String chatModel,
+            @Nullable String embeddingModel) {
+        @Override
+        public String toString() {
+            return "AiSetupRequest[baseUrl=" + baseUrl + ", chatModel=" + chatModel + ", embeddingModel=" + embeddingModel + "]";
+        }
+    }
+
+    record AiModelsJson(List<String> models) {}
+
     @GetMapping("/api/setup")
     SetupStatusJson status() {
         SetupState.SetupStatus s = setupState.status();
@@ -136,6 +157,11 @@ class SetupController {
         return GitLabCheckedJson.of(gitLabProjects.verifyAndSave(body.url(), body.pat()));
     }
 
+    @PostMapping("/api/admin/settings/gitlab")
+    GitLabCheckedJson verifyAndSaveAdminGitLab(@RequestBody GitLabSetupRequest body) {
+        return GitLabCheckedJson.of(gitLabProjects.verifyAndSave(body.url(), body.pat()));
+    }
+
     @GetMapping("/api/setup/gitlab/projects")
     SuggestedProjectPage listSetupGitLabProjects(
             @RequestHeader(name = SETUP_CODE_HEADER, required = false) @Nullable String codeHeader,
@@ -154,6 +180,37 @@ class SetupController {
         completeSetup.verifyCodeOrAdmin(codeHeader, currentUser(request), request.getRemoteAddr());
         saveSourcesInternal(body);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/api/setup/ai/models")
+    AiModelsJson listSetupAiModels(
+            @RequestHeader(name = SETUP_CODE_HEADER, required = false) @Nullable String codeHeader,
+            @RequestHeader(name = AI_KEY_HEADER, required = false) @Nullable String aiKeyHeader,
+            @RequestParam(name = "baseUrl", defaultValue = "") String baseUrl,
+            HttpServletRequest request) {
+        completeSetup.verifyCodeOrAdmin(codeHeader, currentUser(request), request.getRemoteAddr());
+        return new AiModelsJson(probeAi.models(baseUrl, aiKeyHeader));
+    }
+
+    @PostMapping("/api/setup/ai")
+    AiProbeResult verifyAndSaveSetupAi(
+            @RequestHeader(name = SETUP_CODE_HEADER, required = false) @Nullable String codeHeader,
+            @RequestBody AiSetupRequest body,
+            HttpServletRequest request) {
+        completeSetup.verifyCodeOrAdmin(codeHeader, currentUser(request), request.getRemoteAddr());
+        return probeAi.verifyAndSave(body.baseUrl(), body.apiKey(), body.chatModel(), body.embeddingModel());
+    }
+
+    @GetMapping("/api/admin/settings/ai/models")
+    AiModelsJson listAdminAiModels(
+            @RequestHeader(name = AI_KEY_HEADER, required = false) @Nullable String aiKeyHeader,
+            @RequestParam(name = "baseUrl", defaultValue = "") String baseUrl) {
+        return new AiModelsJson(probeAi.models(baseUrl, aiKeyHeader));
+    }
+
+    @PostMapping("/api/admin/settings/ai")
+    AiProbeResult verifyAndSaveAdminAi(@RequestBody AiSetupRequest body) {
+        return probeAi.verifyAndSave(body.baseUrl(), body.apiKey(), body.chatModel(), body.embeddingModel());
     }
 
     @GetMapping("/api/admin/sources/gitlab-projects")
