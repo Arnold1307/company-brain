@@ -54,6 +54,10 @@ export default function AppShell({ children }: Props) {
       <Link className="brand" to="/vault"><Logo /><span>Open Brain</span></Link>
       <p className="nav-label">ARBEITSBEREICH</p>
       <NavLink to="/" end className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Start</NavLink>
+      <NavLink to="/chat" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Wissens-Chat</NavLink>
+      <NavLink to="/context" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Kontext-Zirkel</NavLink>
+      <NavLink to="/agents" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Agenten</NavLink>
+      <NavLink to="/wiki" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Code-Wiki</NavLink>
       <NavLink to="/vault" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Wissensraum</NavLink>
       <NavLink to="/projects" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Projekte</NavLink>
       <NavLink to="/changes" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Änderungen</NavLink>
