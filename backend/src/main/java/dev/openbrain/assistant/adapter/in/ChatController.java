@@ -7,6 +7,7 @@ import dev.openbrain.assistant.application.PageRef;
 import dev.openbrain.assistant.application.port.ChatRepository;
 import dev.openbrain.assistant.domain.Mode;
 import dev.openbrain.catalog.SourceId;
+import dev.openbrain.context.application.ChatContext;
 import dev.openbrain.identity.AccessScopeResolver;
 import dev.openbrain.identity.CurrentUser;
 import java.io.IOException;
@@ -33,16 +34,32 @@ class ChatController {
     private final GetChat getChat;
     private final AskQuestion ask;
     private final AccessScopeResolver scopes;
+    private final ChatContext chatContext;
     private final ThreadFactory virtualThreads = Thread.ofVirtual().name("chat-sse-", 0).factory();
 
-    ChatController(ChatRepository chats, GetChat getChat, AskQuestion ask, AccessScopeResolver scopes) {
+    ChatController(ChatRepository chats, GetChat getChat, AskQuestion ask, AccessScopeResolver scopes,
+            ChatContext chatContext) {
         this.chats = chats;
         this.getChat = getChat;
         this.ask = ask;
         this.scopes = scopes;
+        this.chatContext = chatContext;
     }
 
     record Created(long id) {}
+
+    /** Circle and uploads the person attached to this message; ids the person may not read add nothing. */
+    private List<String> attachedContext(MessageRequest request, CurrentUser user) {
+        List<String> blocks = new java.util.ArrayList<>();
+        if (request.circleId() != null) {
+            chatContext.circleText(request.circleId(), user.id()).ifPresent(blocks::add);
+        }
+        for (Long uploadId : request.uploadIds().stream().limit(MessageRequest.MAX_UPLOADS).toList()) {
+            chatContext.uploadText(uploadId, user.id()).ifPresent(blocks::add);
+        }
+        return blocks;
+    }
+
     record PageJson(String kind, @Nullable String id, @Nullable Long source, @Nullable String path) {
         PageRef toPage() {
             PageRef.PageKind pageKind;
@@ -51,8 +68,13 @@ class ChatController {
             return new PageRef(pageKind, id, source == null ? null : new SourceId(source), path);
         }
     }
-    record MessageRequest(String text, Mode mode, List<Long> sources, @Nullable PageJson page) {
-        MessageRequest { sources = sources == null ? List.of() : List.copyOf(sources); }
+    record MessageRequest(String text, Mode mode, List<Long> sources, @Nullable PageJson page,
+            @Nullable Long circleId, List<Long> uploadIds) {
+        static final int MAX_UPLOADS = 5;
+        MessageRequest {
+            sources = sources == null ? List.of() : List.copyOf(sources);
+            uploadIds = uploadIds == null ? List.of() : List.copyOf(uploadIds);
+        }
     }
 
     @PostMapping
@@ -81,7 +103,8 @@ class ChatController {
         virtualThreads.newThread(() -> {
             try {
                 send(emitter, "step", "Quellen werden geprüft");
-                var result = ask.answer(user, scope, chat, request.text(), request.mode(), sources, page);
+                var result = ask.answer(user, scope, chat, request.text(), request.mode(), sources, page,
+                        attachedContext(request, user));
                 for (int start = 0; start < result.text().length(); start += 96) {
                     send(emitter, "delta", result.text().substring(start, Math.min(start + 96, result.text().length())));
                 }
