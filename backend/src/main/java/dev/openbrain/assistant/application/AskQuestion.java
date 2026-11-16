@@ -24,6 +24,8 @@ import org.springframework.stereotype.Service;
 @Service
 public class AskQuestion {
     private static final String NO_EVIDENCE = "Ich finde in den freigegebenen Quellen keinen Beleg für diese Frage.";
+    /** Upper bound for the characters of attached context put into one prompt. */
+    static final int MAX_USER_CONTEXT = 40_000;
     /** A citation marker in the answer text, such as {@code [S1]}, optionally preceded by one space. */
     private static final Pattern MARKER = Pattern.compile(" ?\\[(S\\d+)]");
     private final SearchKnowledge search;
@@ -43,12 +45,26 @@ public class AskQuestion {
 
     public AnswerResult answer(CurrentUser user, AccessScope scope, ChatId chat, String question, Mode mode,
             Set<SourceId> requestedSources, PageRef page) {
+        return answer(user, scope, chat, question, mode, requestedSources, page, List.of());
+    }
+
+    /**
+     * @param userContext plain-text blocks the person attached (circle, uploads); escaped here and capped in total
+     *     size. They count as evidence for the answer only in the prompt; citations still refer to sources only.
+     */
+    public AnswerResult answer(CurrentUser user, AccessScope scope, ChatId chat, String question, Mode mode,
+            Set<SourceId> requestedSources, PageRef page, List<String> userContext) {
         if (question == null || question.isBlank()) throw new IllegalArgumentException("question is required");
         Set<SourceId> scopedSources = requestedSources.stream().filter(scope::canRead)
                 .collect(java.util.stream.Collectors.toUnmodifiableSet());
         List<SearchHit> hits = search.search(scope, new SearchQuery(question, scopedSources, List.of(), Set.of(), 8, 0))
                 .stream().filter(hit -> scope.canRead(hit.source())).toList();
-        if (hits.isEmpty() && mode != Mode.IDEEN) {
+        StringBuilder context = new StringBuilder();
+        for (String block : userContext) {
+            if (context.length() + block.length() > MAX_USER_CONTEXT) break;
+            context.append("<NUTZERKONTEXT>\n").append(UntrustedText.escape(block)).append("\n</NUTZERKONTEXT>\n");
+        }
+        if (hits.isEmpty() && mode != Mode.IDEEN && context.isEmpty()) {
             String text = NO_EVIDENCE;
             chats.append(chat, user.id(), "user", question, mode, List.of(), Set.of());
             chats.append(chat, user.id(), "assistant", text, mode, List.of(), Set.of());
@@ -58,7 +74,6 @@ public class AskQuestion {
         // Every source the answer is generated from; the answer stays hidden while any of them is revoked.
         Set<SourceId> usedSources = new LinkedHashSet<>();
         Map<String, SearchHit> byId = new LinkedHashMap<>();
-        StringBuilder context = new StringBuilder();
         for (SearchHit hit : hits) {
             String id = "S" + (byId.size() + 1);
             byId.put(id, hit);
