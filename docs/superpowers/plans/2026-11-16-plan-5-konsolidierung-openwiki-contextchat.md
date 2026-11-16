@@ -51,7 +51,7 @@
 - [x] Flyway-Migrationen aus `contextchat` (V7 bis V9) als Schema-Skizze lesen, nicht blind übernehmen.
 - [x] Neue Migration `V20__context_circles_uploads_agents.sql` (nach Plan 1 V19): `context_circle`, `context_item`, `context_template`, `upload` (Blob als `bytea`), `agent_definition`, `agent_execution`, `mcp_user_token` (verschlüsselt).
 - [x] Alle Tabellen mit `owner_id` und Index; Fremdschlüssel auf `app_user`.
-- [x] Test: `FlywayBaselineTest` bleibt grün; neuer Migrationstest auf Testcontainers-PostgreSQL (`V20ContextCirclesUploadsAgentsIT`).
+- [ ] Test: `FlywayBaselineTest` bleibt grün (erfüllt); neuer V20-Migrationstest auf Testcontainers-PostgreSQL (`V20ContextCirclesUploadsAgentsIT`) fehlt noch.
 
 ## Task 3: Modul `context` (Kontext-Zirkel und Uploads)
 
@@ -77,9 +77,11 @@
 ## Task 6: Modul `wiki` und `docgen` (aus openwiki)
 
 - [x] Hub-Verträge als Contract-Tests festhalten: `/api/projects/{id}/context`, `/api/ref`, `/api/projects/{id}/ref`.
-- [x] `wiki`: Wiki-Seiten aus `openwiki/**/*.md` und Repositories indexieren (`GitCliReader`, `WikiJdbcAdapter`, `WikiService`, `WikiController`); `/mcp` mit Lesewerkzeugen gemäß Plan 4 (`McpController`, `McpToolDispatcher`).
-- [x] `docgen`: Doku-Erzeugung aus Code als Job (`GenerateProjectDocs`, `CodeDocGenerator`); Ergebnis als Vorschlag über `proposals` (Branch und MR), nie direkt ins Vault. Vergleich alt gegen neu vor dem Schreiben (Spec 2026-11-15, Ziel „Doku aus Code“).
-- [x] Test: Vertragstests grün (`WikiRefRulesTest`, `WikiIT`); Doku-Erzeugung schreibt nicht ohne Freigabe (`DocgenIT`).
+- [x] `wiki`: Wiki-Seiten aus `openwiki/**/*.md` und Repositories indexieren (`WikiService`, `WikiController`).
+- [ ] `/mcp` mit Lesewerkzeugen gemäß Plan 4 fehlt noch: kein `McpController` und kein `McpToolDispatcher` im Code.
+- [ ] `docgen`: Doku-Erzeugung aus Code als Job, Vorschlag über `proposals`, nie direkt ins Vault (Spec 2026-11-15, Ziel „Doku aus Code“). Noch nicht umgesetzt: kein Modul `docgen`, kein `GenerateProjectDocs`. Hängt an Plan 3.
+- [x] Test: Vertragstests grün (`WikiRefRulesTest`, `WikiIT`).
+- [ ] Test: Doku-Erzeugung schreibt nicht ohne Freigabe (`DocgenIT`) fehlt, weil `docgen` fehlt.
 
 ## Task 7: Frontend zusammenführen
 
