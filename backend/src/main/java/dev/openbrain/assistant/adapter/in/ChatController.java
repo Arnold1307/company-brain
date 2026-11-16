@@ -7,6 +7,7 @@ import dev.openbrain.assistant.application.PageRef;
 import dev.openbrain.assistant.application.port.ChatRepository;
 import dev.openbrain.assistant.domain.Mode;
 import dev.openbrain.catalog.SourceId;
+import dev.openbrain.assistant.application.port.WebSearch;
 import dev.openbrain.context.application.ChatContext;
 import dev.openbrain.identity.AccessScopeResolver;
 import dev.openbrain.identity.CurrentUser;
@@ -35,15 +36,17 @@ class ChatController {
     private final AskQuestion ask;
     private final AccessScopeResolver scopes;
     private final ChatContext chatContext;
+    private final WebSearch webSearch;
     private final ThreadFactory virtualThreads = Thread.ofVirtual().name("chat-sse-", 0).factory();
 
     ChatController(ChatRepository chats, GetChat getChat, AskQuestion ask, AccessScopeResolver scopes,
-            ChatContext chatContext) {
+            ChatContext chatContext, WebSearch webSearch) {
         this.chats = chats;
         this.getChat = getChat;
         this.ask = ask;
         this.scopes = scopes;
         this.chatContext = chatContext;
+        this.webSearch = webSearch;
     }
 
     record Created(long id) {}
@@ -57,6 +60,17 @@ class ChatController {
         for (Long uploadId : request.uploadIds().stream().limit(MessageRequest.MAX_UPLOADS).toList()) {
             chatContext.uploadText(uploadId, user.id()).ifPresent(blocks::add);
         }
+        if (Boolean.TRUE.equals(request.webSearch())) {
+            List<WebSearch.WebResult> results = webSearch.search(request.text());
+            if (!results.isEmpty()) {
+                StringBuilder web = new StringBuilder("Websuche (nicht zitierbar, nur als Hinweis):\n");
+                for (WebSearch.WebResult result : results) {
+                    web.append("- ").append(result.title()).append(" <").append(result.url()).append(">\n")
+                            .append(result.snippet()).append('\n');
+                }
+                blocks.add(web.toString());
+            }
+        }
         return blocks;
     }
 
@@ -69,7 +83,7 @@ class ChatController {
         }
     }
     record MessageRequest(String text, Mode mode, List<Long> sources, @Nullable PageJson page,
-            @Nullable Long circleId, List<Long> uploadIds) {
+            @Nullable Long circleId, List<Long> uploadIds, @Nullable Boolean webSearch) {
         static final int MAX_UPLOADS = 5;
         MessageRequest {
             sources = sources == null ? List.of() : List.copyOf(sources);
