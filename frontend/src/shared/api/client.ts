@@ -43,6 +43,48 @@ export type DocumentView = {
   commit: string; lastCommit: string; lastAuthor: string; freshness: { commitsBehind: number; lastChangedAt: string }
 }
 
+export type SetupStatus = {
+  required: boolean
+  adminExists: boolean
+  missing: string[]
+  vaultChosen: boolean
+  sources: Record<string, 'ENV' | 'DB' | 'DEFAULT'>
+}
+
+export type SetupGitLabProject = {
+  id: number
+  pathWithNamespace: string
+  name: string
+  defaultBranch: string
+  branches: string[]
+  suggestedLiveBranch?: string | null
+}
+
+export type SetupGitLabProjectPage = {
+  items: SetupGitLabProject[]
+  hasMore: boolean
+}
+
+export type SourcesSelection = {
+  vault: { path: string; mainBranch?: string } | null
+  projects: Array<{
+    path: string
+    displayName?: string
+    developBranch?: string
+    liveBranch: string
+    docs?: string[]
+    changelog?: string
+    readme?: string
+  }>
+}
+
+export type AiProbeResult = {
+  chatOk: boolean
+  embeddingOk: boolean
+  embeddingDimensions: number
+  error?: string | null
+}
+
 export class ApiError extends Error {
   readonly status: number
   readonly problem: ApiProblem
@@ -78,4 +120,24 @@ export async function api<T>(path: keyof paths | string, init: RequestInit = {})
   return response.json() as Promise<T>
 }
 
-export const apiPaths = { session: '/api/session', status: '/api/status', activate: '/api/account/activate', gitlabConnection: '/api/gitlab-connection', onboarding: '/api/onboarding', sources: '/api/me/sources', adminUsers: '/api/admin/users', vaultTree: '/api/vault/tree', vaultGraph: '/api/vault/graph', documents: '/api/documents' } as const
+export const apiPaths = {
+  session: '/api/session',
+  status: '/api/status',
+  activate: '/api/account/activate',
+  gitlabConnection: '/api/gitlab-connection',
+  onboarding: '/api/onboarding',
+  sources: '/api/me/sources',
+  adminUsers: '/api/admin/users',
+  vaultTree: '/api/vault/tree',
+  vaultGraph: '/api/vault/graph',
+  documents: '/api/documents',
+  setup: '/api/setup',
+  setupAdmin: '/api/setup/admin',
+  setupGitLab: '/api/setup/gitlab',
+  setupGitLabProjects: '/api/setup/gitlab/projects',
+  setupSources: '/api/setup/sources',
+  setupAiModels: '/api/setup/ai/models',
+  setupAi: '/api/setup/ai',
+  adminSettings: '/api/admin/settings',
+  adminSources: '/api/admin/sources',
+} as const
