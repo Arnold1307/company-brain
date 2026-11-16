@@ -34,8 +34,18 @@ class SetupConfig {
 
     @Bean
     dev.openbrain.setup.application.CompleteSetup completeSetup(
-            SetupCode setupCode, dev.openbrain.identity.application.CreateFirstAdmin createFirstAdmin) {
-        return new dev.openbrain.setup.application.CompleteSetup(setupCode, createFirstAdmin);
+            SetupCode setupCode,
+            dev.openbrain.identity.application.CreateFirstAdmin createFirstAdmin,
+            dev.openbrain.catalog.application.SaveSources saveSources) {
+        return new dev.openbrain.setup.application.CompleteSetup(setupCode, createFirstAdmin, saveSources);
+    }
+
+    @Bean
+    dev.openbrain.setup.application.ListGitLabProjects listGitLabProjects(
+            dev.openbrain.identity.application.port.PatGateway gitlab,
+            dev.openbrain.settings.application.SettingsService settings,
+            Clock clock) {
+        return new dev.openbrain.setup.application.ListGitLabProjects(gitlab, settings, clock);
     }
 
     @Bean

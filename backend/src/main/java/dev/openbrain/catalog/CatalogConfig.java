@@ -25,6 +25,11 @@ class CatalogConfig {
     }
 
     @Bean
+    dev.openbrain.catalog.application.SaveSources saveSources(SourceRegistry registry, CatalogHolder catalogHolder) {
+        return new dev.openbrain.catalog.application.SaveSources(registry, catalogHolder);
+    }
+
+    @Bean
     CatalogHolder catalogHolder(
             @Value("${open-brain.config:}") String configPath,
             SyncSourcesTable sync,
