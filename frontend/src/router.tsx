@@ -20,11 +20,15 @@ import ChatPage from './features/chat/ChatPage'
 import ContextPage from './features/context/ContextPage'
 import AgentsPage from './features/agents/AgentsPage'
 import WikiPage from './features/wiki/WikiPage'
+import SetupPage from './features/setup/SetupPage'
+import SettingsPage from './features/settings/SettingsPage'
+import SourcesPage from './features/settings/SourcesPage'
 
 function GoLiveRedirect() { const { id } = useParams(); return <Navigate to={`/projects/${id}?tab=go-live`} replace /> }
 function ActivateRedirect() { return <Navigate to={{ pathname: '/konto-einrichten', search: window.location.search }} replace /> }
 function ProtectedLayout() { return <AppShell><Outlet /></AppShell> }
 const router = createBrowserRouter([
+  { path: '/einrichtung', element: <SetupPage /> },
   { path: '/login', element: <LoginPage /> },
   { path: '/konto-einrichten', element: <LoginPage activation /> },
   { path: '/activate', element: <ActivateRedirect /> },
@@ -34,6 +38,8 @@ const router = createBrowserRouter([
     { path: '/profile', element: <ProfilePage /> },
     { path: '/help', element: <HelpPage /> },
     { path: '/admin/users', element: <UsersPage /> },
+    { path: '/einstellungen', element: <SettingsPage /> },
+    { path: '/quellen', element: <SourcesPage /> },
     { path: '/', element: <StartPage /> },
     { path: '/chat', element: <ChatPage /> },
     { path: '/context', element: <ContextPage /> },

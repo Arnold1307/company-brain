@@ -10,4 +10,6 @@ export const texts = {
   contextTitle: 'Kontext-Zirkel & Uploads',
   agentsTitle: 'Agenten & MCP-Tokens',
   wikiTitle: 'Code-Wiki & Referenzen',
+  setupTitle: 'Open Brain einrichten',
+  fromEnvironment: 'aus der Umgebung',
 } as const
