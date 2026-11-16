@@ -1,6 +1,6 @@
 package dev.openbrain.proposals.application;
 
-import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.CatalogHolder;
 import dev.openbrain.identity.AccessScope;
 import dev.openbrain.identity.CurrentUser;
 import dev.openbrain.identity.PatVault;
@@ -15,18 +15,18 @@ import org.springframework.stereotype.Service;
 public final class ListOpenProposals {
     public static final class Unavailable extends RuntimeException { private static final long serialVersionUID = 1L; }
 
-    private final Catalog catalog;
+    private final CatalogHolder catalogHolder;
     private final PatVault pats;
     private final OpenProposalsReader reader;
 
-    public ListOpenProposals(Catalog catalog, PatVault pats, OpenProposalsReader reader) {
-        this.catalog = catalog;
+    public ListOpenProposals(CatalogHolder catalogHolder, PatVault pats, OpenProposalsReader reader) {
+        this.catalogHolder = catalogHolder;
         this.pats = pats;
         this.reader = reader;
     }
 
     public OpenProposalsReader.OpenProposals list(AccessScope scope, CurrentUser user) {
-        if (!scope.userId().equals(user.id()) || !scope.canRead(catalog.vault().id())) {
+        if (!scope.userId().equals(user.id()) || !scope.canRead(catalogHolder.require().vault().id())) {
             return OpenProposalsReader.OpenProposals.EMPTY;
         }
         try {

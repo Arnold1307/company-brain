@@ -1,6 +1,8 @@
 package dev.openbrain.identity.application;
 
 import dev.openbrain.catalog.AuthSettings;
+import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.CatalogHolder;
 import dev.openbrain.identity.CurrentUser;
 import dev.openbrain.identity.application.IdentityException.Code;
 import dev.openbrain.identity.application.port.AccountRepository;
@@ -24,7 +26,7 @@ public class ChangePassword {
     private final AuthEventLog log;
     private final PasswordHasher hasher;
     private final PasswordPolicy policy;
-    private final AuthSettings auth;
+    private final CatalogHolder catalogHolder;
     private final Clock clock;
     private final TransactionOperations tx;
 
@@ -33,20 +35,21 @@ public class ChangePassword {
             AuthEventLog log,
             PasswordHasher hasher,
             PasswordPolicy policy,
-            AuthSettings auth,
+            CatalogHolder catalogHolder,
             Clock clock,
             TransactionOperations tx) {
         this.accounts = accounts;
         this.log = log;
         this.hasher = hasher;
         this.policy = policy;
-        this.auth = auth;
+        this.catalogHolder = catalogHolder;
         this.clock = clock;
         this.tx = tx;
     }
 
     public void change(CurrentUser user, String currentSessionId, String currentPassword, String newPassword) {
-        if (!auth.localEnabled()) {
+        boolean localEnabled = catalogHolder.current().map(Catalog::auth).map(AuthSettings::localEnabled).orElse(true);
+        if (!localEnabled) {
             throw new IdentityException(Code.LOCAL_LOGIN_DISABLED);
         }
         String accepted = Passwords.accepted(policy, newPassword);

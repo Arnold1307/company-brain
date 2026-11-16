@@ -1,6 +1,7 @@
 package dev.openbrain.identity;
 
 import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.CatalogHolder;
 import dev.openbrain.catalog.SourceId;
 import dev.openbrain.catalog.SourceRef;
 import dev.openbrain.catalog.SourceKind;
@@ -33,36 +34,35 @@ import org.jspecify.annotations.Nullable;
  * every configured source (vault and projects) is checked in parallel on virtual threads with
  * {@code GET /projects/:path/repository/tree?per_page=1}; only an answer 200 makes a source readable.
  *
- * <p>A full check is kept in memory for 5 minutes, per account and per PAT (a new PAT is checked at once). When GitLab
- * cannot be reached, the last full check of that account stays valid until 15 minutes after it was made; after that,
- * or without an earlier check, the scope is empty (fail closed). A PAT that GitLab no longer accepts, a removed or an
- * expired connection throws {@link GitLabConnectionRequired} and drops the kept check; the sign-in is not touched.
+ * <p>A full check is kept in memory for 5 minutes, per account, PAT and active sources (a new PAT or source change is
+ * checked at once). When GitLab cannot be reached, the last full check of that account stays valid until 15 minutes
+ * after it was made; after that, or without an earlier check, the scope is empty (fail closed). A PAT that GitLab no
+ * longer accepts, a removed or an expired connection throws {@link GitLabConnectionRequired} and drops the kept check;
+ * the sign-in is not touched.
  */
 public final class AccessScopeResolver {
 
     static final Duration FRESH_FOR = Duration.ofMinutes(5);
     static final Duration GRACE = Duration.ofMinutes(15);
 
-    /** One full check: for which PAT (as a SHA-256 digest, the plain PAT is not kept), what was readable, and when. */
-    private record Check(String patDigest, Set<SourceId> readable, Instant checkedAt) {}
+    /** One full check: for which PAT, sources and timestamp what was readable. */
+    private record Check(String patDigest, List<SourceRef> sources, Set<SourceId> readable, Instant checkedAt) {}
 
-    private final List<SourceRef> sources;
+    private final CatalogHolder catalogHolder;
     private final PatVault vault;
     private final PatGateway gitlab;
     private final Clock clock;
     private final ConcurrentMap<UserId, Check> checks = new ConcurrentHashMap<>();
 
-    AccessScopeResolver(Catalog catalog, PatVault vault, PatGateway gitlab, Clock clock) {
-        List<SourceRef> refs = new ArrayList<>();
-        refs.add(catalog.vault());
-        catalog.projects().forEach(p -> refs.add(p.ref()));
-        this.sources = List.copyOf(refs);
+    AccessScopeResolver(CatalogHolder catalogHolder, PatVault vault, PatGateway gitlab, Clock clock) {
+        this.catalogHolder = catalogHolder;
         this.vault = vault;
         this.gitlab = gitlab;
         this.clock = clock;
     }
 
     public AccessScope resolve(UserId user) {
+        List<SourceRef> sources = currentSources();
         String pat;
         try {
             pat = vault.patOf(user);
@@ -73,7 +73,7 @@ public final class AccessScopeResolver {
         String digest = digest(pat);
         Instant now = clock.instant();
         @Nullable Check last = checks.get(user);
-        if (last != null && !last.patDigest().equals(digest)) {
+        if (last != null && (!last.patDigest().equals(digest) || !last.sources().equals(sources))) {
             checks.remove(user, last);
             last = null;
         }
@@ -82,7 +82,7 @@ public final class AccessScopeResolver {
         }
         Set<SourceId> readable;
         try {
-            readable = readableWith(pat);
+            readable = readableWith(pat, sources);
         } catch (GitLabCallFailed e) {
             if (e.failure() != Failure.UNAVAILABLE) {
                 checks.remove(user);
@@ -96,7 +96,7 @@ public final class AccessScopeResolver {
             }
             return new AccessScope(user, Set.of());
         }
-        checks.put(user, new Check(digest, Set.copyOf(readable), now));
+        checks.put(user, new Check(digest, sources, Set.copyOf(readable), now));
         return new AccessScope(user, readable);
     }
 
@@ -105,6 +105,7 @@ public final class AccessScopeResolver {
      * it. This is deliberately not an all-catalog scope and must never be used for a request or user-facing read.
      */
     public AccessScope forBackgroundDrift(SourceId projectId, SourceId vaultId) {
+        List<SourceRef> sources = currentSources();
         SourceRef project = sources.stream().filter(ref -> ref.id().equals(projectId)).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Project is not configured"));
         SourceRef vault = sources.stream().filter(ref -> ref.id().equals(vaultId)).findFirst()
@@ -119,6 +120,7 @@ public final class AccessScopeResolver {
      * Trusted internal vault reading (e.g. note owner resolution) may read the configured vault.
      */
     public AccessScope forVault(SourceId vaultId) {
+        List<SourceRef> sources = currentSources();
         SourceRef vault = sources.stream().filter(ref -> ref.id().equals(vaultId)).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Vault is not configured"));
         if (vault.kind() != SourceKind.VAULT) {
@@ -127,11 +129,19 @@ public final class AccessScopeResolver {
         return new AccessScope(new UserId(0), Set.of(vaultId));
     }
 
+    private List<SourceRef> currentSources() {
+        Catalog catalog = catalogHolder.require();
+        List<SourceRef> refs = new ArrayList<>();
+        refs.add(catalog.vault());
+        catalog.projects().forEach(p -> refs.add(p.ref()));
+        return List.copyOf(refs);
+    }
+
     /**
      * Checks the PAT, then every source. Throws {@link GitLabCallFailed}: a refused token wins over an unreachable
      * GitLab, so a revoked PAT is reported as such even when some calls also failed.
      */
-    private Set<SourceId> readableWith(String pat) {
+    private Set<SourceId> readableWith(String pat, List<SourceRef> sources) {
         gitlab.account(pat);
         Map<SourceId, Future<Boolean>> answers = new LinkedHashMap<>();
         try (ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {

@@ -17,16 +17,15 @@ import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import dev.openbrain.identity.IdentityTestSupport.Browser;
 import dev.openbrain.identity.IdentityTestSupport.Res;
 import dev.openbrain.identity.application.PurgeInactivePats;
-import java.io.IOException;
-import java.io.UncheckedIOException;
+import dev.openbrain.settings.Setting;
+import dev.openbrain.settings.application.SettingsService;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -36,8 +35,6 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -58,26 +55,11 @@ class ConnectGitLabIT extends IdentityTestBase {
         GITLAB.start();
     }
 
-    /** The example configuration with GitLab pointing at the stand-in. */
-    @DynamicPropertySource
-    static void gitlabAtStandIn(DynamicPropertyRegistry registry) {
-        registry.add("open-brain.config", ConnectGitLabIT::configFile);
-    }
-
-    private static String configFile() {
-        try {
-            String example = Files.readString(Path.of("config/open-brain.example.yaml"), StandardCharsets.UTF_8);
-            Path file = Files.createTempFile("open-brain-gitlab-it", ".yaml");
-            file.toFile().deleteOnExit();
-            Files.writeString(file, example.replace("https://gitlab.example.com", GITLAB.baseUrl()));
-            return file.toString();
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
-    }
-
     @Autowired
     PurgeInactivePats purgeInactivePats;
+
+    @Autowired
+    SettingsService settings;
 
     private CapturedOutput output;
     private UserId maraId;
@@ -88,6 +70,7 @@ class ConnectGitLabIT extends IdentityTestBase {
     void setUp(CapturedOutput output) {
         this.output = output;
         clock.set(START);
+        settings.save(Map.of(Setting.GITLAB_URL, GITLAB.baseUrl()));
         GITLAB.resetAll();
         stubValid();
         maraId = createUser(MARA, Role.USER, PW);
@@ -96,6 +79,11 @@ class ConnectGitLabIT extends IdentityTestBase {
         assertThat(mara.signIn(MARA, PW).status()).isEqualTo(200);
         admin = browser();
         assertThat(admin.signIn("chefin@firma.de", PW).status()).isEqualTo(200);
+    }
+
+    @AfterEach
+    void restoreGitLabUrl() {
+        settings.save(Map.of(Setting.GITLAB_URL, "https://gitlab.example.com"));
     }
 
     // ---- the tests of the brief ----

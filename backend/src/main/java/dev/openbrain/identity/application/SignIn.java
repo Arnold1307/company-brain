@@ -1,6 +1,8 @@
 package dev.openbrain.identity.application;
 
 import dev.openbrain.catalog.AuthSettings;
+import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.CatalogHolder;
 import dev.openbrain.identity.CurrentUser;
 import dev.openbrain.identity.application.IdentityException.Code;
 import dev.openbrain.identity.application.port.AccountRepository;
@@ -28,7 +30,7 @@ public class SignIn {
     private final AuthEventLog log;
     private final PasswordHasher hasher;
     private final AttemptLimit perAddress;
-    private final AuthSettings auth;
+    private final CatalogHolder catalogHolder;
     private final Clock clock;
     private final TransactionOperations tx;
     private final String fixedHash;
@@ -38,21 +40,22 @@ public class SignIn {
             AuthEventLog log,
             PasswordHasher hasher,
             AttemptLimit perAddress,
-            AuthSettings auth,
+            CatalogHolder catalogHolder,
             Clock clock,
             TransactionOperations tx) {
         this.accounts = accounts;
         this.log = log;
         this.hasher = hasher;
         this.perAddress = perAddress;
-        this.auth = auth;
+        this.catalogHolder = catalogHolder;
         this.clock = clock;
         this.tx = tx;
         this.fixedHash = hasher.hash(LinkToken.generate().value());
     }
 
     public CurrentUser signIn(String email, String password, String clientAddress) {
-        if (!auth.localEnabled()) {
+        boolean localEnabled = catalogHolder.current().map(Catalog::auth).map(AuthSettings::localEnabled).orElse(true);
+        if (!localEnabled) {
             throw new IdentityException(Code.LOCAL_LOGIN_DISABLED);
         }
         Instant now = clock.instant();

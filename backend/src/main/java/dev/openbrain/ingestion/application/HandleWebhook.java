@@ -1,6 +1,7 @@
 package dev.openbrain.ingestion.application;
 
 import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.CatalogHolder;
 import dev.openbrain.catalog.CommitSha;
 import dev.openbrain.catalog.ProjectSource;
 import dev.openbrain.catalog.RefKind;
@@ -33,13 +34,13 @@ public final class HandleWebhook {
     static final int PRIORITY = 10;
     private static final String REF_PREFIX = "refs/heads/";
 
-    private final Catalog catalog;
+    private final CatalogHolder catalogHolder;
     private final JobQueue queue;
     private final JsonMapper json;
     private final Clock clock;
 
-    public HandleWebhook(Catalog catalog, JobQueue queue, JsonMapper json, Clock clock) {
-        this.catalog = catalog;
+    public HandleWebhook(CatalogHolder catalogHolder, JobQueue queue, JsonMapper json, Clock clock) {
+        this.catalogHolder = catalogHolder;
         this.queue = queue;
         this.json = json;
         this.clock = clock;
@@ -47,7 +48,8 @@ public final class HandleWebhook {
 
     /** @param token the value of the {@code X-Gitlab-Token} header, if there was one */
     public Result handle(@Nullable String token, String body) {
-        if (!authentic(token)) {
+        Catalog catalog = catalogHolder.current().orElse(null);
+        if (catalog == null || !authentic(catalog, token)) {
             return Result.UNAUTHORIZED;
         }
         JsonNode event;
@@ -68,7 +70,7 @@ public final class HandleWebhook {
             return Result.ACCEPTED;
         }
         String commit = event.path("checkout_sha").asString(event.path("after").asString(""));
-        for (Target target : targets(project, ref.substring(REF_PREFIX.length()))) {
+        for (Target target : targets(catalog, project, ref.substring(REF_PREFIX.length()))) {
             queue.enqueue(
                     SyncJob.TYPE,
                     target.source().value() + ":" + target.ref() + ":" + keyPart(commit),
@@ -81,7 +83,7 @@ public final class HandleWebhook {
 
     private record Target(SourceId source, RefKind ref) {}
 
-    private List<Target> targets(String gitlabPath, String branch) {
+    private List<Target> targets(Catalog catalog, String gitlabPath, String branch) {
         List<Target> targets = new ArrayList<>();
         if (catalog.vault().project().equals(gitlabPath)) {
             if (catalog.vaultSettings().mainBranch().equals(branch)) {
@@ -117,7 +119,7 @@ public final class HandleWebhook {
         return "hook-" + UUID.randomUUID();
     }
 
-    private boolean authentic(@Nullable String token) {
+    private boolean authentic(Catalog catalog, @Nullable String token) {
         String secret = catalog.gitlab().webhookSecret();
         if (secret == null || secret.isBlank() || token == null || token.isBlank()) {
             return false;

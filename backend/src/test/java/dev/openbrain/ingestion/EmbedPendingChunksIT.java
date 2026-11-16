@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.openbrain.catalog.AiSettings;
 import dev.openbrain.catalog.RefKind;
-import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.CatalogHolder;
 import dev.openbrain.ingestion.application.EmbedPendingChunks;
 import dev.openbrain.testsupport.FakeAi;
 import org.junit.jupiter.api.BeforeEach;
@@ -25,7 +25,7 @@ class EmbedPendingChunksIT extends SyncTestBase {
     @Autowired FakeAi ai;
     @Autowired org.springframework.jdbc.core.JdbcTemplate db;
     @Autowired dev.openbrain.ingestion.application.SyncSource syncSource;
-    @Autowired Catalog catalog;
+    @Autowired CatalogHolder catalogHolder;
 
     SyncTestRemote repo;
 
@@ -38,7 +38,8 @@ class EmbedPendingChunksIT extends SyncTestBase {
 
     @Test void embedsOnlyChunksWithoutEmbedding() throws Exception {
         syncSource.sync(shop, RefKind.DEVELOP);
-        db.update("insert into embedding_state(singleton, active_model, active_dimensions, target_model, target_dimensions, rebuilding) values (true, ?, ?, ?, ?, false)", catalog.ai().embeddingModel(), catalog.ai().embeddingDimensions(), catalog.ai().embeddingModel(), catalog.ai().embeddingDimensions());
+        AiSettings aiSettings = catalogHolder.require().ai();
+        db.update("insert into embedding_state(singleton, active_model, active_dimensions, target_model, target_dimensions, rebuilding) values (true, ?, ?, ?, ?, false)", aiSettings.embeddingModel(), aiSettings.embeddingDimensions(), aiSettings.embeddingModel(), aiSettings.embeddingDimensions());
         db.update("update chunk set embedding = '[0.2,0.3]' where id = (select min(c.id) from chunk c join document d on d.id = c.document_id join source_snapshot s on s.id = d.snapshot_id where s.status = 'ACTIVE')");
         int pending = java.util.Objects.requireNonNull(db.queryForObject("select count(*) from chunk c join document d on d.id = c.document_id join source_snapshot s on s.id = d.snapshot_id where s.status = 'ACTIVE' and c.embedding is null", Integer.class));
         embed.run();
@@ -63,7 +64,7 @@ class EmbedPendingChunksIT extends SyncTestBase {
 
     @Test void changedDimensionReindexesAndKeepsOldUsable() throws Exception {
         syncSource.sync(shop, RefKind.DEVELOP);
-        AiSettings current = catalog.ai();
+        AiSettings current = catalogHolder.require().ai();
         AiSettings resized = withDimensions(current, 768);
         embed.run(current);
         assertThat(activeDimensions()).isEqualTo(current.embeddingDimensions());

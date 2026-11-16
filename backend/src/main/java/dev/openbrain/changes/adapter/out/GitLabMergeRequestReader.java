@@ -1,6 +1,8 @@
 package dev.openbrain.changes.adapter.out;
 
 import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.CatalogHolder;
+import dev.openbrain.catalog.GitLabSettings;
 import dev.openbrain.catalog.ProjectSource;
 import dev.openbrain.changes.application.port.OpenLiveMergeRequests;
 import java.io.InputStream;
@@ -11,6 +13,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
@@ -21,19 +24,26 @@ import tools.jackson.databind.json.JsonMapper;
 public class GitLabMergeRequestReader implements OpenLiveMergeRequests {
     static final int MAX_BODY_BYTES = 1024 * 1024;
 
-    private final String apiBase;
-    private final String token;
+    private final @Nullable CatalogHolder catalogHolder;
+    private final @Nullable String fixedApiBase;
+    private final @Nullable String fixedToken;
     private final JsonMapper json;
     private final HttpClient http;
 
     @Autowired
-    public GitLabMergeRequestReader(Catalog catalog, JsonMapper json) {
-        this(catalog.gitlab().baseUrl(), catalog.gitlab().serviceToken(), json);
+    public GitLabMergeRequestReader(CatalogHolder catalogHolder, JsonMapper json) {
+        this.catalogHolder = catalogHolder;
+        this.fixedApiBase = null;
+        this.fixedToken = null;
+        this.json = json;
+        this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5))
+                .followRedirects(HttpClient.Redirect.NEVER).build();
     }
 
     GitLabMergeRequestReader(String baseUrl, String token, JsonMapper json) {
-        this.apiBase = stripSlash(baseUrl) + "/api/v4";
-        this.token = token;
+        this.catalogHolder = null;
+        this.fixedApiBase = stripSlash(baseUrl) + "/api/v4";
+        this.fixedToken = token;
         this.json = json;
         this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5))
                 .followRedirects(HttpClient.Redirect.NEVER).build();
@@ -41,7 +51,18 @@ public class GitLabMergeRequestReader implements OpenLiveMergeRequests {
 
     @Override
     public boolean hasOpen(ProjectSource project) {
-        if (token == null || token.isBlank()) return false;
+        String apiBase;
+        String token;
+        if (catalogHolder != null) {
+            GitLabSettings gl = catalogHolder.current().map(Catalog::gitlab).orElse(null);
+            if (gl == null) return false;
+            apiBase = stripSlash(gl.baseUrl()) + "/api/v4";
+            token = gl.serviceToken();
+        } else {
+            apiBase = fixedApiBase;
+            token = fixedToken;
+        }
+        if (apiBase == null || token == null || token.isBlank()) return false;
         String encodedPath = encode(project.ref().project());
         String targetBranch = encode(project.liveBranch());
         URI uri = URI.create(apiBase + "/projects/" + encodedPath

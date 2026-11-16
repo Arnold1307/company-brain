@@ -1,6 +1,7 @@
 package dev.openbrain.proposals.adapter.out;
 
 import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.CatalogHolder;
 import dev.openbrain.proposals.application.port.OpenProposalsReader;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -28,28 +29,28 @@ public final class GitLabOpenProposalReader implements OpenProposalsReader {
     private static final int MAX_DIFF = 20_000;
     private static final int MAX_BODY = 5_000_000;
 
-    private final String apiBase;
-    private final String vaultProject;
-    private final String mainBranch;
+    private final CatalogHolder catalogHolder;
     private final JsonMapper json;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5))
             .followRedirects(HttpClient.Redirect.NEVER).build();
 
-    public GitLabOpenProposalReader(Catalog catalog, JsonMapper json) {
-        this.apiBase = catalog.gitlab().baseUrl().replaceAll("/+$", "") + "/api/v4";
-        this.vaultProject = catalog.vault().project();
-        this.mainBranch = catalog.vaultSettings().mainBranch();
+    public GitLabOpenProposalReader(CatalogHolder catalogHolder, JsonMapper json) {
+        this.catalogHolder = catalogHolder;
         this.json = json;
     }
 
     @Override
     public OpenProposals list(String userReadApiPat) {
         if (userReadApiPat == null || userReadApiPat.isBlank()) throw new Unavailable();
+        Catalog catalog = catalogHolder.require();
+        String apiBase = catalog.gitlab().baseUrl().replaceAll("/+$", "") + "/api/v4";
+        String vaultProject = catalog.vault().project();
+        String mainBranch = catalog.vaultSettings().mainBranch();
         String project = "/projects/" + encode(vaultProject);
 
         List<MergeRequest> mergeRequests = new ArrayList<>();
         Set<String> sourceBranches = new HashSet<>();
-        for (JsonNode item : array(userReadApiPat, project
+        for (JsonNode item : array(apiBase, userReadApiPat, project
                 + "/merge_requests?state=opened&order_by=created_at&sort=desc&per_page=" + LIMIT)) {
             long iid = item.path("iid").asLong();
             String source = item.path("source_branch").asString("");
@@ -58,27 +59,27 @@ public final class GitLabOpenProposalReader implements OpenProposalsReader {
             mergeRequests.add(new MergeRequest(iid, item.path("title").asString(""), item.path("web_url").asString(""),
                     source, draft ? "DRAFT" : "OPEN", item.path("author").path("username").asString(""),
                     item.path("created_at").asString(""),
-                    diffs(userReadApiPat, project + "/merge_requests/" + iid + "/changes", "changes")));
+                    diffs(apiBase, userReadApiPat, project + "/merge_requests/" + iid + "/changes", "changes")));
         }
 
         List<Branch> branches = new ArrayList<>();
-        for (JsonNode item : array(userReadApiPat, project
+        for (JsonNode item : array(apiBase, userReadApiPat, project
                 + "/repository/branches?search=" + encode(BRANCH_PREFIX) + "&per_page=" + LIMIT)) {
             String name = item.path("name").asString("");
             if (!name.startsWith(BRANCH_PREFIX) || sourceBranches.contains(name)) continue;
             JsonNode commit = item.path("commit");
             branches.add(new Branch(name, item.path("web_url").asString(""), "BRANCH",
                     commit.path("author_name").asString(""), commit.path("created_at").asString(""),
-                    diffs(userReadApiPat, project + "/repository/compare?from=" + encode(mainBranch)
+                    diffs(apiBase, userReadApiPat, project + "/repository/compare?from=" + encode(mainBranch)
                             + "&to=" + encode(name), "diffs")));
         }
         return new OpenProposals(mergeRequests, branches);
     }
 
-    private List<FileDiff> diffs(String pat, String path, String key) {
+    private List<FileDiff> diffs(String apiBase, String pat, String path, String key) {
         JsonNode body;
         try {
-            body = get(pat, path);
+            body = get(apiBase, pat, path);
         } catch (NotReadable gone) {
             // the merge request or branch was closed between two calls: it is listed without a diff
             return List.of();
@@ -95,13 +96,13 @@ public final class GitLabOpenProposalReader implements OpenProposalsReader {
         return List.copyOf(files);
     }
 
-    private JsonNode array(String pat, String path) {
-        JsonNode body = get(pat, path);
+    private JsonNode array(String apiBase, String pat, String path) {
+        JsonNode body = get(apiBase, pat, path);
         if (!body.isArray()) throw new Unavailable();
         return body;
     }
 
-    private JsonNode get(String pat, String path) {
+    private JsonNode get(String apiBase, String pat, String path) {
         HttpRequest request = HttpRequest.newBuilder(URI.create(apiBase + path)).timeout(Duration.ofSeconds(10))
                 .header("PRIVATE-TOKEN", pat).header("Accept", "application/json").GET().build();
         try {

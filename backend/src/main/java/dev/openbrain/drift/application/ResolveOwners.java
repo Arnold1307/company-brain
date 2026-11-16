@@ -1,6 +1,7 @@
 package dev.openbrain.drift.application;
 
 import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.CatalogHolder;
 import dev.openbrain.catalog.ProjectSource;
 import dev.openbrain.catalog.SourceId;
 import dev.openbrain.identity.AccessScopeResolver;
@@ -13,6 +14,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Pattern;
@@ -22,12 +24,12 @@ import org.springframework.stereotype.Component;
 @Component
 public final class ResolveOwners implements StatusContributor {
     private static final Pattern USERNAME = Pattern.compile("[A-Za-z0-9_.-]{1,100}");
-    private final Catalog catalog;
+    private final CatalogHolder catalogHolder;
     private final ReadDocument documents;
     private final AccessScopeResolver scopes;
 
-    public ResolveOwners(Catalog catalog, ReadDocument documents, AccessScopeResolver scopes) {
-        this.catalog = catalog;
+    public ResolveOwners(CatalogHolder catalogHolder, ReadDocument documents, AccessScopeResolver scopes) {
+        this.catalogHolder = catalogHolder;
         this.documents = documents;
         this.scopes = scopes;
     }
@@ -42,6 +44,9 @@ public final class ResolveOwners implements StatusContributor {
 
     @Override
     public List<StatusNote> notes() {
+        Optional<Catalog> maybe = catalogHolder.current();
+        if (maybe.isEmpty()) return List.of();
+        Catalog catalog = maybe.get();
         List<StatusNote> notes = new ArrayList<>();
         notes.addAll(noOwnerNotes(catalog.vault().id(), catalog.vaultSettings().defaultOwners()));
         for (ProjectSource project : catalog.projects()) {
@@ -51,6 +56,8 @@ public final class ResolveOwners implements StatusContributor {
     }
 
     private List<String> resolve(SourceFile file) {
+        Catalog catalog = catalogHolder.current().orElse(null);
+        if (catalog == null) return List.of();
         if (file.source().equals(catalog.vault().id())) {
             if (file.path() != null && !file.path().isBlank()) {
                 try {
