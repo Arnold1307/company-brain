@@ -116,7 +116,7 @@ class ResolveOwnersTest {
     }
 
     private ResolveOwners resolver() {
-        return new ResolveOwners(catalog, documents, scopes);
+        return new ResolveOwners(dev.openbrain.testsupport.CatalogHolders.fixed(catalog), documents, scopes);
     }
 
     private static DocumentView document(SourceId source, String path, Map<String, Object> frontmatter) {

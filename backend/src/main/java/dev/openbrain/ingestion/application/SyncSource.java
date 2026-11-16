@@ -1,6 +1,7 @@
 package dev.openbrain.ingestion.application;
 
 import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.CatalogHolder;
 import dev.openbrain.catalog.CommitSha;
 import dev.openbrain.catalog.ProjectSource;
 import dev.openbrain.catalog.RefKind;
@@ -54,7 +55,7 @@ public final class SyncSource {
     static final String FETCH_FAILED = "Abruf aus GitLab fehlgeschlagen. Der letzte gute Stand bleibt sichtbar.";
     static final String BUILD_FAILED = "Aufbau des Stands fehlgeschlagen. Der letzte gute Stand bleibt sichtbar.";
 
-    private final Catalog catalog;
+    private final CatalogHolder catalogHolder;
     private final GitRepositoryReader reader;
     private final KnowledgeWriter writer;
     private final SyncStates states;
@@ -63,13 +64,13 @@ public final class SyncSource {
     private final Map<String, ReentrantLock> locks = new ConcurrentHashMap<>();
 
     public SyncSource(
-            Catalog catalog,
+            CatalogHolder catalogHolder,
             GitRepositoryReader reader,
             KnowledgeWriter writer,
             SyncStates states,
             Consumer<SnapshotActivated> events,
             Clock clock) {
-        this.catalog = catalog;
+        this.catalogHolder = catalogHolder;
         this.reader = reader;
         this.writer = writer;
         this.states = states;
@@ -236,6 +237,11 @@ public final class SyncSource {
     }
 
     private Optional<Target> target(SourceId id, RefKind ref) {
+        Optional<Catalog> maybe = catalogHolder.current();
+        if (maybe.isEmpty()) {
+            return Optional.empty();
+        }
+        Catalog catalog = maybe.get();
         if (catalog.vault().id().equals(id)) {
             if (ref != RefKind.MAIN) {
                 return Optional.empty();

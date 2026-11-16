@@ -1,6 +1,7 @@
 package dev.openbrain.drift.application;
 
 import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.CatalogHolder;
 import dev.openbrain.catalog.ProjectSource;
 import dev.openbrain.catalog.RefKind;
 import dev.openbrain.catalog.SourceId;
@@ -26,17 +27,19 @@ public class FindCandidates {
      */
     static final int UNMAPPED_LIMIT = 3;
     static final double UNMAPPED_MIN_SCORE = 0.75;
-    private final Catalog catalog;
+    private final CatalogHolder catalogHolder;
     private final KnowledgeStore knowledge;
     private final SearchKnowledge search;
 
-    public FindCandidates(Catalog catalog, KnowledgeStore knowledge, SearchKnowledge search) {
-        this.catalog = catalog;
+    public FindCandidates(CatalogHolder catalogHolder, KnowledgeStore knowledge, SearchKnowledge search) {
+        this.catalogHolder = catalogHolder;
         this.knowledge = knowledge;
         this.search = search;
     }
 
     public CandidateSet forChange(AccessScope scope, ChangeSubject change) {
+        Catalog catalog = catalogHolder.current().orElse(null);
+        if (catalog == null) return CandidateSet.nothingSearched();
         SourceId projectId = change.source();
         SourceId vaultId = catalog.vault().id();
         if (!scope.canRead(projectId) || !scope.canRead(vaultId)) return CandidateSet.nothingSearched();

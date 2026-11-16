@@ -24,9 +24,18 @@ class SourceTableTest extends PostgresTestBase {
     @Autowired
     SyncSourcesTable sync;
 
+    @Autowired
+    CatalogHolder holder;
+
     @BeforeEach
     void cleanSourceTable() {
         jdbc.update("delete from source");
+    }
+
+    @org.junit.jupiter.api.AfterEach
+    void restoreExampleSources() {
+        sync.sync(new LoadCatalog().load(Path.of("config", "open-brain.example.yaml"), ENV));
+        holder.reload();
     }
 
     @Test

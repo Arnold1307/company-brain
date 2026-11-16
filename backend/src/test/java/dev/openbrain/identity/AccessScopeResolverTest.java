@@ -17,26 +17,24 @@ import com.github.tomakehurst.wiremock.client.MappingBuilder;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.http.Fault;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
-import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.CatalogHolder;
 import dev.openbrain.catalog.SourceId;
+import dev.openbrain.catalog.SourceKind;
+import dev.openbrain.catalog.application.port.SourceRegistry;
 import dev.openbrain.identity.IdentityTestSupport.Browser;
 import dev.openbrain.identity.IdentityTestSupport.Res;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import dev.openbrain.settings.Setting;
+import dev.openbrain.settings.application.SettingsService;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -62,36 +60,6 @@ class AccessScopeResolverTest extends IdentityTestBase {
         GITLAB.start();
     }
 
-    /** The example configuration with GitLab at the stand-in and a second project nobody here may read. */
-    @DynamicPropertySource
-    static void gitlabAtStandIn(DynamicPropertyRegistry registry) {
-        registry.add("open-brain.config", AccessScopeResolverTest::configFile);
-    }
-
-    private static String configFile() {
-        try {
-            String example = Files.readString(Path.of("config/open-brain.example.yaml"), StandardCharsets.UTF_8);
-            String secretProject = """
-                      - project: secret/x
-                        displayName: Geheimprojekt
-                        developBranch: main
-                        liveBranch: prod
-                        changelog: CHANGELOG.md
-                        readme: README.md
-                        docs: ["docs/**/*.md"]
-
-                    ai:""";
-            String config = example.replace("https://gitlab.example.com", GITLAB.baseUrl())
-                    .replace("\nai:", "\n" + secretProject);
-            Path file = Files.createTempFile("open-brain-scope-test", ".yaml");
-            file.toFile().deleteOnExit();
-            Files.writeString(file, config);
-            return file.toString();
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
-    }
-
     /** A test-only content route that takes the scope as a parameter, as every content controller will. */
     @TestConfiguration(proxyBeanMethods = false)
     static class ProbeRoutes {
@@ -115,7 +83,13 @@ class AccessScopeResolverTest extends IdentityTestBase {
     AccessScopeResolver resolver;
 
     @Autowired
-    Catalog catalog;
+    CatalogHolder catalogHolder;
+
+    @Autowired
+    SettingsService settings;
+
+    @Autowired
+    SourceRegistry sources;
 
     private UserId user;
     private UserId newUser;
@@ -128,6 +102,9 @@ class AccessScopeResolverTest extends IdentityTestBase {
     void setUp() {
         clock.set(START);
         GITLAB.resetAll();
+        sources.upsert(new SourceRegistry.Entry(SourceKind.PROJECT, SECRET, "Geheimprojekt", Map.of()));
+        settings.save(Map.of(Setting.GITLAB_URL, GITLAB.baseUrl()));
+        catalogHolder.reload();
         vaultId = idOf(VAULT);
         shopId = idOf(SHOP);
         secretId = idOf(SECRET);
@@ -138,6 +115,13 @@ class AccessScopeResolverTest extends IdentityTestBase {
         assertThat(mara.signIn(MARA, PW).status()).isEqualTo(200);
         connect(mara, MARA, 42, MARA_PAT);
         stubTree(SHOP, 200);
+    }
+
+    @AfterEach
+    void restoreSharedCatalog() {
+        sources.deactivateAllExcept(List.of(VAULT, SHOP));
+        settings.save(Map.of(Setting.GITLAB_URL, "https://gitlab.example.com"));
+        catalogHolder.reload();
     }
 
     // ---- the tests of the brief ----
@@ -401,7 +385,7 @@ class AccessScopeResolverTest extends IdentityTestBase {
     }
 
     private SourceId idOf(String path) {
-        return catalog.byGitlabPath(path).orElseThrow().id();
+        return catalogHolder.require().byGitlabPath(path).orElseThrow().id();
     }
 
     /** Connects the account with the given PAT; GitLab reports the account behind that PAT only for that PAT. */

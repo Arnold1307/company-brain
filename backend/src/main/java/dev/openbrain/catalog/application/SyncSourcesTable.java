@@ -31,6 +31,7 @@ public class SyncSourcesTable {
         vaultConfig.put("include", vault.include());
         vaultConfig.put("exclude", vault.exclude());
         vaultConfig.put("proposalFolder", vault.proposalFolder());
+        vaultConfig.put("defaultOwners", vault.defaultOwners());
         ids.put(vaultPath, registry.upsert(new SourceRegistry.Entry(SourceKind.VAULT, vaultPath, vaultPath, vaultConfig)));
         for (ProjectSource p : catalog.projects()) {
             ids.put(
@@ -51,6 +52,7 @@ public class SyncSourcesTable {
         config.put("docs", p.docs());
         config.put("vaultPaths", p.vaultPaths());
         config.put("driftIgnorePaths", p.driftIgnorePaths());
+        config.put("owners", p.owners());
         return config;
     }
 }

@@ -1,6 +1,6 @@
 package dev.openbrain.drift.application;
 
-import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.CatalogHolder;
 import dev.openbrain.catalog.SourceId;
 import dev.openbrain.drift.adapter.out.DriftPendingRepository;
 import dev.openbrain.drift.adapter.out.FindingJdbcRepository;
@@ -49,7 +49,7 @@ public class CheckDrift {
 
     private enum Outcome { DONE, SKIPPED, DISCARDED, BUDGET_EXHAUSTED, AI_UNAVAILABLE }
 
-    private final Catalog catalog;
+    private final CatalogHolder catalogHolder;
     private final DriftPendingRepository pending;
     private final JobQueue jobs;
     private final FindCandidates candidates;
@@ -63,10 +63,10 @@ public class CheckDrift {
     private final TransactionTemplate perChange;
     private final TransactionTemplate ownTransaction;
 
-    public CheckDrift(Catalog catalog, DriftPendingRepository pending, JobQueue jobs, FindCandidates candidates,
+    public CheckDrift(CatalogHolder catalogHolder, DriftPendingRepository pending, JobQueue jobs, FindCandidates candidates,
             DriftAnalyzer analyzer, DailyDriftCheckBudget budget, AccessScopeResolver scopes, UpsertFinding upsert,
             FindingJdbcRepository findings, MeterRegistry metrics, Clock clock, PlatformTransactionManager transactions) {
-        this.catalog = catalog;
+        this.catalogHolder = catalogHolder;
         this.pending = pending;
         this.jobs = jobs;
         this.candidates = candidates;
@@ -96,7 +96,7 @@ public class CheckDrift {
     /** Deliberately not transactional: every change gets its own transaction, see {@link #checkOne}. */
     public void process(DriftCheckJob job) {
         SourceId source = job.source();
-        SourceId vault = catalog.vault().id();
+        SourceId vault = catalogHolder.require().vault().id();
         @Nullable AccessScope scope = source.equals(vault) ? null : scopes.forBackgroundDrift(source, vault);
         for (long id : pending.pendingIds(source)) {
             Outcome outcome = Objects.requireNonNull(perChange.execute(status -> checkOne(id, scope)));

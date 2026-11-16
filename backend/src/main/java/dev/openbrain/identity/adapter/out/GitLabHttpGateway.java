@@ -1,6 +1,6 @@
 package dev.openbrain.identity.adapter.out;
 
-import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.CatalogHolder;
 import dev.openbrain.identity.application.port.PatGateway;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -36,24 +36,47 @@ class GitLabHttpGateway implements PatGateway {
 
     static final Duration TIMEOUT = Duration.ofSeconds(10);
 
-    private final String apiBase;
+    private final @Nullable CatalogHolder catalogHolder;
+    private final @Nullable String fixedApiBase;
     private final JsonMapper json;
     private final Duration timeout;
     private final HttpClient http;
 
     @Autowired
-    GitLabHttpGateway(Catalog catalog, JsonMapper json) {
-        this(catalog.gitlab().baseUrl(), json, TIMEOUT);
+    GitLabHttpGateway(CatalogHolder catalogHolder, JsonMapper json) {
+        this.catalogHolder = catalogHolder;
+        this.fixedApiBase = null;
+        this.json = json;
+        this.timeout = TIMEOUT;
+        this.http = HttpClient.newBuilder()
+                .connectTimeout(timeout)
+                .followRedirects(HttpClient.Redirect.NEVER)
+                .build();
     }
 
     GitLabHttpGateway(String baseUrl, JsonMapper json, Duration timeout) {
-        this.apiBase = (baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl) + "/api/v4";
+        this.catalogHolder = null;
+        this.fixedApiBase = stripSlash(baseUrl) + "/api/v4";
         this.json = json;
         this.timeout = timeout;
         this.http = HttpClient.newBuilder()
                 .connectTimeout(timeout)
                 .followRedirects(HttpClient.Redirect.NEVER)
                 .build();
+    }
+
+    private static String stripSlash(String baseUrl) {
+        return baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
+    }
+
+    private String apiBase() {
+        if (catalogHolder != null) {
+            return stripSlash(catalogHolder.require().gitlab().baseUrl()) + "/api/v4";
+        }
+        if (fixedApiBase != null) {
+            return fixedApiBase;
+        }
+        throw new IllegalStateException("GitLab base URL is not configured");
     }
 
     @Override
@@ -104,7 +127,7 @@ class GitLabHttpGateway implements PatGateway {
     }
 
     private HttpResponse<String> get(String path, String pat) {
-        HttpRequest request = HttpRequest.newBuilder(URI.create(apiBase + path))
+        HttpRequest request = HttpRequest.newBuilder(URI.create(apiBase() + path))
                 .timeout(timeout)
                 .header("PRIVATE-TOKEN", pat)
                 .header("Accept", "application/json")

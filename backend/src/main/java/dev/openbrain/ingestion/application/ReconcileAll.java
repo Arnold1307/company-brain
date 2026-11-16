@@ -1,6 +1,7 @@
 package dev.openbrain.ingestion.application;
 
 import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.CatalogHolder;
 import dev.openbrain.catalog.ProjectSource;
 import dev.openbrain.catalog.RefKind;
 import dev.openbrain.catalog.SourceId;
@@ -8,6 +9,7 @@ import dev.openbrain.platform.jobs.JobQueue;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.Optional;
 
 /**
  * The nightly check that makes up for lost webhooks: queues a sync for every ref of every source. The key holds the
@@ -18,17 +20,22 @@ public final class ReconcileAll {
 
     static final int PRIORITY = 0;
 
-    private final Catalog catalog;
+    private final CatalogHolder catalogHolder;
     private final JobQueue queue;
     private final Clock clock;
 
-    public ReconcileAll(Catalog catalog, JobQueue queue, Clock clock) {
-        this.catalog = catalog;
+    public ReconcileAll(CatalogHolder catalogHolder, JobQueue queue, Clock clock) {
+        this.catalogHolder = catalogHolder;
         this.queue = queue;
         this.clock = clock;
     }
 
     public void run() {
+        Optional<Catalog> maybe = catalogHolder.current();
+        if (maybe.isEmpty()) {
+            return;
+        }
+        Catalog catalog = maybe.get();
         String day = "reconcile-" + LocalDate.now(clock.withZone(ZoneOffset.UTC));
         enqueue(catalog.vault().id(), RefKind.MAIN, day);
         for (ProjectSource project : catalog.projects()) {

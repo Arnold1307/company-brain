@@ -1,7 +1,7 @@
 package dev.openbrain.ingestion.application;
 
 import dev.openbrain.catalog.AiSettings;
-import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.CatalogHolder;
 import dev.openbrain.knowledge.KnowledgeWriter;
 import dev.openbrain.platform.SecretScanner;
 import dev.openbrain.platform.StatusContributor;
@@ -17,7 +17,7 @@ import java.util.List;
 /** Batches active chunks for embedding; plain-text chunks remain available if the provider is down. */
 public final class EmbedPendingChunks implements StatusContributor {
     private static final int BATCH_SIZE = 32;
-    private final Catalog catalog;
+    private final CatalogHolder catalogHolder;
     private final KnowledgeWriter writer;
     private final EmbeddingGateway gateway;
     private final SecretScanner secrets;
@@ -26,14 +26,18 @@ public final class EmbedPendingChunks implements StatusContributor {
     private volatile boolean unavailable;
     private volatile boolean secretMasked;
 
-    public EmbedPendingChunks(Catalog catalog, KnowledgeWriter writer, EmbeddingGateway gateway,
+    public EmbedPendingChunks(CatalogHolder catalogHolder, KnowledgeWriter writer, EmbeddingGateway gateway,
             SecretScanner secrets, Clock clock) {
-        this.catalog = catalog; this.writer = writer; this.gateway = gateway; this.secrets = secrets; this.clock = clock;
+        this.catalogHolder = catalogHolder;
+        this.writer = writer;
+        this.gateway = gateway;
+        this.secrets = secrets;
+        this.clock = clock;
         this.reindex = new ReindexIfModelChanged(writer);
     }
 
     public void run() {
-        run(catalog.ai());
+        catalogHolder.current().ifPresent(c -> run(c.ai()));
     }
 
     /** Embeds pending chunks with the given settings; a changed model or dimension starts a shadow rebuild. */

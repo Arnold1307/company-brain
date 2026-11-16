@@ -13,7 +13,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import dev.openbrain.PostgresTestBase;
-import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.CatalogHolder;
 import dev.openbrain.catalog.CommitSha;
 import dev.openbrain.identity.AccessScope;
 import dev.openbrain.identity.CurrentUser;
@@ -42,7 +42,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 class PublishProposalIT extends PostgresTestBase {
     @Autowired PublishProposal publish;
     @Autowired ProposalRepository proposals;
-    @Autowired Catalog catalog;
+    @Autowired CatalogHolder catalogHolder;
     @Autowired JdbcTemplate jdbc;
     @MockitoBean GitLabProposalAccess connection;
     @MockitoBean PatVault pats;
@@ -64,7 +64,7 @@ class PublishProposalIT extends PostgresTestBase {
                 """, Long.class);
         userId = new UserId(java.util.Objects.requireNonNull(id));
         user = new CurrentUser(userId, "proposal@example.test", "Mara", Role.USER);
-        scope = scopeOfAs(userId, catalog.vault().id());
+        scope = scopeOfAs(userId, catalogHolder.require().vault().id());
         when(connection.canPropose(userId)).thenReturn(true);
         when(pats.identityOf(userId)).thenReturn(Optional.of(new GitLabIdentity(7, "mara", "Mara")));
         when(pats.patOf(userId)).thenReturn("dummy-pat-for-mocked-publisher");
@@ -76,7 +76,7 @@ class PublishProposalIT extends PostgresTestBase {
         var receipt = publish.publish(scope, user, new PublishProposal.Request(
                 "Test", "# Test\n", "", BASE, "finding/42"));
         assertThat(receipt.id()).isPositive();
-        assertThat(receipt.path()).startsWith(catalog.vaultSettings().proposalFolder().replaceAll("/+$", "") + "/test-");
+        assertThat(receipt.path()).startsWith(catalogHolder.require().vaultSettings().proposalFolder().replaceAll("/+$", "") + "/test-");
         assertThat(jdbc.queryForObject("select count(*) from proposal where author_id = ?", Integer.class, userId.value()))
                 .isEqualTo(1);
         verify(publisher).publish(any());
@@ -214,7 +214,7 @@ class PublishProposalIT extends PostgresTestBase {
     }
 
     private String folder() {
-        return catalog.vaultSettings().proposalFolder().replaceAll("/+$", "");
+        return catalogHolder.require().vaultSettings().proposalFolder().replaceAll("/+$", "");
     }
 
     private PublishProposal.Request request(String title, String content, @Nullable String path) {

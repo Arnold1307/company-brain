@@ -1,6 +1,6 @@
 package dev.openbrain.proposals;
 
-import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.CatalogHolder;
 import dev.openbrain.identity.PatVault;
 import dev.openbrain.identity.GitLabProposalAccess;
 import dev.openbrain.platform.SecretScanner;
@@ -14,9 +14,9 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration(proxyBeanMethods = false)
 class ProposalConfig {
-    @Bean PublishProposal publishProposal(Catalog catalog, GitLabProposalAccess connection, PatVault pats,
+    @Bean PublishProposal publishProposal(CatalogHolder catalogHolder, GitLabProposalAccess connection, PatVault pats,
             VaultProposalPublisher publisher, SecretScanner scanner, Clock clock, ReadDocument readDocument,
             ProposalRepository proposals) {
-        return new PublishProposal(catalog, connection, pats, publisher, scanner, clock, readDocument, proposals);
+        return new PublishProposal(catalogHolder, connection, pats, publisher, scanner, clock, readDocument, proposals);
     }
 }
