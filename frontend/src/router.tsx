@@ -18,10 +18,12 @@ import ProposalsPage from './features/proposals/ProposalsPage'
 import ProposalEditor from './features/proposals/ProposalEditor'
 
 function GoLiveRedirect() { const { id } = useParams(); return <Navigate to={`/projects/${id}?tab=go-live`} replace /> }
+function ActivateRedirect() { return <Navigate to={{ pathname: '/konto-einrichten', search: window.location.search }} replace /> }
 function ProtectedLayout() { return <AppShell><Outlet /></AppShell> }
 const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
-  { path: '/activate', element: <LoginPage activation /> },
+  { path: '/konto-einrichten', element: <LoginPage activation /> },
+  { path: '/activate', element: <ActivateRedirect /> },
   { path: '/onboarding', element: <OnboardingPage /> },
   { path: '/onboarding/gitlab', element: <OnboardingPage gitlabOnly /> },
   { element: <ProtectedLayout />, children: [

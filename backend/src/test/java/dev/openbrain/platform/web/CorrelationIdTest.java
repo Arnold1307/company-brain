@@ -87,7 +87,7 @@ class CorrelationIdTest {
 
     @Test
     void unknownRouteKeepsNotFoundStatusAndCarriesCorrelationId() throws Exception {
-        var result = mvc.perform(get("/probe/does-not-exist"))
+        var result = mvc.perform(get("/api/does-not-exist"))
                 .andExpect(status().isNotFound())
                 .andReturn();
 

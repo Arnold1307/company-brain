@@ -17,7 +17,7 @@ function renderLogin(path = '/login?next=%2Fvault', sso: { displayName: string }
         <Routes>
           <Route path="/login" element={<LoginPage sso={sso} />} />
           <Route path="/onboarding" element={<p>Onboarding</p>} />
-          <Route path="/activate" element={<LoginPage activation />} />
+          <Route path="/konto-einrichten" element={<LoginPage activation />} />
           <Route path="/vault" element={<p>Vault</p>} />
         </Routes>
         <Location />
@@ -53,8 +53,13 @@ describe('LoginPage', () => {
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/onboarding'))
   })
 
+  it('renders the activation form under /konto-einrichten', () => {
+    renderLogin('/konto-einrichten?token=abc')
+    expect(screen.getByRole('heading', { name: 'Konto einrichten' })).toBeInTheDocument()
+  })
+
   it('validates the password rule and explains an expired activation link', async () => {
-    renderLogin('/activate?token=expired')
+    renderLogin('/konto-einrichten?token=expired')
     fireEvent.change(screen.getByLabelText('Neues Passwort'), { target: { value: 'short' } })
     fireEvent.click(screen.getByRole('button', { name: 'Konto aktivieren' }))
     expect(await screen.findByText(/mindestens 12 Zeichen/)).toBeVisible()
