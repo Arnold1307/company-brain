@@ -103,6 +103,11 @@ class IdentityConfig {
     }
 
     @Bean
+    dev.openbrain.identity.application.CreateFirstAdmin createFirstAdmin(PasswordHasher hasher, PasswordPolicy policy) {
+        return new dev.openbrain.identity.application.CreateFirstAdmin(accounts, log, hasher, policy, clock, tx);
+    }
+
+    @Bean
     ChangePassword changePassword(PasswordHasher hasher, PasswordPolicy policy, CatalogHolder catalogHolder) {
         return new ChangePassword(accounts, log, hasher, policy, catalogHolder, clock, tx);
     }
