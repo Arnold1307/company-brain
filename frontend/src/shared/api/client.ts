@@ -59,7 +59,7 @@ function csrfToken() {
 
 export async function fetchWithCsrf(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers)
-  if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
+  if (init.body && !(init.body instanceof FormData) && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
   const token = csrfToken()
   if (token && !['GET', 'HEAD', 'OPTIONS'].includes((init.method ?? 'GET').toUpperCase())) {
     headers.set('X-XSRF-TOKEN', decodeURIComponent(token))

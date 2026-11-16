@@ -8,6 +8,12 @@ const initial: State = { text: '', steps: [], citations: [], error: '', loading:
 
 function abortError(error: unknown) { return error instanceof DOMException && error.name === 'AbortError' }
 
+export type ChatExtraOptions = {
+  circleId?: number | null
+  uploadIds?: number[]
+  webSearch?: boolean
+}
+
 export function useChatStream() {
   const [chatId, setChatId] = useState<number | null>(null)
   const [state, setState] = useState<State>(initial)
@@ -21,7 +27,7 @@ export function useChatStream() {
 
   useEffect(() => () => { controller.current?.abort() }, [])
 
-  const send = useCallback(async (text: string, mode: ChatMode, page: PageContext, sources: number[] = []) => {
+  const send = useCallback(async (text: string, mode: ChatMode, page: PageContext, sources: number[] = [], extra: ChatExtraOptions = {}) => {
     controller.current?.abort()
     const nextController = new AbortController()
     controller.current = nextController
@@ -36,7 +42,15 @@ export function useChatStream() {
       const response = await fetchWithCsrf(`/api/chats/${currentChatId}/messages`, {
         method: 'POST',
         signal: nextController.signal,
-        body: JSON.stringify({ text, mode, sources, page: { kind: page.kind, id: page.id ?? '', source: page.source, path: page.path } }),
+        body: JSON.stringify({
+          text,
+          mode,
+          sources,
+          circleId: extra.circleId ?? null,
+          uploadIds: extra.uploadIds ?? [],
+          webSearch: Boolean(extra.webSearch),
+          page: { kind: page.kind, id: page.id ?? '', source: page.source, path: page.path },
+        }),
       })
       if (!response.ok) throw new Error('stream request failed')
       if (!response.body) throw new Error('stream body unavailable')
