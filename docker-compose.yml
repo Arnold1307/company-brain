@@ -24,8 +24,20 @@ services:
       OPEN_BRAIN_DB_URL: jdbc:postgresql://db:5432/openbrain
       OPEN_BRAIN_DB_USER: openbrain
       OPEN_BRAIN_DB_PASSWORD: ${OPEN_BRAIN_DB_PASSWORD:-openbrain}
+      OPEN_BRAIN_CONFIG: /config/open-brain.yaml
+      OPEN_BRAIN_DATA_DIR: /app/data
+      OPEN_BRAIN_PUBLIC_URL: ${OPEN_BRAIN_PUBLIC_URL:-}
+      # secrets come from .env (see .env.example)
+      OPEN_BRAIN_TOKEN_KEYS: ${OPEN_BRAIN_TOKEN_KEYS:?set OPEN_BRAIN_TOKEN_KEYS in .env, see .env.example}
+      OPEN_BRAIN_GITLAB_SERVICE_TOKEN: ${OPEN_BRAIN_GITLAB_SERVICE_TOKEN:?set OPEN_BRAIN_GITLAB_SERVICE_TOKEN in .env, see .env.example}
+      OPEN_BRAIN_WEBHOOK_SECRET: ${OPEN_BRAIN_WEBHOOK_SECRET:?set OPEN_BRAIN_WEBHOOK_SECRET in .env, see .env.example}
+      OPEN_BRAIN_AI_KEY: ${OPEN_BRAIN_AI_KEY:?set OPEN_BRAIN_AI_KEY in .env, see .env.example}
+    volumes:
+      - ${OPEN_BRAIN_CONFIG_FILE:-./backend/config/open-brain.example.yaml}:/config/open-brain.yaml:ro
+      - app-data:/app/data
     ports:
       - "8080:8080"
 
 volumes:
   db-data:
+  app-data:

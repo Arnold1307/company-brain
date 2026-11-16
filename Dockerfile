@@ -15,7 +15,8 @@ FROM eclipse-temurin:25-jre
 # git is needed to read the configured repositories
 RUN apt-get update && apt-get install -y --no-install-recommends git \
     && rm -rf /var/lib/apt/lists/* \
-    && useradd --system --create-home openbrain
+    && useradd --system --create-home openbrain \
+    && mkdir -p /app/data && chown openbrain /app/data
 USER openbrain
 WORKDIR /app
 COPY --from=backend /build/target/open-brain-*.jar app.jar

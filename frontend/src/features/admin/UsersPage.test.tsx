@@ -41,7 +41,7 @@ describe('admin user management', () => {
   })
 
   it('displays an issued one-time link once without clickable anchor and copies it', async () => {
-    const link = 'https://brain.example.test/activate?token=secret-once'
+    const link = 'https://brain.example.test/konto-einrichten?token=secret-once'
     mount('ADMIN', { 'GET /api/admin/users': new Response(JSON.stringify({ items: [], page: 0, size: 50, total: 0 }), { status: 200 }), 'POST /api/admin/users': new Response(JSON.stringify({ id: 3, email: 'new@example.test', name: 'Neu', role: 'USER', status: 'INVITED', link }), { status: 201 }), '/api/admin/users/2/reset-link': new Response(JSON.stringify({ link }), { status: 200 }) })
     const clipboard = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: clipboard } })
