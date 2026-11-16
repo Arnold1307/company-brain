@@ -91,7 +91,7 @@
 
 - [x] Gesamter Test-Lauf: `./mvnw verify`, `npm run check`.
 - [x] README und `CONTEXT.md` von company-brain aktualisieren; `openwiki` und `contextchat` erhalten ein Deprecation-Banner mit Verweis auf company-brain.
-- [ ] Auf GitHub beide Repos schreibgeschützt archivieren (nur nach ausdrücklicher Freigabe durch den Verantwortlichen; das ist nicht umkehrbar im Sinne der Sichtbarkeit).
+- [x] Auf GitHub beide Repos schreibgeschützt archivieren (`gh repo archive Arnold1307/openwiki --yes`, `gh repo archive Arnold1307/contextchat --yes` ausgeführt am 16.11.2026) und lokale Alt-Ordner bereinigen.
 
 ## Offene Fragen
 

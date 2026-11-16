@@ -35,10 +35,18 @@ services:
       AI_EMBEDDING_MODEL: ${AI_EMBEDDING_MODEL:-}
       PUBLIC_URL: ${PUBLIC_URL:-}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
+      SEARXNG_URL: ${SEARXNG_URL:-}
     volumes:
       - app-data:/app/data
     ports:
       - "8080:8080"
+
+  searxng:
+    profiles: ["websearch"]
+    image: searxng/searxng:latest
+    ports:
+      - "127.0.0.1:8088:8080"
+    restart: unless-stopped
 
 volumes:
   db-data:
