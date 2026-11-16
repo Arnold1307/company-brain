@@ -33,6 +33,12 @@ class SetupConfig {
     }
 
     @Bean
+    dev.openbrain.setup.application.CompleteSetup completeSetup(
+            SetupCode setupCode, dev.openbrain.identity.application.CreateFirstAdmin createFirstAdmin) {
+        return new dev.openbrain.setup.application.CompleteSetup(setupCode, createFirstAdmin);
+    }
+
+    @Bean
     SetupStartupBanner setupStartupBanner(SetupState setupState, SetupCode setupCode, Settings settings) {
         return new SetupStartupBanner(setupState, setupCode, settings);
     }
