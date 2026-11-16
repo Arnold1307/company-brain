@@ -1,15 +1,22 @@
 package dev.openbrain.setup.adapter.in;
 
+import dev.openbrain.catalog.SourceKind;
+import dev.openbrain.catalog.StoredSource;
+import dev.openbrain.catalog.application.SaveSources;
 import dev.openbrain.identity.CurrentUser;
 import dev.openbrain.settings.Setting;
 import dev.openbrain.setup.SetupState;
 import dev.openbrain.setup.application.CompleteSetup;
+import dev.openbrain.setup.application.ListGitLabProjects;
+import dev.openbrain.setup.application.ListGitLabProjects.GitLabChecked;
+import dev.openbrain.setup.application.ListGitLabProjects.SuggestedProjectPage;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -25,26 +32,33 @@ import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.session.FindByIndexNameSessionRepository;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Exposes setup status and first-admin creation under {@code /api/setup}. */
+/** Exposes setup wizard endpoints under {@code /api/setup} and admin source endpoints under {@code /api/admin/sources}. */
 @RestController
-@RequestMapping("/api/setup")
 class SetupController {
 
     static final String SETUP_CODE_HEADER = "X-Setup-Code";
 
     private final SetupState setupState;
     private final CompleteSetup completeSetup;
+    private final ListGitLabProjects gitLabProjects;
     private final Clock clock;
     private final SecurityContextRepository contexts = new HttpSessionSecurityContextRepository();
 
-    SetupController(SetupState setupState, CompleteSetup completeSetup, Clock clock) {
+    SetupController(
+            SetupState setupState,
+            CompleteSetup completeSetup,
+            ListGitLabProjects gitLabProjects,
+            Clock clock) {
         this.setupState = setupState;
         this.completeSetup = completeSetup;
+        this.gitLabProjects = gitLabProjects;
         this.clock = clock;
     }
 
@@ -64,7 +78,34 @@ class SetupController {
 
     record AdminCreatedJson(long id, String email, String name, String role) {}
 
-    @GetMapping
+    record GitLabSetupRequest(@Nullable String url, @Nullable String pat) {
+        @Override
+        public String toString() {
+            return "GitLabSetupRequest[url=" + url + ", pat=***]";
+        }
+    }
+
+    record GitLabCheckedJson(String username, @Nullable String expiresAt, List<String> scopes) {
+        static GitLabCheckedJson of(GitLabChecked c) {
+            return new GitLabCheckedJson(
+                    c.username(), c.expiresAt() == null ? null : c.expiresAt().toString(), c.scopes());
+        }
+    }
+
+    record VaultRequest(String path, @Nullable String mainBranch) {}
+
+    record ProjectRequest(
+            String path,
+            @Nullable String displayName,
+            @Nullable String developBranch,
+            String liveBranch,
+            @Nullable List<String> docs,
+            @Nullable String changelog,
+            @Nullable String readme) {}
+
+    record SaveSourcesRequest(@Nullable VaultRequest vault, @Nullable List<ProjectRequest> projects) {}
+
+    @GetMapping("/api/setup")
     SetupStatusJson status() {
         SetupState.SetupStatus s = setupState.status();
         List<String> missing = s.missing().stream().map(Setting::name).sorted().toList();
@@ -73,7 +114,7 @@ class SetupController {
         return new SetupStatusJson(setupState.required(), s.adminExists(), missing, s.vaultChosen(), sources);
     }
 
-    @PostMapping("/admin")
+    @PostMapping("/api/setup/admin")
     ResponseEntity<AdminCreatedJson> createAdmin(
             @RequestHeader(name = SETUP_CODE_HEADER, required = false) @Nullable String codeHeader,
             @Valid @RequestBody CreateAdminRequest body,
@@ -84,6 +125,98 @@ class SetupController {
         startSession(admin, request, response);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(new AdminCreatedJson(admin.id().value(), admin.email(), admin.name(), admin.role().name()));
+    }
+
+    @PostMapping("/api/setup/gitlab")
+    GitLabCheckedJson verifyAndSaveGitLab(
+            @RequestHeader(name = SETUP_CODE_HEADER, required = false) @Nullable String codeHeader,
+            @RequestBody GitLabSetupRequest body,
+            HttpServletRequest request) {
+        completeSetup.verifyCodeOrAdmin(codeHeader, currentUser(request), request.getRemoteAddr());
+        return GitLabCheckedJson.of(gitLabProjects.verifyAndSave(body.url(), body.pat()));
+    }
+
+    @GetMapping("/api/setup/gitlab/projects")
+    SuggestedProjectPage listSetupGitLabProjects(
+            @RequestHeader(name = SETUP_CODE_HEADER, required = false) @Nullable String codeHeader,
+            @RequestParam(name = "search", defaultValue = "") String search,
+            @RequestParam(name = "page", defaultValue = "1") int page,
+            HttpServletRequest request) {
+        completeSetup.verifyCodeOrAdmin(codeHeader, currentUser(request), request.getRemoteAddr());
+        return gitLabProjects.listProjects(search, page);
+    }
+
+    @PutMapping("/api/setup/sources")
+    ResponseEntity<Void> saveSetupSources(
+            @RequestHeader(name = SETUP_CODE_HEADER, required = false) @Nullable String codeHeader,
+            @RequestBody SaveSourcesRequest body,
+            HttpServletRequest request) {
+        completeSetup.verifyCodeOrAdmin(codeHeader, currentUser(request), request.getRemoteAddr());
+        saveSourcesInternal(body);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/api/admin/sources/gitlab-projects")
+    SuggestedProjectPage listAdminGitLabProjects(
+            @RequestParam(name = "search", defaultValue = "") String search,
+            @RequestParam(name = "page", defaultValue = "1") int page) {
+        return gitLabProjects.listProjects(search, page);
+    }
+
+    @GetMapping("/api/admin/sources")
+    SaveSourcesRequest getAdminSources() {
+        List<StoredSource> active = completeSetup.listActiveSources();
+        VaultRequest vault = null;
+        List<ProjectRequest> projects = new ArrayList<>();
+        for (StoredSource s : active) {
+            if (s.kind() == SourceKind.VAULT) {
+                Object mainBranch = s.config().get("mainBranch");
+                vault = new VaultRequest(s.gitlabPath(), mainBranch == null ? "main" : mainBranch.toString());
+            } else if (s.kind() == SourceKind.PROJECT) {
+                Map<String, Object> cfg = s.config();
+                String dev = cfg.get("developBranch") instanceof String d ? d : "main";
+                String live = cfg.get("liveBranch") instanceof String l ? l : "prod";
+                List<String> docs = cfg.get("docs") instanceof List<?> list
+                        ? list.stream().map(Object::toString).toList()
+                        : List.of("docs/**/*.md");
+                String changelog = cfg.get("changelog") instanceof String c ? c : "CHANGELOG.md";
+                String readme = cfg.get("readme") instanceof String r ? r : "README.md";
+                projects.add(new ProjectRequest(s.gitlabPath(), s.displayName(), dev, live, docs, changelog, readme));
+            }
+        }
+        return new SaveSourcesRequest(vault, projects);
+    }
+
+    @PutMapping("/api/admin/sources")
+    ResponseEntity<Void> saveAdminSources(@RequestBody SaveSourcesRequest body) {
+        saveSourcesInternal(body);
+        return ResponseEntity.noContent().build();
+    }
+
+    private void saveSourcesInternal(SaveSourcesRequest body) {
+        SaveSources.VaultInput vault = body.vault() == null
+                ? null
+                : new SaveSources.VaultInput(body.vault().path(), body.vault().mainBranch());
+        List<SaveSources.ProjectInput> projects = body.projects() == null
+                ? List.of()
+                : body.projects().stream()
+                        .map(p -> new SaveSources.ProjectInput(
+                                p.path(),
+                                p.displayName(),
+                                p.developBranch(),
+                                p.liveBranch(),
+                                p.docs(),
+                                p.changelog(),
+                                p.readme()))
+                        .toList();
+        completeSetup.saveSources(vault, projects);
+    }
+
+    private static @Nullable CurrentUser currentUser(HttpServletRequest request) {
+        if (request.getAttribute("identity.currentUser") instanceof CurrentUser user) {
+            return user;
+        }
+        return null;
     }
 
     private void startSession(CurrentUser user, HttpServletRequest request, HttpServletResponse response) {
