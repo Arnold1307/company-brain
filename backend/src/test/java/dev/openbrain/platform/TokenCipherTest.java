@@ -97,4 +97,19 @@ class TokenCipherTest {
         assertThatThrownBy(() -> cipher("k1:" + key(1) + ",k1:" + key(2)))
                 .isInstanceOf(IllegalStateException.class);
     }
+
+    @Test
+    void fromKeyRoundTripsAndRejectsInvalidInputs() {
+        byte[] raw = new byte[32];
+        java.util.Arrays.fill(raw, (byte) 5);
+        TokenCipher direct = TokenCipher.fromKey("k1", raw);
+        EncryptedToken sealed = direct.encrypt("secret");
+        assertThat(sealed.keyId()).isEqualTo("k1");
+        assertThat(direct.decrypt(sealed)).isEqualTo("secret");
+
+        assertThatThrownBy(() -> TokenCipher.fromKey(" ", raw))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> TokenCipher.fromKey("k1", new byte[16]))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
 }

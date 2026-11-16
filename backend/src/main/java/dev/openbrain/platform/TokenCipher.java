@@ -59,6 +59,17 @@ public final class TokenCipher {
         return new TokenCipher(keys.keySet().iterator().next(), Map.copyOf(keys));
     }
 
+    public static TokenCipher fromKey(String id, byte[] key) {
+        if (id == null || id.isBlank()) {
+            throw new IllegalArgumentException("Key id must not be blank");
+        }
+        if (key == null || key.length != KEY_BYTES) {
+            throw new IllegalArgumentException("Encryption key '" + id + "' must be 32 bytes (AES-256)");
+        }
+        String cleanId = id.trim();
+        return new TokenCipher(cleanId, Map.of(cleanId, new SecretKeySpec(key.clone(), "AES")));
+    }
+
     private static IllegalStateException invalid(String reason) {
         return new IllegalStateException("Environment variable " + ENV_VAR + " is invalid: " + reason);
     }
