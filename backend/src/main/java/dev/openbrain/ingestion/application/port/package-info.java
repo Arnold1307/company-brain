@@ -1,3 +1,3 @@
-/** Stable ports for other modules that need to read repository history. */
-@org.springframework.modulith.NamedInterface("repository-reader")
+@org.jspecify.annotations.NullMarked
+@org.springframework.modulith.NamedInterface("port")
 package dev.openbrain.ingestion.application.port;

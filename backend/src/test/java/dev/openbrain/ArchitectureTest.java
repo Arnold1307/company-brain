@@ -85,8 +85,18 @@ class ArchitectureTest {
     static final ArchRule controllersUseUseCasesOnly = noClasses().that().resideInAPackage("..adapter.in..")
             .should().dependOnClassesThat().resideInAPackage("..adapter.out..");
 
+    /**
+     * Only the Vault proposal publisher may call {@link GitProcess#runWrite}; the {@code demo} module builds local bare
+     * repositories under {@code <data>/demo-remotes} only when the {@code demo} profile is active.
+     */
     @ArchTest
     static final ArchRule onlyVaultPublisherMayWrite = noClasses()
             .that().doNotHaveFullyQualifiedName("dev.openbrain.proposals.adapter.out.GitVaultProposalPublisher")
+            .and().resideOutsideOfPackage("..demo..")
             .should().callMethod(GitProcess.class, "runWrite", java.nio.file.Path.class, String.class, List.class, java.util.Map.class);
+
+    @ArchTest
+    static final ArchRule nonDemoModulesMustNotDependOnDemo = noClasses()
+            .that().resideOutsideOfPackage("..demo..")
+            .should().dependOnClassesThat().resideInAPackage("..demo..");
 }
