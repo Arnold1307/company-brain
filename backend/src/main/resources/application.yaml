@@ -32,6 +32,9 @@ open-brain:
   data-dir: ${OPEN_BRAIN_DATA_DIR:./data}
   # base of one-time links, e.g. https://brain.example.com; empty gives a relative link
   public-url: ${PUBLIC_URL:${OPEN_BRAIN_PUBLIC_URL:}}
+  web-search:
+    # SearXNG base URL for optional web search in the chat; empty disables it
+    searxng-url: ${SEARXNG_URL:}
   server:
     # comma-separated addresses of reverse proxies whose X-Forwarded-For is believed (exact match, no ranges).
     # Empty: X-Forwarded-For is ignored and the TCP peer counts for the per-address sign-in limit.
