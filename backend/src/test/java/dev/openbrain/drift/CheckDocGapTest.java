@@ -149,6 +149,6 @@ class CheckDocGapTest {
     }
 
     private CheckDocGap checker() {
-        return new CheckDocGap(catalog, git, findings);
+        return new CheckDocGap(dev.openbrain.testsupport.CatalogHolders.fixed(catalog), git, findings);
     }
 }

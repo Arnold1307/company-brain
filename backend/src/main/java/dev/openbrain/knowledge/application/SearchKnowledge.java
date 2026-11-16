@@ -1,6 +1,6 @@
 package dev.openbrain.knowledge.application;
 
-import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.CatalogHolder;
 import dev.openbrain.catalog.RefKind;
 import dev.openbrain.catalog.SourceId;
 import dev.openbrain.identity.AccessScope;
@@ -47,12 +47,12 @@ public class SearchKnowledge {
 
     private final JdbcClient jdbc;
     private final EmbeddingGateway embeddings;
-    private final Catalog catalog;
+    private final CatalogHolder catalogHolder;
 
-    public SearchKnowledge(JdbcClient jdbc, EmbeddingGateway embeddings, Catalog catalog) {
+    public SearchKnowledge(JdbcClient jdbc, EmbeddingGateway embeddings, CatalogHolder catalogHolder) {
         this.jdbc = jdbc;
         this.embeddings = embeddings;
-        this.catalog = catalog;
+        this.catalogHolder = catalogHolder;
     }
 
     public List<SearchHit> search(AccessScope scope, SearchQuery query) {
@@ -71,10 +71,11 @@ public class SearchKnowledge {
 
         List<Candidate> fullText = fullText(text, params, query.limit());
         List<Candidate> vector = List.of();
-        if (activeEmbeddingModel().filter(catalog.ai().embeddingModel()::equals).isPresent()) {
+        var ai = catalogHolder.require().ai();
+        if (activeEmbeddingModel().filter(ai.embeddingModel()::equals).isPresent()) {
             try {
                 List<float[]> values = embeddings.embed(List.of(text));
-                if (values.size() == 1 && values.getFirst().length == catalog.ai().embeddingDimensions()) {
+                if (values.size() == 1 && values.getFirst().length == ai.embeddingDimensions()) {
                     vector = vector(values.getFirst(), params, query.limit());
                 }
             } catch (RuntimeException ignored) {

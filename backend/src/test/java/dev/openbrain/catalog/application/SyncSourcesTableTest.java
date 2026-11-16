@@ -33,6 +33,11 @@ class SyncSourcesTableTest {
         public void deactivateAllExcept(Collection<String> gitlabPaths) {
             deactivatedExcept.add(Set.copyOf(gitlabPaths));
         }
+
+        @Override
+        public List<dev.openbrain.catalog.StoredSource> listActive() {
+            return List.of();
+        }
     }
 
     private static Catalog example() {

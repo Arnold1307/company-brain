@@ -48,8 +48,8 @@ class HandleWebhookTest {
                 mock(AiSettings.class),
                 new GitLabSettings("https://gitlab.example.com", "token", configuredSecret == null ? "" : configuredSecret),
                 mock(AuthSettings.class));
-        return new HandleWebhook(catalog, queue, JsonMapper.builder().build(),
-                Clock.fixed(Instant.parse("2026-11-05T08:00:00Z"), ZoneOffset.UTC));
+        return new HandleWebhook(dev.openbrain.testsupport.CatalogHolders.fixed(catalog), queue,
+                JsonMapper.builder().build(), Clock.fixed(Instant.parse("2026-11-05T08:00:00Z"), ZoneOffset.UTC));
     }
 
     @Test

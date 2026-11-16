@@ -1,7 +1,7 @@
 package dev.openbrain.identity.adapter.in;
 
 import dev.openbrain.identity.CurrentUser;
-import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.CatalogHolder;
 import dev.openbrain.identity.application.ConnectGitLab;
 import dev.openbrain.identity.application.DisconnectGitLab;
 import dev.openbrain.identity.application.GitLabConnectionView;
@@ -24,13 +24,17 @@ class GitLabConnectionController {
     private final ShowGitLabConnection show;
     private final ConnectGitLab connect;
     private final DisconnectGitLab disconnect;
-    private final Catalog catalog;
+    private final CatalogHolder catalogHolder;
 
-    GitLabConnectionController(ShowGitLabConnection show, ConnectGitLab connect, DisconnectGitLab disconnect, Catalog catalog) {
+    GitLabConnectionController(
+            ShowGitLabConnection show,
+            ConnectGitLab connect,
+            DisconnectGitLab disconnect,
+            CatalogHolder catalogHolder) {
         this.show = show;
         this.connect = connect;
         this.disconnect = disconnect;
-        this.catalog = catalog;
+        this.catalogHolder = catalogHolder;
     }
 
     record PatRequest(@Nullable String pat) {
@@ -67,13 +71,14 @@ class GitLabConnectionController {
 
     @GetMapping
     ConnectionJson current(CurrentUser user) {
-        return ConnectionJson.of(show.show(user.id()), catalog.gitlab().baseUrl());
+        return ConnectionJson.of(show.show(user.id()), catalogHolder.require().gitlab().baseUrl());
     }
 
     @PutMapping
     ConnectionJson connect(CurrentUser user, @RequestBody PatRequest body) {
         String pat = body.pat();
-        return ConnectionJson.of(connect.connect(user, pat == null ? "" : pat), catalog.gitlab().baseUrl());
+        return ConnectionJson.of(
+                connect.connect(user, pat == null ? "" : pat), catalogHolder.require().gitlab().baseUrl());
     }
 
     @DeleteMapping

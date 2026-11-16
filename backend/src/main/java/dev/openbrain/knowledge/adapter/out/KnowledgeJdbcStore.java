@@ -1,6 +1,6 @@
 package dev.openbrain.knowledge.adapter.out;
 
-import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.CatalogHolder;
 import dev.openbrain.catalog.CommitSha;
 import dev.openbrain.catalog.RefKind;
 import dev.openbrain.catalog.SourceId;
@@ -61,13 +61,13 @@ class KnowledgeJdbcStore implements KnowledgeWriter, KnowledgeStore {
     private final JdbcClient jdbc;
     private final TransactionOperations tx;
     private final JsonMapper json;
-    private final Catalog catalog;
+    private final CatalogHolder catalogHolder;
 
-    KnowledgeJdbcStore(JdbcClient jdbc, TransactionOperations tx, JsonMapper json, Catalog catalog) {
+    KnowledgeJdbcStore(JdbcClient jdbc, TransactionOperations tx, JsonMapper json, CatalogHolder catalogHolder) {
         this.jdbc = jdbc;
         this.tx = tx;
         this.json = json;
-        this.catalog = catalog;
+        this.catalogHolder = catalogHolder;
     }
 
     // ---------------------------------------------------------------- writing
@@ -132,8 +132,8 @@ class KnowledgeJdbcStore implements KnowledgeWriter, KnowledgeStore {
                         .param("text", section.text())
                         .param("hash", section.contentHash())
                         .param("masked", section.secretMasked())
-                        .param("model", catalog.ai().embeddingModel())
-                        .param("dimensions", catalog.ai().embeddingDimensions())
+                        .param("model", catalogHolder.require().ai().embeddingModel())
+                        .param("dimensions", catalogHolder.require().ai().embeddingDimensions())
                         .update();
             }
             position = 0;

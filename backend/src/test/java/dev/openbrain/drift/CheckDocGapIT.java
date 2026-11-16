@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 
 import dev.openbrain.PostgresTestBase;
 import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.CatalogHolder;
 import dev.openbrain.catalog.CommitSha;
 import dev.openbrain.catalog.ProjectSource;
 import dev.openbrain.catalog.RefKind;
@@ -33,7 +34,7 @@ class CheckDocGapIT extends PostgresTestBase {
     private static final CommitSha NEXT_LIVE = new CommitSha("c".repeat(40));
     private static final UserId USER = new UserId(1);
 
-    @Autowired Catalog catalog;
+    @Autowired CatalogHolder catalogHolder;
     @Autowired FindingJdbcRepository findings;
     @Autowired JdbcTemplate jdbc;
 
@@ -49,6 +50,7 @@ class CheckDocGapIT extends PostgresTestBase {
                 values (1, 'mara@example.test', 'Mara', 'USER', 'ACTIVE', now(), now())
                 on conflict (id) do nothing
                 """);
+        Catalog catalog = catalogHolder.require();
         project = catalog.projects().stream().filter(p -> p.ref().project().equals("shop/backend")).findFirst()
                 .orElseThrow();
         shop = project.ref().id();
@@ -123,7 +125,7 @@ class CheckDocGapIT extends PostgresTestBase {
     private void check(CommitSha live, String... paths) {
         when(git.fetch(project, project.liveBranch())).thenReturn(Optional.of(live));
         when(git.changedPaths(project, live, DEVELOP)).thenReturn(List.of(paths));
-        new CheckDocGap(catalog, git, findings)
+        new CheckDocGap(catalogHolder, git, findings)
                 .onSnapshot(new SnapshotActivated(shop, RefKind.DEVELOP, DEVELOP, Optional.empty(), false));
     }
 

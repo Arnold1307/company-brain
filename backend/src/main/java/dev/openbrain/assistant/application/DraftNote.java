@@ -1,6 +1,7 @@
 package dev.openbrain.assistant.application;
 
 import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.CatalogHolder;
 import dev.openbrain.catalog.CommitSha;
 import dev.openbrain.catalog.ProjectSource;
 import dev.openbrain.catalog.RefKind;
@@ -51,7 +52,7 @@ public final class DraftNote {
     public static final class DraftRejected extends RuntimeException { private static final long serialVersionUID = 1L; }
     public static final class DraftUnavailable extends RuntimeException { private static final long serialVersionUID = 1L; }
 
-    private final Catalog catalog;
+    private final CatalogHolder catalogHolder;
     private final ListChanges changes;
     private final ListFindings findings;
     private final GetChat chats;
@@ -60,9 +61,9 @@ public final class DraftNote {
     private final ChatModelGateway ai;
     private final PromptRef prompt;
 
-    public DraftNote(Catalog catalog, ListChanges changes, ListFindings findings, GetChat chats,
+    public DraftNote(CatalogHolder catalogHolder, ListChanges changes, ListFindings findings, GetChat chats,
             ReadDocument documents, GitRepositoryReader repository, ChatModelGateway ai) {
-        this.catalog = catalog;
+        this.catalogHolder = catalogHolder;
         this.changes = changes;
         this.findings = findings;
         this.chats = chats;
@@ -73,20 +74,21 @@ public final class DraftNote {
     }
 
     public Draft draft(AccessScope scope, CurrentUser user, Request request) {
+        Catalog catalog = catalogHolder.require();
         if (request == null || request.origin() == null || !scope.userId().equals(user.id())
                 || !scope.canRead(catalog.vault().id())) throw new NotReadable();
         String sourceText = resolveOrigin(scope, user, request.origin());
         SourceId vault = catalog.vault().id();
-        String path = resolvePath(request.targetPath(), sourceText, request.origin());
+        String path = resolvePath(catalog, request.targetPath(), sourceText, request.origin());
         DocumentView existing = existingNote(scope, vault, path);
         String original = "";
         CommitSha base;
         if (existing != null) {
-            original = storedText(existing);
+            original = storedText(catalog, existing);
             base = new CommitSha(existing.commit());
         } else {
             // Like the publisher: a new note is created in the proposal folder only.
-            if (!path.startsWith(proposalFolder() + "/")) throw new PathForbidden();
+            if (!path.startsWith(proposalFolder(catalog) + "/")) throw new PathForbidden();
             base = baseCommit(scope, vault);
         }
         Generated generated = generate(path, sourceText, original, existing != null);
@@ -115,9 +117,9 @@ public final class DraftNote {
     }
 
     /** The path policy is {@link ProposalPathRules}; the proposal folder only decides where a new note goes. */
-    private String resolvePath(@Nullable String requested, String sourceText, Origin origin) {
+    private String resolvePath(Catalog catalog, @Nullable String requested, String sourceText, Origin origin) {
         String path = requested == null || requested.isBlank()
-                ? proposalFolder() + "/" + slug(sourceText) + "-" + origin.id() + ".md" : requested.strip();
+                ? proposalFolder(catalog) + "/" + slug(sourceText) + "-" + origin.id() + ".md" : requested.strip();
         if (!ProposalPathRules.check(path).allowed()) throw new PathForbidden();
         return path;
     }
@@ -131,9 +133,9 @@ public final class DraftNote {
     }
 
     /** The file as stored at the snapshot commit, so unrelated lines and frontmatter survive the splice. */
-    private String storedText(DocumentView note) {
+    private String storedText(Catalog catalog, DocumentView note) {
         try {
-            return repository.readFile(vaultProject(), new CommitSha(note.commit()), note.path())
+            return repository.readFile(vaultProject(catalog), new CommitSha(note.commit()), note.path())
                     .orElseThrow(DraftUnavailable::new);
         } catch (RuntimeException unavailable) {
             throw new DraftUnavailable();
@@ -184,11 +186,11 @@ public final class DraftNote {
         }
     }
 
-    private String proposalFolder() {
+    private String proposalFolder(Catalog catalog) {
         return catalog.vaultSettings().proposalFolder().replaceAll("/+$", "");
     }
 
-    private ProjectSource vaultProject() {
+    private ProjectSource vaultProject(Catalog catalog) {
         var settings = catalog.vaultSettings();
         SourceRef vault = catalog.vault();
         return new ProjectSource(vault, "Vault", settings.mainBranch(), settings.mainBranch(), "", "",

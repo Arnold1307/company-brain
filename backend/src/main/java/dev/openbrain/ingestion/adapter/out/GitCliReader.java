@@ -1,6 +1,6 @@
 package dev.openbrain.ingestion.adapter.out;
 
-import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.CatalogHolder;
 import dev.openbrain.catalog.CommitSha;
 import dev.openbrain.catalog.ProjectSource;
 import dev.openbrain.catalog.SourceRef;
@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,29 +43,37 @@ public class GitCliReader implements GitRepositoryReader {
     private final Path clonesRoot;
     private final GitProcess git;
     private final Function<SourceRef, String> remoteUrl;
-    private final Optional<String> token;
+    private final Supplier<Optional<String>> tokenSupplier;
 
     @Autowired
-    GitCliReader(Catalog catalog, GitProcess git, @Value("${open-brain.data-dir:./data}") String dataDir) {
+    GitCliReader(CatalogHolder catalogHolder, GitProcess git, @Value("${open-brain.data-dir:./data}") String dataDir) {
         this(
                 Path.of(dataDir),
                 git,
-                ref -> trimSlash(catalog.gitlab().baseUrl()) + "/" + ref.project() + ".git",
-                Optional.ofNullable(catalog.gitlab().serviceToken()).filter(t -> !t.isBlank()));
+                ref -> trimSlash(catalogHolder.require().gitlab().baseUrl()) + "/" + ref.project() + ".git",
+                () -> catalogHolder.current()
+                        .map(c -> c.gitlab().serviceToken())
+                        .filter(t -> !t.isBlank()));
     }
 
     /** @param remoteUrl the clone URL of a source; it must not contain credentials */
     public GitCliReader(Path dataDir, GitProcess git, Function<SourceRef, String> remoteUrl, Optional<String> token) {
+        this(dataDir, git, remoteUrl, () -> token);
+    }
+
+    private GitCliReader(
+            Path dataDir, GitProcess git, Function<SourceRef, String> remoteUrl, Supplier<Optional<String>> tokenSupplier) {
         this.clonesRoot = dataDir.resolve("clones");
         this.git = git;
         this.remoteUrl = remoteUrl;
-        this.token = token;
+        this.tokenSupplier = tokenSupplier;
     }
 
     @Override
     public synchronized Optional<CommitSha> fetch(ProjectSource source, String branch) {
         requireBranch(branch);
         Path dir = ensureClone(source);
+        Optional<String> token = tokenSupplier.get();
         String heads = git.run(dir, token, List.of("ls-remote", "--heads", "origin", "refs/heads/" + branch), Map.of());
         if (heads.isBlank()) {
             return Optional.empty();
@@ -82,7 +91,7 @@ public class GitCliReader implements GitRepositoryReader {
     @Override
     public synchronized boolean hasBranches(ProjectSource source) {
         Path dir = ensureClone(source);
-        return !git.run(dir, token, List.of("ls-remote", "--heads", "origin"), Map.of()).isBlank();
+        return !git.run(dir, tokenSupplier.get(), List.of("ls-remote", "--heads", "origin"), Map.of()).isBlank();
     }
 
     @Override
@@ -90,6 +99,7 @@ public class GitCliReader implements GitRepositoryReader {
         Path dir = repoDir(source);
         List<Pattern> matchers = docPatterns(source).stream().map(PathGlob::toRegex).toList();
         String listing = git.run(dir, Optional.empty(), List.of("ls-tree", "-r", "-z", "--name-only", commit.value()), Map.of());
+        Optional<String> token = tokenSupplier.get();
         List<RepoFile> files = new ArrayList<>();
         for (String path : listing.split("\0")) {
             if (path.isEmpty() || matchers.stream().noneMatch(m -> m.matcher(path).matches())) {
@@ -133,7 +143,8 @@ public class GitCliReader implements GitRepositoryReader {
         if (java.util.Arrays.stream(listing.split("\0")).noneMatch(path::equals)) {
             return Optional.empty();
         }
-        return Optional.of(git.run(repoDir(source), token, List.of("show", commit.value() + ":" + path), Map.of()));
+        return Optional.of(git.run(
+                repoDir(source), tokenSupplier.get(), List.of("show", commit.value() + ":" + path), Map.of()));
     }
 
     @Override
@@ -178,7 +189,7 @@ public class GitCliReader implements GitRepositoryReader {
                 Files.createDirectories(clonesRoot);
                 git.run(
                         clonesRoot,
-                        token,
+                        tokenSupplier.get(),
                         List.of("clone", "--filter=blob:none", "--no-checkout", "--sparse", "--no-tags",
                                 remoteUrl.apply(source.ref()), dir.getFileName().toString()),
                         Map.of());

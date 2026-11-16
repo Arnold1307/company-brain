@@ -1,6 +1,7 @@
 package dev.openbrain.changes.application;
 
 import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.CatalogHolder;
 import dev.openbrain.ingestion.FileCommit;
 import dev.openbrain.catalog.ProjectSource;
 import dev.openbrain.catalog.SourceId;
@@ -22,15 +23,15 @@ import org.springframework.stereotype.Service;
 public class GetGoLiveView {
     public static final class ProjectNotFound extends RuntimeException {}
 
-    private final Catalog catalog;
+    private final CatalogHolder catalogHolder;
     private final ChangeRepository changes;
     private final ListFindings findings;
     private final GitRepositoryReader git;
     private final OpenLiveMergeRequests mergeRequests;
 
-    public GetGoLiveView(Catalog catalog, ChangeRepository changes, ListFindings findings,
+    public GetGoLiveView(CatalogHolder catalogHolder, ChangeRepository changes, ListFindings findings,
             GitRepositoryReader git, OpenLiveMergeRequests mergeRequests) {
-        this.catalog = catalog;
+        this.catalogHolder = catalogHolder;
         this.changes = changes;
         this.findings = findings;
         this.git = git;
@@ -38,12 +39,13 @@ public class GetGoLiveView {
     }
 
     public List<ProjectView> projects(AccessScope scope) {
-        return catalog.projects().stream().filter(p -> scope.canRead(p.ref().id()))
+        return catalogHolder.require().projects().stream().filter(p -> scope.canRead(p.ref().id()))
                 .map(p -> new ProjectView(p.ref().id(), p.displayName(), p.ref().project())).toList();
     }
 
     public GoLiveView get(AccessScope scope, SourceId id) {
-        ProjectSource project = catalog.projects().stream().filter(p -> p.ref().id().equals(id)).findFirst()
+        ProjectSource project = catalogHolder.require().projects().stream()
+                .filter(p -> p.ref().id().equals(id)).findFirst()
                 .filter(p -> scope.canRead(p.ref().id())).orElseThrow(ProjectNotFound::new);
         List<ChangeView> notLive = changes.list(scope,
                 new ChangeFilter(project.ref().project(), null, null, LiveStage.NOT_LIVE, null));

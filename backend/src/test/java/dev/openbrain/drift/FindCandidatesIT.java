@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.openbrain.PostgresTestBase;
 import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.CatalogHolder;
 import dev.openbrain.catalog.CommitSha;
 import dev.openbrain.catalog.RefKind;
 import dev.openbrain.catalog.SourceId;
@@ -18,6 +19,7 @@ import dev.openbrain.knowledge.KnowledgeWriter;
 import dev.openbrain.knowledge.SectionInput;
 import dev.openbrain.knowledge.application.port.KnowledgeStore;
 import dev.openbrain.knowledge.application.SearchKnowledge;
+import dev.openbrain.testsupport.CatalogHolders;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -28,7 +30,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 class FindCandidatesIT extends PostgresTestBase {
-    @Autowired Catalog catalog;
+    @Autowired CatalogHolder catalogHolder;
     @Autowired KnowledgeStore store;
     @Autowired SearchKnowledge search;
     @Autowired KnowledgeWriter writer;
@@ -46,46 +48,49 @@ class FindCandidatesIT extends PostgresTestBase {
 
     @Test void mappingComesFromVaultPaths() {
         addVault("fachlich/checkout/retoure.md", Map.of(), "Retourenfrist beträgt vierzehn Tage");
-        var result = new FindCandidates(catalog, store, search).forChange(scopeOf(project, vault), change("Retourenfrist"));
+        var result = new FindCandidates(catalogHolder, store, search).forChange(scopeOf(project, vault), change("Retourenfrist"));
         assertThat(result.mapped()).isTrue();
         assertThat(result.candidates()).extracting(c -> c.hit().path()).contains("fachlich/checkout/retoure.md");
     }
 
     @Test void mappingComesFromFrontmatterNote() {
+        Catalog catalog = catalogHolder.require();
         var withoutPaths = new Catalog(catalog.vault(), catalog.vaultSettings(), catalog.projects().stream()
                 .map(p -> new dev.openbrain.catalog.ProjectSource(p.ref(), p.displayName(), p.developBranch(), p.liveBranch(),
                         p.changelog(), p.readme(), p.docs(), List.of(), p.driftIgnorePaths())).toList(),
                 catalog.ai(), catalog.gitlab(), catalog.auth());
         addVault("wissen/checkout.md", Map.of("projects", List.of("shop/backend")), "Retourenfrist beträgt vierzehn Tage");
-        var result = new FindCandidates(withoutPaths, store, search).forChange(scopeOf(project, vault), change("Retourenfrist"));
+        var result = new FindCandidates(CatalogHolders.fixed(withoutPaths), store, search).forChange(scopeOf(project, vault), change("Retourenfrist"));
         assertThat(result.mapped()).isTrue();
         assertThat(result.searchedPaths()).contains("wissen/checkout.md");
     }
 
     @Test void unmappedProjectGetsNoGapChecksAndUsesHigherThreshold() {
+        Catalog catalog = catalogHolder.require();
         var withoutPaths = new Catalog(catalog.vault(), catalog.vaultSettings(), catalog.projects().stream()
                 .map(p -> new dev.openbrain.catalog.ProjectSource(p.ref(), p.displayName(), p.developBranch(), p.liveBranch(),
                         p.changelog(), p.readme(), p.docs(), List.of(), p.driftIgnorePaths())).toList(),
                 catalog.ai(), catalog.gitlab(), catalog.auth());
         addVault("wissen/allgemein.md", Map.of(), "Retourenfrist beträgt vierzehn Tage");
-        var result = new FindCandidates(withoutPaths, store, search).forChange(scopeOf(project, vault), change("Retourenfrist"));
+        var result = new FindCandidates(CatalogHolders.fixed(withoutPaths), store, search).forChange(scopeOf(project, vault), change("Retourenfrist"));
         assertThat(result.mapped()).isFalse();
         assertThat(result.searchedPaths()).containsExactly("**");
     }
 
     @Test void unmappedProjectStillGetsRelevantContradictionCandidates() {
+        Catalog catalog = catalogHolder.require();
         var withoutPaths = new Catalog(catalog.vault(), catalog.vaultSettings(), catalog.projects().stream()
                 .map(p -> new dev.openbrain.catalog.ProjectSource(p.ref(), p.displayName(), p.developBranch(), p.liveBranch(),
                         p.changelog(), p.readme(), p.docs(), List.of(), p.driftIgnorePaths())).toList(),
                 catalog.ai(), catalog.gitlab(), catalog.auth());
         addVault("wissen/allgemein.md", Map.of(), "Retourenfrist beträgt vierzehn Tage");
-        var result = new FindCandidates(withoutPaths, store, search).forChange(scopeOf(project, vault), change("Retourenfrist"));
+        var result = new FindCandidates(CatalogHolders.fixed(withoutPaths), store, search).forChange(scopeOf(project, vault), change("Retourenfrist"));
         assertThat(result.mapped()).isFalse();
         assertThat(result.candidates()).extracting(c -> c.hit().path()).containsExactly("wissen/allgemein.md");
     }
 
     @Test void refusesCandidateSearchWhenVaultIsUnreadable() {
-        var result = new FindCandidates(catalog, store, search).forChange(scopeOf(project), change("Retourenfrist"));
+        var result = new FindCandidates(catalogHolder, store, search).forChange(scopeOf(project), change("Retourenfrist"));
         assertThat(result.candidates()).isEmpty();
         assertThat(result.mapped()).isFalse();
     }

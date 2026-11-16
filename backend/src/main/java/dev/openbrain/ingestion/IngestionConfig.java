@@ -1,6 +1,7 @@
 package dev.openbrain.ingestion;
 
-import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.CatalogChanged;
+import dev.openbrain.catalog.CatalogHolder;
 import dev.openbrain.ingestion.application.GetSourceStatus;
 import dev.openbrain.ingestion.application.EmbedPendingChunks;
 import dev.openbrain.ingestion.application.HandleWebhook;
@@ -40,29 +41,29 @@ class IngestionConfig {
 
     @Bean
     SyncSource syncSource(
-            Catalog catalog,
+            CatalogHolder catalogHolder,
             GitRepositoryReader reader,
             KnowledgeWriter writer,
             SyncStates states,
             ApplicationEventPublisher events,
             Clock clock) {
-        return new SyncSource(catalog, reader, writer, states, events::publishEvent, clock);
+        return new SyncSource(catalogHolder, reader, writer, states, events::publishEvent, clock);
     }
 
     @Bean
-    HandleWebhook handleWebhook(Catalog catalog, JobQueue queue, JsonMapper json, Clock clock) {
-        return new HandleWebhook(catalog, queue, json, clock);
+    HandleWebhook handleWebhook(CatalogHolder catalogHolder, JobQueue queue, JsonMapper json, Clock clock) {
+        return new HandleWebhook(catalogHolder, queue, json, clock);
     }
 
     @Bean
-    ReconcileAll reconcileAll(Catalog catalog, JobQueue queue, Clock clock) {
-        return new ReconcileAll(catalog, queue, clock);
+    ReconcileAll reconcileAll(CatalogHolder catalogHolder, JobQueue queue, Clock clock) {
+        return new ReconcileAll(catalogHolder, queue, clock);
     }
 
     @Bean
     GetSourceStatus getSourceStatus(
-            Catalog catalog, SyncStates states, KnowledgeWriter writer, List<StatusContributor> contributors) {
-        return new GetSourceStatus(catalog, states, writer, contributors);
+            CatalogHolder catalogHolder, SyncStates states, KnowledgeWriter writer, List<StatusContributor> contributors) {
+        return new GetSourceStatus(catalogHolder, states, writer, contributors);
     }
 
     @Bean
@@ -73,8 +74,8 @@ class IngestionConfig {
     @Bean SecretScanner secretScanner() { return new SecretScanner(); }
 
     @Bean EmbedPendingChunks embedPendingChunks(
-            Catalog catalog, KnowledgeWriter writer, EmbeddingGateway gateway, SecretScanner scanner, Clock clock) {
-        return new EmbedPendingChunks(catalog, writer, gateway, scanner, clock);
+            CatalogHolder catalogHolder, KnowledgeWriter writer, EmbeddingGateway gateway, SecretScanner scanner, Clock clock) {
+        return new EmbedPendingChunks(catalogHolder, writer, gateway, scanner, clock);
     }
 
     /** Runs when all beans exist and before lifecycle beans such as the job worker start. */
@@ -108,6 +109,13 @@ class IngestionConfig {
             if (jobs) {
                 reconcile.run();
                 LOG.info("Reconcile of all sources queued");
+            }
+        }
+
+        @EventListener(CatalogChanged.class)
+        void onCatalogChanged() {
+            if (jobs) {
+                reconcile.run();
             }
         }
     }

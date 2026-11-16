@@ -1,6 +1,7 @@
 package dev.openbrain.drift.application;
 
 import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.CatalogHolder;
 import dev.openbrain.catalog.CommitSha;
 import dev.openbrain.catalog.ProjectSource;
 import dev.openbrain.catalog.RefKind;
@@ -20,19 +21,21 @@ import org.springframework.stereotype.Service;
 @Service
 public class CheckDocGap {
 
-    private final Catalog catalog;
+    private final CatalogHolder catalogHolder;
     private final GitRepositoryReader git;
     private final FindingJdbcRepository findings;
 
-    public CheckDocGap(Catalog catalog, GitRepositoryReader git, FindingJdbcRepository findings) {
-        this.catalog = catalog;
+    public CheckDocGap(CatalogHolder catalogHolder, GitRepositoryReader git, FindingJdbcRepository findings) {
+        this.catalogHolder = catalogHolder;
         this.git = git;
         this.findings = findings;
     }
 
     public void onSnapshot(SnapshotActivated event) {
         if (event.ref() != RefKind.DEVELOP && event.ref() != RefKind.LIVE) return;
-        Optional<ProjectSource> project = catalog.projects().stream()
+        Optional<Catalog> catalog = catalogHolder.current();
+        if (catalog.isEmpty()) return;
+        Optional<ProjectSource> project = catalog.get().projects().stream()
                 .filter(p -> p.ref().id().equals(event.source()))
                 .findFirst();
         if (project.isEmpty()) return;

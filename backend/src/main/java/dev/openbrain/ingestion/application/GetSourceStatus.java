@@ -1,6 +1,7 @@
 package dev.openbrain.ingestion.application;
 
 import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.CatalogHolder;
 import dev.openbrain.catalog.ProjectSource;
 import dev.openbrain.catalog.RefKind;
 import dev.openbrain.catalog.SourceKind;
@@ -24,20 +25,24 @@ public final class GetSourceStatus {
 
     private record Key(long source, RefKind ref) {}
 
-    private final Catalog catalog;
+    private final CatalogHolder catalogHolder;
     private final SyncStates states;
     private final KnowledgeWriter writer;
     private final List<StatusContributor> contributors;
 
     public GetSourceStatus(
-            Catalog catalog, SyncStates states, KnowledgeWriter writer, List<StatusContributor> contributors) {
-        this.catalog = catalog;
+            CatalogHolder catalogHolder,
+            SyncStates states,
+            KnowledgeWriter writer,
+            List<StatusContributor> contributors) {
+        this.catalogHolder = catalogHolder;
         this.states = states;
         this.writer = writer;
         this.contributors = List.copyOf(contributors);
     }
 
     public StatusView read(AccessScope scope) {
+        Catalog catalog = catalogHolder.require();
         Map<Key, SyncStates.State> byKey = new HashMap<>();
         states.all().forEach(s -> byKey.put(new Key(s.source().value(), s.ref()), s));
 

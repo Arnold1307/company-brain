@@ -26,15 +26,10 @@ Begriffe und ihre Namen im Code: [`CONTEXT.md`](CONTEXT.md). Design und Pläne: 
 ## Start
 
 ```bash
-cp .env.example .env   # Geheimnisse eintragen, Schlüssel z. B. per `openssl rand -base64 32`
 docker compose up -d --build
 ```
 
-- Konfiguration: Standard ist `backend/config/open-brain.example.yaml`; eine eigene Datei per `OPEN_BRAIN_CONFIG_FILE` in `.env` setzen.
-- Pflicht in `.env`: `OPEN_BRAIN_TOKEN_KEYS`, `OPEN_BRAIN_GITLAB_SERVICE_TOKEN`, `OPEN_BRAIN_WEBHOOK_SECRET`, `OPEN_BRAIN_AI_KEY`. Fehlt eine, bricht `docker compose` mit Hinweis ab.
-
-- App: `http://localhost:8080`
-- Datenbank: `localhost:5432`, DB `openbrain`, Benutzer `openbrain`, Passwort aus `OPEN_BRAIN_DB_PASSWORD` (Standard nur für lokal)
+Danach `http://localhost:8080` im Browser öffnen und den Einrichtungscode aus `docker compose logs app` eingeben. Optional können alle Einstellungen vorab über Umgebungsvariablen (siehe [`.env.example`](.env.example)) gesetzt werden.
 
 Backend allein (aus `backend/`): `./mvnw verify`. Java 25 ist Voraussetzung.
 

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.openbrain.catalog.application.port.SourceRegistry;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -24,19 +25,27 @@ class CatalogConfigTest {
 
                 @Override
                 public void deactivateAllExcept(Collection<String> gitlabPaths) {}
+
+                @Override
+                public List<StoredSource> listActive() {
+                    return List.of();
+                }
             });
 
     @Test
-    void missingConfigPathPreventsStartAndNamesVariable() {
+    void missingConfigPathStartsEmptyCatalogHolder() {
         runner.run(context -> {
-            assertThat(context).hasFailed();
-            assertThat(context.getStartupFailure()).rootCause().hasMessageContaining("OPEN_BRAIN_CONFIG");
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(CatalogHolder.class).current()).isEmpty();
         });
     }
 
     @Test
-    void blankConfigPathPreventsStart() {
-        runner.withPropertyValues("open-brain.config=  ").run(context -> assertThat(context).hasFailed());
+    void blankConfigPathStartsEmptyCatalogHolder() {
+        runner.withPropertyValues("open-brain.config=  ").run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(CatalogHolder.class).current()).isEmpty();
+        });
     }
 
     @Test
@@ -52,7 +61,7 @@ class CatalogConfigTest {
     void validConfigProvidesSyncedCatalog() {
         runner.withPropertyValues("open-brain.config=config/open-brain.example.yaml").run(context -> {
             assertThat(context).hasNotFailed();
-            assertThat(context.getBean(Catalog.class).vault().id()).isEqualTo(new SourceId(7));
+            assertThat(context.getBean(CatalogHolder.class).require().vault().id()).isEqualTo(new SourceId(7));
         });
     }
 }

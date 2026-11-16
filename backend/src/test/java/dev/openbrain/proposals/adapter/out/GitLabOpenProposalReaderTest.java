@@ -50,7 +50,7 @@ class GitLabOpenProposalReaderTest {
         when(catalog.gitlab()).thenReturn(new GitLabSettings("http://127.0.0.1:" + server.getAddress().getPort(), "service-token", "hook"));
         when(catalog.vault()).thenReturn(new SourceRef(new SourceId(10), SourceKind.VAULT, "knowledge/company-vault"));
         when(catalog.vaultSettings()).thenReturn(new VaultSettings("main", List.of(), List.of(), "inbox/"));
-        var reader = new GitLabOpenProposalReader(catalog, JsonMapper.builder().build());
+        var reader = new GitLabOpenProposalReader(dev.openbrain.testsupport.CatalogHolders.fixed(catalog), JsonMapper.builder().build());
 
         var proposals = reader.list("user-read-api-pat");
 
@@ -78,7 +78,7 @@ class GitLabOpenProposalReaderTest {
         when(catalog.gitlab()).thenReturn(new GitLabSettings("http://127.0.0.1:" + server.getAddress().getPort(), "service-token", "hook"));
         when(catalog.vault()).thenReturn(new SourceRef(new SourceId(10), SourceKind.VAULT, "knowledge/company-vault"));
         when(catalog.vaultSettings()).thenReturn(new VaultSettings("main", List.of(), List.of(), "inbox/"));
-        var reader = new GitLabOpenProposalReader(catalog, JsonMapper.builder().build());
+        var reader = new GitLabOpenProposalReader(dev.openbrain.testsupport.CatalogHolders.fixed(catalog), JsonMapper.builder().build());
 
         assertThatThrownBy(() -> reader.list("user-read-api-pat"))
                 .isInstanceOf(OpenProposalsReader.NotReadable.class);

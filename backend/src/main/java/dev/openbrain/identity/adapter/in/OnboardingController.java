@@ -1,6 +1,7 @@
 package dev.openbrain.identity.adapter.in;
 
 import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.CatalogHolder;
 import dev.openbrain.catalog.ProjectSource;
 import dev.openbrain.catalog.SourceKind;
 import dev.openbrain.identity.AccessScope;
@@ -26,12 +27,12 @@ class OnboardingController {
     record SourcesJson(List<SourceJson> items) {}
 
     private final UpdateOnboarding onboarding;
-    private final Catalog catalog;
+    private final CatalogHolder catalogHolder;
     private final ShowGitLabConnection gitlab;
 
-    OnboardingController(UpdateOnboarding onboarding, Catalog catalog, ShowGitLabConnection gitlab) {
+    OnboardingController(UpdateOnboarding onboarding, CatalogHolder catalogHolder, ShowGitLabConnection gitlab) {
         this.onboarding = onboarding;
-        this.catalog = catalog;
+        this.catalogHolder = catalogHolder;
         this.gitlab = gitlab;
     }
 
@@ -47,6 +48,7 @@ class OnboardingController {
 
     @GetMapping("/api/me/sources")
     SourcesJson sources(CurrentUser user, AccessScope scope) {
+        Catalog catalog = catalogHolder.require();
         boolean canPropose = gitlab.show(user.id()).canPropose();
         List<SourceJson> items = new java.util.ArrayList<>();
         var vault = catalog.vault();

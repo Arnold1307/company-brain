@@ -1,6 +1,7 @@
 package dev.openbrain.proposals.adapter.out;
 
 import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.CatalogHolder;
 import dev.openbrain.catalog.CommitSha;
 import dev.openbrain.platform.GitProcess;
 import dev.openbrain.proposals.ProposalCommit;
@@ -15,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,55 +34,57 @@ public class GitVaultProposalPublisher implements VaultProposalPublisher {
     private static final Pattern REWRITE_KEY = Pattern.compile("url\\..+\\.(push)?insteadof", Pattern.CASE_INSENSITIVE);
     private static final int MAX_REASON = 300;
 
-    private final Path clone;
-    private final Path worktrees;
-    private final String mainBranch;
-    private final String proposalFolder;
-    private final String expectedRemote;
+    private record Target(Path cloneDir, Path worktrees, String mainBranch, String proposalFolder, String expectedRemote) {}
+
+    private final Supplier<Target> targets;
     private final GitProcess git;
 
     @Autowired
-    public GitVaultProposalPublisher(Catalog catalog, GitProcess git, @Value("${open-brain.data-dir:./data}") String dataDir) {
-        this(
-                Path.of(dataDir).resolve("clones").resolve(Long.toString(catalog.vault().id().value())),
-                Path.of(dataDir).resolve("proposal-worktrees"),
-                catalog.vaultSettings().mainBranch(),
-                catalog.vaultSettings().proposalFolder(),
-                trimSlash(catalog.gitlab().baseUrl()) + "/" + catalog.vault().project() + ".git",
-                git);
+    public GitVaultProposalPublisher(CatalogHolder catalogHolder, GitProcess git,
+            @Value("${open-brain.data-dir:./data}") String dataDir) {
+        this(() -> {
+            Catalog catalog = catalogHolder.require();
+            return new Target(
+                    Path.of(dataDir).resolve("clones").resolve(Long.toString(catalog.vault().id().value())),
+                    Path.of(dataDir).resolve("proposal-worktrees"),
+                    catalog.vaultSettings().mainBranch(),
+                    normalizeFolder(catalog.vaultSettings().proposalFolder()),
+                    trimSlash(catalog.gitlab().baseUrl()) + "/" + catalog.vault().project() + ".git");
+        }, git);
     }
 
     /** Package-visible constructor keeps tests on a local bare repository and never reads a real Catalog secret. */
     GitVaultProposalPublisher(Path clone, Path worktrees, String mainBranch, String proposalFolder,
             String expectedRemote, GitProcess git) {
-        this.clone = clone;
-        this.worktrees = worktrees;
-        this.mainBranch = mainBranch;
-        this.proposalFolder = normalizeFolder(proposalFolder);
-        this.expectedRemote = expectedRemote;
+        this(() -> new Target(clone, worktrees, mainBranch, normalizeFolder(proposalFolder), expectedRemote), git);
+    }
+
+    private GitVaultProposalPublisher(Supplier<Target> targets, GitProcess git) {
+        this.targets = targets;
         this.git = git;
     }
 
     @Override
     public synchronized PublishResult publish(ProposalCommit proposal) {
         validate(proposal);
-        verifyRemote();
+        Target target = targets.get();
+        verifyRemote(target);
         String branch = proposal.branch();
-        if (!remoteRef(proposal.pat(), branch).isBlank()) {
+        if (!remoteRef(target, proposal.pat(), branch).isBlank()) {
             return new BranchExists(branch);
         }
-        String actualBase = remoteBaseHead(proposal.pat());
+        String actualBase = remoteBaseHead(target, proposal.pat());
         if (!actualBase.equals(proposal.baseCommit().value())) {
             return new BaseChanged(proposal.baseCommit(), actualBase);
         }
 
-        Path worktree = worktrees.resolve(UUID.randomUUID().toString());
+        Path worktree = target.worktrees().resolve(UUID.randomUUID().toString());
         boolean added = false;
         try {
-            Files.createDirectories(worktrees);
-            write(clone, List.of("worktree", "add", "--detach", worktree.toString(), proposal.baseCommit().value()));
+            Files.createDirectories(target.worktrees());
+            write(target.cloneDir(), List.of("worktree", "add", "--detach", worktree.toString(), proposal.baseCommit().value()));
             added = true;
-            writeProposal(worktree, proposal.path(), proposal.newContent());
+            writeProposal(worktree, target.proposalFolder(), proposal.path(), proposal.newContent());
             write(worktree, List.of("add", "--", proposal.path()));
             String staged = git.run(worktree, Optional.empty(),
                     List.of("diff", "--cached", "--name-only", "--"), Map.of()).strip();
@@ -93,17 +97,17 @@ public class GitVaultProposalPublisher implements VaultProposalPublisher {
             String commit = git.run(worktree, Optional.empty(), List.of("rev-parse", "HEAD"), Map.of()).strip();
 
             // Recheck both protected conditions immediately before the only network write.
-            String headNow = remoteBaseHead(proposal.pat());
+            String headNow = remoteBaseHead(target, proposal.pat());
             if (!headNow.equals(proposal.baseCommit().value())) {
                 return new BaseChanged(proposal.baseCommit(), headNow);
             }
-            if (!remoteRef(proposal.pat(), branch).isBlank()) {
+            if (!remoteRef(target, proposal.pat(), branch).isBlank()) {
                 return new BranchExists(branch);
             }
             try {
                 // An explicit URL, not the remote name: no pushurl or insteadOf can change where the token goes.
                 git.runWrite(worktree, proposal.pat(),
-                        List.of("push", expectedRemote, "HEAD:refs/heads/" + branch), mrOptions(proposal));
+                        List.of("push", target.expectedRemote(), "HEAD:refs/heads/" + branch), mrOptions(target, proposal));
             } catch (GitProcess.GitRejectedException e) {
                 return new PushDenied(branch, truncate(e.getMessage()));
             }
@@ -116,7 +120,7 @@ public class GitVaultProposalPublisher implements VaultProposalPublisher {
         } finally {
             if (added) {
                 try {
-                    git.runWrite(clone, "", List.of("worktree", "remove", "--force", worktree.toString()), Map.of());
+                    git.runWrite(target.cloneDir(), "", List.of("worktree", "remove", "--force", worktree.toString()), Map.of());
                 } catch (RuntimeException ignored) {
                     // Cleanup is best-effort; the worktree contains no secret and no push occurs after this point.
                 }
@@ -128,13 +132,13 @@ public class GitVaultProposalPublisher implements VaultProposalPublisher {
      * The clone must fetch and push only to the configured Vault project. A second origin URL, a push URL or a URL rewrite
      * rule could send the token elsewhere, so each is refused. Only key names appear in messages, never values.
      */
-    private void verifyRemote() {
-        List<GitProcess.ConfigEntry> config = readConfig();
+    private void verifyRemote(Target target) {
+        List<GitProcess.ConfigEntry> config = readConfig(target.cloneDir());
         List<String> origins = config.stream()
                 .filter(e -> e.key().equalsIgnoreCase("remote.origin.url"))
                 .map(GitProcess.ConfigEntry::value)
                 .toList();
-        if (origins.size() != 1 || !origins.getFirst().equals(expectedRemote)) {
+        if (origins.size() != 1 || !origins.getFirst().equals(target.expectedRemote())) {
             throw new WrongRemoteException("Vault clone origin does not match configured Vault project");
         }
         if (config.stream().anyMatch(e -> PUSH_URL_KEY.matcher(e.key()).matches())) {
@@ -145,7 +149,7 @@ public class GitVaultProposalPublisher implements VaultProposalPublisher {
         }
     }
 
-    private List<GitProcess.ConfigEntry> readConfig() {
+    private List<GitProcess.ConfigEntry> readConfig(Path clone) {
         try {
             return git.readLocalConfig(clone);
         } catch (GitProcess.GitFailedException e) {
@@ -154,21 +158,22 @@ public class GitVaultProposalPublisher implements VaultProposalPublisher {
     }
 
     /** The commit a ref points to on the Vault remote, or blank. Runs with the token, because the remote may require it. */
-    private String remoteRef(String pat, String branch) {
-        return lsRemote(pat, "refs/heads/" + branch);
+    private String remoteRef(Target target, String pat, String branch) {
+        return lsRemote(target, pat, "refs/heads/" + branch);
     }
 
-    private String remoteBaseHead(String pat) {
-        String result = lsRemote(pat, "refs/heads/" + mainBranch);
+    private String remoteBaseHead(Target target, String pat) {
+        String result = lsRemote(target, pat, "refs/heads/" + target.mainBranch());
         if (result.isBlank()) {
             throw new IllegalStateException("configured Vault base branch is missing");
         }
         return result.split("\\s+", 2)[0];
     }
 
-    private String lsRemote(String pat, String ref) {
+    private String lsRemote(Target target, String pat, String ref) {
         try {
-            return git.run(clone, Optional.of(pat), List.of("ls-remote", "--heads", expectedRemote, ref), Map.of()).strip();
+            return git.run(target.cloneDir(), Optional.of(pat),
+                    List.of("ls-remote", "--heads", target.expectedRemote(), ref), Map.of()).strip();
         } catch (GitProcess.GitFailedException e) {
             throw new VaultUnavailableException();
         }
@@ -183,7 +188,7 @@ public class GitVaultProposalPublisher implements VaultProposalPublisher {
      * An existing note keeps the line-break style of its original file, read here at the base commit, so the diff shows
      * only the proposed lines.
      */
-    private void writeProposal(Path worktree, String path, String content) throws IOException {
+    private void writeProposal(Path worktree, String proposalFolder, String path, String content) throws IOException {
         Path root = worktree.toRealPath();
         Path target = root.resolve(path).normalize();
         if (!target.startsWith(root)) throw new IllegalArgumentException("proposal path escapes worktree");
@@ -238,10 +243,10 @@ public class GitVaultProposalPublisher implements VaultProposalPublisher {
         if (!TRAILER.matcher(p.originTrailer()).matches()) throw new IllegalArgumentException("invalid origin trailer");
     }
 
-    private Map<String, String> mrOptions(ProposalCommit p) {
+    private Map<String, String> mrOptions(Target target, ProposalCommit p) {
         return Map.of(
                 "merge_request.create", "",
-                "merge_request.target", mainBranch,
+                "merge_request.target", target.mainBranch(),
                 "merge_request.title", p.title(),
                 "merge_request.description", p.description().replace("\r\n", "\n").replace("\n", "\\n"));
     }

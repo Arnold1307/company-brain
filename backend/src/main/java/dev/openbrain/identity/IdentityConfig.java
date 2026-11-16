@@ -1,6 +1,6 @@
 package dev.openbrain.identity;
 
-import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.CatalogHolder;
 import dev.openbrain.identity.application.ActivateAccount;
 import dev.openbrain.identity.application.AssignGitLabUsername;
 import dev.openbrain.identity.application.ChangePassword;
@@ -66,13 +66,13 @@ class IdentityConfig {
     }
 
     @Bean
-    SignIn signIn(PasswordHasher hasher, Catalog catalog) {
+    SignIn signIn(PasswordHasher hasher, CatalogHolder catalogHolder) {
         return new SignIn(
                 accounts,
                 log,
                 hasher,
                 new AttemptLimit(ATTEMPTS_PER_ADDRESS, ATTEMPT_WINDOW),
-                catalog.auth(),
+                catalogHolder,
                 clock,
                 tx);
     }
@@ -98,13 +98,13 @@ class IdentityConfig {
     }
 
     @Bean
-    ActivateAccount activateAccount(PasswordHasher hasher, PasswordPolicy policy, Catalog catalog) {
-        return new ActivateAccount(accounts, log, hasher, policy, catalog.auth(), clock, tx);
+    ActivateAccount activateAccount(PasswordHasher hasher, PasswordPolicy policy, CatalogHolder catalogHolder) {
+        return new ActivateAccount(accounts, log, hasher, policy, catalogHolder, clock, tx);
     }
 
     @Bean
-    ChangePassword changePassword(PasswordHasher hasher, PasswordPolicy policy, Catalog catalog) {
-        return new ChangePassword(accounts, log, hasher, policy, catalog.auth(), clock, tx);
+    ChangePassword changePassword(PasswordHasher hasher, PasswordPolicy policy, CatalogHolder catalogHolder) {
+        return new ChangePassword(accounts, log, hasher, policy, catalogHolder, clock, tx);
     }
 
     @Bean
@@ -164,7 +164,7 @@ class IdentityConfig {
     }
 
     @Bean
-    AccessScopeResolver accessScopeResolver(Catalog catalog, PatVault vault, PatGateway gitlab) {
-        return new AccessScopeResolver(catalog, vault, gitlab, clock);
+    AccessScopeResolver accessScopeResolver(CatalogHolder catalogHolder, PatVault vault, PatGateway gitlab) {
+        return new AccessScopeResolver(catalogHolder, vault, gitlab, clock);
     }
 }

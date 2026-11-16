@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.openbrain.PostgresTestBase;
 import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.CatalogHolder;
 import dev.openbrain.catalog.CommitSha;
 import dev.openbrain.catalog.ProjectSource;
 import dev.openbrain.catalog.RefKind;
@@ -39,6 +40,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -57,7 +59,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Drift checks end to end with the real queue tables, budget, candidate search, analyzer and evidence validation. Only
- * the model and the clock are replaced. The project is mapped to the vault by a note's {@code projects} frontmatter
+ * the model and the clock are replaced. The project is mapped to the vault through a note's {@code projects} frontmatter
  * (the configured {@code vaultPaths} are removed), so a test can also run without any mapping.
  */
 @Import(CheckDriftIT.Config.class)
@@ -75,11 +77,15 @@ class CheckDriftIT extends PostgresTestBase {
         @Bean static BeanPostProcessor withoutVaultPaths() {
             return new BeanPostProcessor() {
                 @Override public Object postProcessAfterInitialization(Object bean, String name) {
-                    if (!(bean instanceof Catalog catalog)) return bean;
-                    return new Catalog(catalog.vault(), catalog.vaultSettings(), catalog.projects().stream()
+                    if (!(bean instanceof CatalogHolder holder)) return bean;
+                    Catalog catalog = holder.require();
+                    Catalog stripped = new Catalog(catalog.vault(), catalog.vaultSettings(), catalog.projects().stream()
                             .map(p -> new ProjectSource(p.ref(), p.displayName(), p.developBranch(), p.liveBranch(),
                                     p.changelog(), p.readme(), p.docs(), List.of(), p.driftIgnorePaths()))
                             .toList(), catalog.ai(), catalog.gitlab(), catalog.auth());
+                    CatalogHolder wrapped = new CatalogHolder(() -> Optional.of(stripped), ignored -> {});
+                    wrapped.initSilently();
+                    return wrapped;
                 }
             };
         }
@@ -90,7 +96,7 @@ class CheckDriftIT extends PostgresTestBase {
     @Autowired DailyDriftCheckBudget budget;
     @Autowired DriftBudgetStore budgetStore;
     @Autowired AccessScopeResolver scopes;
-    @Autowired Catalog catalog;
+    @Autowired CatalogHolder catalogHolder;
     @Autowired KnowledgeWriter writer;
     @Autowired MeterRegistry metrics;
     @Autowired JdbcTemplate jdbc;
@@ -117,7 +123,7 @@ class CheckDriftIT extends PostgresTestBase {
         ai.reset();
         shop = sourceId("shop/backend");
         vault = sourceId("wissen/company-vault");
-        limit = catalog.ai().dailyDriftCheckLimit();
+        limit = catalogHolder.require().ai().dailyDriftCheckLimit();
     }
 
     @Test

@@ -74,7 +74,8 @@ class DraftNoteTest {
     void setUp() {
         when(catalog.vault()).thenReturn(new SourceRef(vaultId, SourceKind.VAULT, "org/vault"));
         when(catalog.vaultSettings()).thenReturn(new VaultSettings("main", List.of(), List.of(), "inbox/"));
-        service = new DraftNote(catalog, changes, findings, chats, documents, repository, ai);
+        service = new DraftNote(dev.openbrain.testsupport.CatalogHolders.fixed(catalog), changes, findings, chats,
+                documents, repository, ai);
     }
 
     @Test

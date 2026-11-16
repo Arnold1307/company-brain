@@ -1,6 +1,7 @@
 package dev.openbrain.changes.application;
 
 import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.CatalogHolder;
 import dev.openbrain.catalog.CommitSha;
 import dev.openbrain.catalog.ProjectSource;
 import dev.openbrain.catalog.RefKind;
@@ -43,19 +44,19 @@ import org.springframework.transaction.annotation.Transactional;
 public class RecordChanges {
 
     private static final Duration BACKFILL = Duration.ofDays(90);
-    private final Catalog catalog;
+    private final CatalogHolder catalogHolder;
     private final GitRepositoryReader reader;
     private final ChangeRepository changes;
     private final ApplicationEventPublisher events;
     private final Clock clock;
 
     public RecordChanges(
-            Catalog catalog,
+            CatalogHolder catalogHolder,
             GitRepositoryReader reader,
             ChangeRepository changes,
             ApplicationEventPublisher events,
             Clock clock) {
-        this.catalog = catalog;
+        this.catalogHolder = catalogHolder;
         this.reader = reader;
         this.changes = changes;
         this.events = events;
@@ -66,13 +67,14 @@ public class RecordChanges {
     @Transactional
     public void record(SnapshotActivated event) {
         Instant now = clock.instant();
+        Catalog catalog = catalogHolder.require();
         Optional<ProjectSource> project = catalog.projects().stream()
                 .filter(p -> p.ref().id().equals(event.source()))
                 .findFirst();
         if (project.isPresent()) {
             recordProject(project.get(), event, now);
         } else if (catalog.vault().id().equals(event.source())) {
-            recordVault(event, now);
+            recordVault(catalog, event, now);
         }
     }
 
@@ -198,8 +200,8 @@ public class RecordChanges {
         return List.of();
     }
 
-    private void recordVault(SnapshotActivated event, Instant now) {
-        ProjectSource vault = asProject();
+    private void recordVault(Catalog catalog, SnapshotActivated event, Instant now) {
+        ProjectSource vault = asProject(catalog);
         List<RepoFile> files = reader.readDocs(vault, event.commit());
         List<RecordedChange> recorded = new ArrayList<>();
         for (RepoFile file : files) {
@@ -222,7 +224,7 @@ public class RecordChanges {
         }
     }
 
-    private ProjectSource asProject() {
+    private ProjectSource asProject(Catalog catalog) {
         var settings = catalog.vaultSettings();
         return new ProjectSource(catalog.vault(), "Vault", settings.mainBranch(), settings.mainBranch(), "", "",
                 settings.include(), List.of(), List.of());

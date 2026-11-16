@@ -1,6 +1,7 @@
 package dev.openbrain.proposals.application;
 
 import dev.openbrain.catalog.Catalog;
+import dev.openbrain.catalog.CatalogHolder;
 import dev.openbrain.catalog.CommitSha;
 import dev.openbrain.identity.AccessScope;
 import dev.openbrain.identity.CurrentUser;
@@ -45,7 +46,7 @@ public final class PublishProposal {
         }
     }
 
-    private final Catalog catalog;
+    private final CatalogHolder catalogHolder;
     private final GitLabProposalAccess connection;
     private final PatVault pats;
     private final VaultProposalPublisher publisher;
@@ -54,15 +55,16 @@ public final class PublishProposal {
     private final ReadDocument readDocument;
     private final ProposalRepository proposals;
 
-    public PublishProposal(Catalog catalog, GitLabProposalAccess connection, PatVault pats,
+    public PublishProposal(CatalogHolder catalogHolder, GitLabProposalAccess connection, PatVault pats,
             VaultProposalPublisher publisher, SecretScanner scanner, Clock clock, ReadDocument readDocument,
             ProposalRepository proposals) {
-        this.catalog = catalog; this.connection = connection; this.pats = pats;
+        this.catalogHolder = catalogHolder; this.connection = connection; this.pats = pats;
         this.publisher = publisher; this.scanner = scanner; this.clock = clock;
         this.readDocument = readDocument; this.proposals = proposals;
     }
 
     public Receipt publish(AccessScope scope, CurrentUser user, @Nullable Request request) {
+        Catalog catalog = catalogHolder.require();
         if (!scope.userId().equals(user.id()) || !scope.canRead(catalog.vault().id())) {
             throw new ProposalFailure(ProposalFailure.Code.VAULT_ACCESS_REQUIRED);
         }
@@ -85,7 +87,7 @@ public final class PublishProposal {
                 ? folder + "/" + slug(title) + "-" + shortId + ".md" : requestedPath;
         if (!ProposalPathRules.check(path).allowed()) throw new ProposalFailure(ProposalFailure.Code.PATH_FORBIDDEN);
         // Existing notes may be edited anywhere the path rules allow; a new note is created in the proposal folder only.
-        boolean isNew = isNew(scope, path);
+        boolean isNew = isNew(scope, catalog, path);
         if (isNew && !path.startsWith(folder + "/")) throw new ProposalFailure(ProposalFailure.Code.PATH_FORBIDDEN);
 
         if (!connection.canPropose(user.id())) throw new ProposalFailure(ProposalFailure.Code.NO_WRITE_RIGHTS);
@@ -122,7 +124,7 @@ public final class PublishProposal {
         };
     }
 
-    private boolean isNew(AccessScope scope, String path) {
+    private boolean isNew(AccessScope scope, Catalog catalog, String path) {
         try {
             readDocument.read(scope, catalog.vault().id(), path, RefKind.MAIN);
             return false;
