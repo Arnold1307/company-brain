@@ -2,6 +2,8 @@ package dev.openbrain.identity.adapter.out;
 
 import dev.openbrain.catalog.CatalogHolder;
 import dev.openbrain.identity.application.port.PatGateway;
+import dev.openbrain.settings.Setting;
+import dev.openbrain.settings.Settings;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -11,7 +13,9 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
@@ -20,6 +24,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
@@ -35,16 +40,19 @@ import tools.jackson.databind.json.JsonMapper;
 class GitLabHttpGateway implements PatGateway {
 
     static final Duration TIMEOUT = Duration.ofSeconds(10);
+    private static final List<String> LIVE_BRANCH_CANDIDATES = List.of("prod", "production", "live", "release");
 
     private final @Nullable CatalogHolder catalogHolder;
+    private final @Nullable Settings settings;
     private final @Nullable String fixedApiBase;
     private final JsonMapper json;
     private final Duration timeout;
     private final HttpClient http;
 
     @Autowired
-    GitLabHttpGateway(CatalogHolder catalogHolder, JsonMapper json) {
+    GitLabHttpGateway(CatalogHolder catalogHolder, ObjectProvider<Settings> settings, JsonMapper json) {
         this.catalogHolder = catalogHolder;
+        this.settings = settings.getIfAvailable();
         this.fixedApiBase = null;
         this.json = json;
         this.timeout = TIMEOUT;
@@ -56,7 +64,8 @@ class GitLabHttpGateway implements PatGateway {
 
     GitLabHttpGateway(String baseUrl, JsonMapper json, Duration timeout) {
         this.catalogHolder = null;
-        this.fixedApiBase = stripSlash(baseUrl) + "/api/v4";
+        this.settings = null;
+        this.fixedApiBase = apiBaseOf(baseUrl);
         this.json = json;
         this.timeout = timeout;
         this.http = HttpClient.newBuilder()
@@ -69,9 +78,22 @@ class GitLabHttpGateway implements PatGateway {
         return baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
     }
 
+    private static String apiBaseOf(String baseUrl) {
+        return stripSlash(baseUrl) + "/api/v4";
+    }
+
     private String apiBase() {
+        if (catalogHolder != null && catalogHolder.current().isPresent()) {
+            return apiBaseOf(catalogHolder.current().get().gitlab().baseUrl());
+        }
+        if (settings != null) {
+            Optional<String> fromSettings = settings.value(Setting.GITLAB_URL);
+            if (fromSettings.isPresent()) {
+                return apiBaseOf(fromSettings.get());
+            }
+        }
         if (catalogHolder != null) {
-            return stripSlash(catalogHolder.require().gitlab().baseUrl()) + "/api/v4";
+            return apiBaseOf(catalogHolder.require().gitlab().baseUrl());
         }
         if (fixedApiBase != null) {
             return fixedApiBase;
@@ -81,7 +103,16 @@ class GitLabHttpGateway implements PatGateway {
 
     @Override
     public GitLabAccount account(String pat) {
-        HttpResponse<String> response = get("/user", pat);
+        return accountAt(apiBase(), pat);
+    }
+
+    @Override
+    public GitLabAccount account(String baseUrl, String pat) {
+        return accountAt(apiBaseOf(baseUrl), pat);
+    }
+
+    private GitLabAccount accountAt(String apiBase, String pat) {
+        HttpResponse<String> response = get(apiBase, "/user", pat);
         if (response.statusCode() != 200) {
             throw new GitLabCallFailed(failureOf(response));
         }
@@ -97,7 +128,16 @@ class GitLabHttpGateway implements PatGateway {
 
     @Override
     public Optional<TokenInfo> tokenInfo(String pat) {
-        HttpResponse<String> response = get("/personal_access_tokens/self", pat);
+        return tokenInfoAt(apiBase(), pat);
+    }
+
+    @Override
+    public Optional<TokenInfo> tokenInfo(String baseUrl, String pat) {
+        return tokenInfoAt(apiBaseOf(baseUrl), pat);
+    }
+
+    private Optional<TokenInfo> tokenInfoAt(String apiBase, String pat) {
+        HttpResponse<String> response = get(apiBase, "/personal_access_tokens/self", pat);
         if (response.statusCode() == 403) {
             return Optional.empty();
         }
@@ -118,7 +158,7 @@ class GitLabHttpGateway implements PatGateway {
     @Override
     public boolean canReadRepository(String pat, String projectPath) {
         String project = URLEncoder.encode(projectPath, StandardCharsets.UTF_8).replace("+", "%20");
-        HttpResponse<String> response = get("/projects/" + project + "/repository/tree?per_page=1", pat);
+        HttpResponse<String> response = get(apiBase(), "/projects/" + project + "/repository/tree?per_page=1", pat);
         return switch (response.statusCode()) {
             case 200 -> true;
             case 403, 404 -> false;
@@ -126,8 +166,79 @@ class GitLabHttpGateway implements PatGateway {
         };
     }
 
-    private HttpResponse<String> get(String path, String pat) {
-        HttpRequest request = HttpRequest.newBuilder(URI.create(apiBase() + path))
+    @Override
+    public ProjectPage projects(String baseUrl, String pat, String search, int page) {
+        String apiBase = apiBaseOf(baseUrl);
+        int safePage = Math.max(1, page);
+        String encodedSearch =
+                URLEncoder.encode(search == null ? "" : search.strip(), StandardCharsets.UTF_8).replace("+", "%20");
+        String query = "/projects?membership=true&min_access_level=20&simple=true&per_page=50&page="
+                + safePage
+                + "&search="
+                + encodedSearch;
+        HttpResponse<String> response = get(apiBase, query, pat);
+        if (response.statusCode() != 200) {
+            throw new GitLabCallFailed(failureOf(response));
+        }
+        JsonNode root = parse(response.body());
+        if (!root.isArray()) {
+            throw new GitLabCallFailed(Failure.UNAVAILABLE);
+        }
+        List<GitLabProject> items = new ArrayList<>();
+        for (JsonNode node : root) {
+            JsonNode idNode = node.path("id");
+            String pathWithNamespace = text(node, "path_with_namespace");
+            if (!idNode.isIntegralNumber() || pathWithNamespace == null) {
+                continue;
+            }
+            long id = idNode.asLong();
+            String name = text(node, "name");
+            String defaultBranch = text(node, "default_branch");
+            List<String> branches = fetchCandidateBranches(apiBase, pat, id, defaultBranch);
+            items.add(new GitLabProject(
+                    id,
+                    pathWithNamespace,
+                    name == null ? pathWithNamespace : name,
+                    defaultBranch == null || defaultBranch.isBlank() ? "main" : defaultBranch,
+                    branches));
+        }
+        String nextPage = response.headers().firstValue("X-Next-Page").orElse("");
+        boolean hasMore = !nextPage.isBlank();
+        return new ProjectPage(items, hasMore);
+    }
+
+    private List<String> fetchCandidateBranches(
+            String apiBase, String pat, long projectId, @Nullable String defaultBranch) {
+        HttpResponse<String> response = get(apiBase, "/projects/" + projectId + "/repository/branches?per_page=100", pat);
+        if (response.statusCode() != 200) {
+            return defaultBranch == null ? List.of("main") : List.of(defaultBranch);
+        }
+        try {
+            JsonNode root = json.readTree(response.body());
+            if (!root.isArray()) {
+                return defaultBranch == null ? List.of("main") : List.of(defaultBranch);
+            }
+            List<String> names = new ArrayList<>();
+            for (JsonNode b : root) {
+                String branchName = text(b, "name");
+                if (branchName != null && !branchName.isBlank()) {
+                    names.add(branchName);
+                }
+            }
+            return names;
+        } catch (JacksonException e) {
+            return defaultBranch == null ? List.of("main") : List.of(defaultBranch);
+        }
+    }
+
+    private HttpResponse<String> get(String apiBase, String path, String pat) {
+        URI uri;
+        try {
+            uri = URI.create(apiBase + path);
+        } catch (IllegalArgumentException e) {
+            throw new GitLabCallFailed(Failure.UNAVAILABLE);
+        }
+        HttpRequest request = HttpRequest.newBuilder(uri)
                 .timeout(timeout)
                 .header("PRIVATE-TOKEN", pat)
                 .header("Accept", "application/json")

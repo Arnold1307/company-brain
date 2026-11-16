@@ -1,24 +1,32 @@
 package dev.openbrain.setup.application;
 
+import dev.openbrain.catalog.StoredSource;
+import dev.openbrain.catalog.application.SaveSources;
+import dev.openbrain.catalog.application.SaveSources.ProjectInput;
+import dev.openbrain.catalog.application.SaveSources.VaultInput;
 import dev.openbrain.identity.CurrentUser;
 import dev.openbrain.identity.Role;
 import dev.openbrain.identity.application.CreateFirstAdmin;
 import dev.openbrain.setup.SetupCode;
 import dev.openbrain.setup.application.SetupException.Code;
+import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Coordinates the initial setup steps: verifies the setup code (or an existing administrator session) and creates the
- * first administrator account.
+ * Coordinates the initial setup steps: verifies the setup code (or an existing administrator session), creates the
+ * first administrator account, and saves sources.
  */
 public class CompleteSetup {
 
     private final SetupCode setupCode;
     private final CreateFirstAdmin createFirstAdmin;
+    private final SaveSources saveSources;
 
-    public CompleteSetup(SetupCode setupCode, CreateFirstAdmin createFirstAdmin) {
+    public CompleteSetup(
+            SetupCode setupCode, CreateFirstAdmin createFirstAdmin, SaveSources saveSources) {
         this.setupCode = setupCode;
         this.createFirstAdmin = createFirstAdmin;
+        this.saveSources = saveSources;
     }
 
     public void verifyCode(@Nullable String candidate, String clientIp) {
@@ -48,5 +56,17 @@ public class CompleteSetup {
         return createFirstAdmin
                 .create(email, name, password)
                 .orElseThrow(() -> new SetupException(Code.SETUP_DONE, "Ein Administrator-Konto existiert bereits."));
+    }
+
+    public void saveSources(@Nullable VaultInput vault, @Nullable List<ProjectInput> projects) {
+        try {
+            saveSources.save(vault, projects);
+        } catch (IllegalArgumentException e) {
+            throw new SetupException(Code.SOURCES_INVALID, e.getMessage() == null ? "Ungültige Quellenauswahl." : e.getMessage());
+        }
+    }
+
+    public List<StoredSource> listActiveSources() {
+        return saveSources.listActive();
     }
 }
