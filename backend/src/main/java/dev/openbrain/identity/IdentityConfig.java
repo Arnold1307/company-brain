@@ -1,7 +1,6 @@
 package dev.openbrain.identity;
 
 import dev.openbrain.catalog.Catalog;
-import dev.openbrain.catalog.EnvSource;
 import dev.openbrain.identity.application.ActivateAccount;
 import dev.openbrain.identity.application.AssignGitLabUsername;
 import dev.openbrain.identity.application.ChangePassword;
@@ -26,9 +25,9 @@ import dev.openbrain.identity.application.port.UserSettingsRepository;
 import dev.openbrain.identity.domain.AttemptLimit;
 import dev.openbrain.identity.domain.PasswordPolicy;
 import dev.openbrain.platform.TokenCipher;
+import dev.openbrain.settings.EncryptionKeyProvider;
 import java.time.Clock;
 import java.time.Duration;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
@@ -123,10 +122,10 @@ class IdentityConfig {
         return new AssignGitLabUsername(accounts, connections, log, clock, tx);
     }
 
-    /** Keys for stored PATs from OPEN_BRAIN_TOKEN_KEYS; missing or invalid keys fail the application start. */
+    /** Keys for stored PATs via ENCRYPTION_KEY, OPEN_BRAIN_TOKEN_KEYS or {@code <data-dir>/encryption.key}. */
     @Bean
-    TokenCipher tokenCipher(ObjectProvider<EnvSource> env) {
-        return TokenCipher.fromEnvironment(env.getIfAvailable(() -> System::getenv).variables());
+    TokenCipher tokenCipher(EncryptionKeyProvider keys) {
+        return keys.cipher();
     }
 
     @Bean
