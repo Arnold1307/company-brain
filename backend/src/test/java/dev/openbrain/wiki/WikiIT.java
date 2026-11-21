@@ -4,6 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import dev.openbrain.PostgresTestBase;
 import dev.openbrain.catalog.CommitSha;
@@ -27,16 +31,28 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
 
 /**
  * Contract tests for code-wiki contract ({@code /api/ref}, {@code /api/projects/{id}/ref},
- * {@code /api/projects/{id}/context}) gated by {@link AccessScope}.
+ * {@code /api/projects/{id}/context}) gated by {@link AccessScope}, and service-token-authenticated
+ * local page upserts ({@code /api/local/pages}).
  */
+@AutoConfigureMockMvc
+@TestPropertySource(properties = "open-brain.service-token=test-brain-service-token")
 class WikiIT extends PostgresTestBase {
+    private static final String SERVICE_TOKEN = "test-brain-service-token";
+    private static final String CHECKSUM_V1 =
+            "sha256:d5f133e98746296e4b7c60e29ffc6e4927a0c22b84cea9fa92144ee926e8e939";
+
     @Autowired WikiService wiki;
     @Autowired KnowledgeWriter writer;
     @Autowired JdbcTemplate jdbc;
+    @Autowired MockMvc mvc;
 
     private SourceId project;
     private AccessScope allowedScope;
@@ -150,6 +166,94 @@ class WikiIT extends PostgresTestBase {
                 .isInstanceOfSatisfying(InvalidWikiRef.class, e -> assertThat(e.statusCode()).isEqualTo(404));
         assertThatThrownBy(() -> wiki.buildContextArchive(emptyScope, project.value(), SHA_V1))
                 .isInstanceOfSatisfying(InvalidWikiRef.class, e -> assertThat(e.statusCode()).isEqualTo(404));
+    }
+
+    @Test void upsertsAndResolvesLocalWikiPageWithSpecRefAndServiceToken() throws Exception {
+        String payloadV1 = """
+                {
+                  "projectPath": "demo/passwd",
+                  "page": "passwd-reset.md",
+                  "sha": "%s",
+                  "title": "Passwort zurücksetzen",
+                  "body": "# Passwort zurücksetzen\\n\\nDokumentation nach Merge in main.",
+                  "spec_ref": {
+                    "ref": "SPEC-GP-PASSWD",
+                    "version": "1",
+                    "checksum": "%s"
+                  },
+                  "changedSince": "0000000000000000000000000000000000000000"
+                }
+                """.formatted(SHA_V1, CHECKSUM_V1);
+
+        // Missing or wrong token -> 401
+        mvc.perform(post("/api/local/pages")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payloadV1))
+                .andExpect(status().isUnauthorized());
+
+        mvc.perform(post("/api/local/pages")
+                        .header("X-Company-Brain-Token", "wrong-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payloadV1))
+                .andExpect(status().isUnauthorized());
+
+        // First write at SHA_V1 -> 201 Created, changedSince = true
+        mvc.perform(post("/api/local/pages")
+                        .header("X-Company-Brain-Token", SERVICE_TOKEN)
+                        .header("X-SDLC-Event-Id", "c2d7e9f1-4a6b-4c8d-9e0f-1a2b3c4d5e6f")
+                        .header("X-SDLC-Trace-Id", "e1f0a9b8c7d6e5f4a3b2c1d0e9f8a7b6")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payloadV1))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.projectPath").value("demo/passwd"))
+                .andExpect(jsonPath("$.path").value("wiki/passwd-reset.md"))
+                .andExpect(jsonPath("$.sha").value(SHA_V1))
+                .andExpect(jsonPath("$.changedSince").value(true))
+                .andExpect(jsonPath("$.spec_ref.ref").value("SPEC-GP-PASSWD"))
+                .andExpect(jsonPath("$.spec_ref.version").value("1"))
+                .andExpect(jsonPath("$.spec_ref.checksum").value(CHECKSUM_V1))
+                .andExpect(jsonPath("$.event.event_type").value("wiki.updated"))
+                .andExpect(jsonPath("$.event.source.system").value("company-brain"))
+                .andExpect(jsonPath("$.receipt.status").value("accepted"))
+                .andExpect(jsonPath("$.receipt.receiver").value("company-brain"));
+
+        // Second write at SHA_V2 with identical content and spec_ref compared to SHA_V1 -> changedSince = false
+        String payloadV2Unchanged = """
+                {
+                  "projectPath": "demo/passwd",
+                  "page": "passwd-reset.md",
+                  "sha": "%s",
+                  "title": "Passwort zurücksetzen",
+                  "body": "# Passwort zurücksetzen\\n\\nDokumentation nach Merge in main.",
+                  "spec_ref": {
+                    "ref": "SPEC-GP-PASSWD",
+                    "version": 1,
+                    "checksum": "%s"
+                  },
+                  "changedSince": "%s"
+                }
+                """.formatted(SHA_V2, CHECKSUM_V1, SHA_V1);
+
+        mvc.perform(post("/api/local/pages")
+                        .header("X-Company-Brain-Token", SERVICE_TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payloadV2Unchanged))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.changedSince").value(false));
+
+        // Read back via GET /api/local/pages with service token
+        mvc.perform(get("/api/local/pages")
+                        .header("X-Company-Brain-Token", SERVICE_TOKEN)
+                        .param("ref", "demo/passwd/wiki/passwd-reset.md@" + SHA_V2)
+                        .param("since", SHA_V1))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.projectPath").value("demo/passwd"))
+                .andExpect(jsonPath("$.page").value("wiki/passwd-reset.md"))
+                .andExpect(jsonPath("$.sha").value(SHA_V2))
+                .andExpect(jsonPath("$.changedSince").value(false))
+                .andExpect(jsonPath("$.spec_ref.ref").value("SPEC-GP-PASSWD"))
+                .andExpect(jsonPath("$.spec_ref.checksum").value(CHECKSUM_V1))
+                .andExpect(jsonPath("$.markdown").value(org.hamcrest.Matchers.containsString("spec_ref:")));
     }
 
     private static String sha256(byte[] data) throws Exception {

@@ -12,8 +12,8 @@ COPY --from=frontend /build/dist ./src/main/resources/static
 RUN chmod +x mvnw && ./mvnw -B -q -DskipTests package
 
 FROM eclipse-temurin:25-jre
-# git is needed to read the configured repositories
-RUN apt-get update && apt-get install -y --no-install-recommends git \
+# git is needed to read the configured repositories; curl is used by container healthchecks
+RUN apt-get update && apt-get install -y --no-install-recommends git curl \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --system --create-home openbrain \
     && mkdir -p /app/data && chown openbrain /app/data
