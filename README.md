@@ -11,7 +11,7 @@ Rolle im SDLC-Workspace (ADR-003, konsolidiert): Einheitliche Wissens-Plattform 
 - **Live-Status:** Ob ein Eintrag schon im `liveBranch` angekommen ist („noch nicht live“ bzw. „live seit“), verglichen über den Dateiinhalt.
 - **Go-live-Warnung:** Warnt vor Änderungen, die live gehen; entscheidet nicht.
 - **Vorschläge:** Änderungen am Vault über Branch und MR mit menschlicher Freigabe.
-- **Code-Wiki (`wiki`):** Commit-genaue Auflösung von Wiki-Referenzen (`/api/ref`, `/api/projects/{id}/ref`), Indexierung von `wiki/**/*.md`.
+- **Code-Wiki (`wiki`):** Commit-genaue Auflösung von Wiki-Referenzen (`/api/ref`, `/api/projects/{id}/ref`), deterministische `.tar.gz`-Kontext-Archive (`/api/projects/{id}/context?sha=…`), Indexierung von `wiki/**/*.md` sowie dienst-authentifizierter Schreib-/Lesepfad für Seiten mit `spec_ref` (`POST/GET /api/local/pages` mit `X-Company-Brain-Token`) inklusive Versand des Ereignisses `wiki.updated` (`sdlc-event/v1`) an `company-mcp` und OpenTelemetry-Tracing.
 - **Wissens-Chat, Kontext-Zirkel, Ad-hoc-Uploads & Agenten (`context`, `assistant`, `agent`, `mcpclient`):** Chat mit sichtbarem Context-Ring, gespeicherten Kontext-Zirkeln, PostgreSQL-gestützten Ad-hoc-Uploads (`bytea`, nur als Chat-Anhang; Suche-Indexierung offen), optionaler SearXNG-Websuche, manuell oder per Cron-Zeitplan gestarteten Agenten unter dem Nutzer-`AccessScope` (Webhook-Auslöser noch nicht verfügbar) sowie verschlüsselten persönlichen MCP-Tokens (`/api/mcp-tokens`).
 - **Konten & Einrichtung (`identity`, `settings`, `setup`):** Geführte Ersteinrichtung im Browser (Einmal-Code), eigene Benutzerverwaltung, optional Entra ID; GitLab-Zugriff pro Person über eine verschlüsselt gespeicherte GitLab-Verbindung (`AccessScope`).
 

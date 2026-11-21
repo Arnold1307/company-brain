@@ -67,6 +67,9 @@ public class SetupGuardFilter extends OncePerRequestFilter {
         if (!path.startsWith("/api/") && !path.equals("/api")) {
             return false;
         }
+        if (path.equals("/api/local/pages") || path.startsWith("/api/local/pages/")) {
+            return false;
+        }
         return !path.equals("/api/setup") && !path.startsWith("/api/setup/");
     }
 

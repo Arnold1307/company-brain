@@ -29,8 +29,13 @@ import tools.jackson.databind.json.JsonMapper;
 class GitLabConnectionFilter extends OncePerRequestFilter {
 
     /** Paths (and everything below them) that do not need a GitLab connection. */
-    static final List<String> OPEN_PATHS =
-            List.of("/api/session", "/api/account", "/api/gitlab-connection", "/api/onboarding", "/api/admin");
+    static final List<String> OPEN_PATHS = List.of(
+            "/api/session",
+            "/api/account",
+            "/api/gitlab-connection",
+            "/api/onboarding",
+            "/api/admin",
+            "/api/local/pages");
 
     private static final String CORRELATION_ID = "correlationId";
 

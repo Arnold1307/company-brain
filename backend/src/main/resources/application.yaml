@@ -39,12 +39,34 @@ open-brain:
     # comma-separated addresses of reverse proxies whose X-Forwarded-For is believed (exact match, no ranges).
     # Empty: X-Forwarded-For is ignored and the TCP peer counts for the per-address sign-in limit.
     trusted-proxies: ${OPEN_BRAIN_TRUSTED_PROXIES:}
+  service-token: ${COMPANY_BRAIN_SERVICE_TOKEN:${OPEN_BRAIN_SERVICE_TOKEN:}}
+  events:
+    url: ${COMPANY_MCP_EVENTS_URL:}
+    token: ${COMPANY_MCP_SERVICE_TOKEN:}
+    tenant-id: ${COMPANY_MCP_TENANT_ID:}
 
 management:
   endpoints:
     web:
       exposure:
         include: health,info,prometheus
+  metrics:
+    tags:
+      application: ${spring.application.name:open-brain}
+  tracing:
+    sampling:
+      probability: ${SDLC_TRACE_SAMPLING:1.0}
+    baggage:
+      remote-fields:
+        - sdlc.spec_ref
+      correlation:
+        fields:
+          - sdlc.spec_ref
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318/v1/traces}
 
 logging:
   pattern:
