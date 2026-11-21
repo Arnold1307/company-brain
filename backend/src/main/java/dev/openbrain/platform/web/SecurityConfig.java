@@ -77,6 +77,9 @@ class SecurityConfig {
                         .authenticated()
                         .requestMatchers("/actuator/health", "/actuator/health/**")
                         .permitAll()
+                        // SLO metrics (sdlc-plattform/observability); scraping needs an admin session.
+                        .requestMatchers("/actuator/prometheus")
+                        .hasRole("ADMIN")
                         .requestMatchers("/actuator/**")
                         .denyAll()
                         .requestMatchers("/error")
