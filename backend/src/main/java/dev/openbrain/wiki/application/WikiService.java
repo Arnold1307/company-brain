@@ -1,36 +1,66 @@
 package dev.openbrain.wiki.application;
 
 import dev.openbrain.identity.AccessScope;
+import dev.openbrain.platform.SecretScanner;
+import dev.openbrain.wiki.application.port.WikiEventPort;
 import dev.openbrain.wiki.application.port.WikiQueryPort;
 import dev.openbrain.wiki.application.port.WikiQueryPort.DocFileEntry;
 import dev.openbrain.wiki.application.port.WikiQueryPort.ProjectMatch;
 import dev.openbrain.wiki.application.port.WikiQueryPort.SectionRow;
+import dev.openbrain.wiki.application.port.WikiQueryPort.SectionWrite;
 import dev.openbrain.wiki.application.port.WikiQueryPort.SnapshotDoc;
 import dev.openbrain.wiki.application.port.WikiQueryPort.SnapshotDocs;
+import dev.openbrain.wiki.application.port.WikiQueryPort.StoredLocalPage;
+import dev.openbrain.wiki.application.port.WikiQueryPort.UpsertPageCommand;
 import dev.openbrain.wiki.domain.WikiRefRules;
 import dev.openbrain.wiki.domain.WikiRefRules.InvalidWikiRef;
 import dev.openbrain.wiki.domain.WikiRefRules.ParsedRef;
+import dev.openbrain.wiki.domain.WikiRefRules.ParsedSection;
+import dev.openbrain.wiki.domain.WikiRefRules.SpecRef;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.zip.GZIPOutputStream;
 import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
- * Resolves commit-pinned Wiki-Refs ({@code /api/ref}, {@code /api/projects/{id}/ref}) and builds deterministic
+ * Resolves commit-pinned Wiki-Refs ({@code /api/ref}, {@code /api/projects/{id}/ref}), builds deterministic
  * {@code .tar.gz} context archives ({@code /api/projects/{id}/context?sha=...}) strictly within the caller's
- * {@link AccessScope}.
+ * {@link AccessScope}, and handles service-token-authenticated local page upserts ({@code /api/local/pages}) with
+ * {@code spec_ref} and {@code wiki.updated} event emission.
  */
 @Service
 public class WikiService {
+    private static final SecretScanner SECRET_SCANNER = new SecretScanner();
+
     private final WikiQueryPort wiki;
+    private final WikiEventPort events;
+    private final String configuredServiceToken;
+
+    @Autowired
+    public WikiService(
+            WikiQueryPort wiki,
+            WikiEventPort events,
+            @Value("${open-brain.service-token:}") String configuredServiceToken) {
+        this.wiki = wiki;
+        this.events = events;
+        this.configuredServiceToken = configuredServiceToken == null ? "" : configuredServiceToken.strip();
+    }
 
     public WikiService(WikiQueryPort wiki) {
-        this.wiki = wiki;
+        this(wiki, envelope -> "skipped", "");
     }
 
     public record ResolvedWikiRef(
@@ -42,7 +72,261 @@ public class WikiService {
             String sha,
             String latestSha,
             String content,
+            boolean changedSince,
+            @Nullable SpecRef spec_ref) {
+
+        public ResolvedWikiRef(
+                String ref,
+                long projectId,
+                String projectPath,
+                String page,
+                @Nullable String anchor,
+                String sha,
+                String latestSha,
+                String content,
+                boolean changedSince) {
+            this(ref, projectId, projectPath, page, anchor, sha, latestSha, content, changedSince, null);
+        }
+    }
+
+    public record LocalPageWriteInput(
+            @Nullable String projectPath,
+            @Nullable String page,
+            @Nullable String sha,
+            @Nullable String title,
+            @Nullable String body,
+            @Nullable SpecRef specRef,
+            @Nullable String changedSince) {}
+
+    public record ReceiptView(
+            String eventId,
+            String receiver,
+            String status,
+            @Nullable String reason,
+            String receivedAt,
+            String traceId) {}
+
+    public record LocalPageUpsertResult(
+            long projectId,
+            String projectPath,
+            String path,
+            String page,
+            String sha,
+            String title,
+            boolean changedSince,
+            SpecRef spec_ref,
+            String markdown,
+            Map<String, Object> event,
+            String eventDelivery,
+            ReceiptView receipt) {}
+
+    public record LocalPageResolvedView(
+            String ref,
+            long projectId,
+            String projectPath,
+            String page,
+            @Nullable String anchor,
+            String sha,
+            String latestSha,
+            String title,
+            String content,
+            String markdown,
+            @Nullable SpecRef spec_ref,
             boolean changedSince) {}
+
+    public void verifyServiceToken(@Nullable String presentedToken) {
+        if (configuredServiceToken.isEmpty() || presentedToken == null || presentedToken.isBlank()) {
+            throw new InvalidWikiRef("Dienst-Token fehlt oder ist ungültig.", 401);
+        }
+        byte[] expected = configuredServiceToken.getBytes(StandardCharsets.UTF_8);
+        byte[] actual = presentedToken.getBytes(StandardCharsets.UTF_8);
+        if (!MessageDigest.isEqual(expected, actual)) {
+            throw new InvalidWikiRef("Dienst-Token fehlt oder ist ungültig.", 401);
+        }
+    }
+
+    public LocalPageUpsertResult upsertLocalPage(
+            @Nullable String serviceToken,
+            LocalPageWriteInput input,
+            @Nullable String eventIdHeader,
+            @Nullable String traceIdHeader,
+            @Nullable String traceparentHeader) {
+        verifyServiceToken(serviceToken);
+
+        String projectPath = WikiRefRules.validateProjectPath(input.projectPath());
+        String relativePage = WikiRefRules.normalizePagePath(input.page());
+        String canonicalPagePath = WikiRefRules.WIKI_DIR + relativePage;
+        String sha = WikiRefRules.validateSha(input.sha());
+        String rawTitle = input.title() == null ? "" : input.title().strip();
+        if (rawTitle.isEmpty()) {
+            throw new InvalidWikiRef("title cannot be empty.", 400);
+        }
+        if (input.specRef() == null) {
+            throw new InvalidWikiRef("spec_ref is required.", 400);
+        }
+        SpecRef specRef = WikiRefRules.validateSpecRef(
+                input.specRef().ref(), input.specRef().version(), input.specRef().checksum());
+
+        String safeBody = SECRET_SCANNER.mask(input.body() == null ? "" : input.body());
+        String renderedMarkdown = WikiRefRules.renderPageWithSpecRef(rawTitle, safeBody, specRef);
+        List<ParsedSection> parsedSections = WikiRefRules.parseSections(rawTitle, safeBody);
+        List<SectionWrite> sectionWrites = new ArrayList<>();
+        for (ParsedSection s : parsedSections) {
+            String maskedText = SECRET_SCANNER.mask(s.text());
+            boolean masked = !maskedText.equals(s.text());
+            sectionWrites.add(new SectionWrite(
+                    s.headingPath(),
+                    s.anchor(),
+                    maskedText,
+                    masked ? WikiRefRules.sha256(maskedText) : s.contentHash(),
+                    masked));
+        }
+
+        String compareSha = input.changedSince() != null && !input.changedSince().isBlank()
+                ? input.changedSince().strip()
+                : null;
+        boolean changedSince = computeChangedSinceOnWrite(
+                projectPath, canonicalPagePath, relativePage, compareSha, specRef, sectionWrites);
+
+        Map<String, Object> frontmatter = new LinkedHashMap<>();
+        frontmatter.put("title", rawTitle);
+        Map<String, Object> specRefMap = new LinkedHashMap<>();
+        specRefMap.put("ref", specRef.ref());
+        specRefMap.put("version", specRef.version());
+        specRefMap.put("checksum", specRef.checksum());
+        frontmatter.put("spec_ref", specRefMap);
+
+        StoredLocalPage stored = wiki.upsertLocalPage(new UpsertPageCommand(
+                projectPath, canonicalPagePath, sha, rawTitle, frontmatter, sectionWrites));
+
+        String eventId = normalizeEventId(eventIdHeader);
+        String traceId = WikiRefRules.resolveTraceId(traceIdHeader, traceparentHeader);
+        Instant now = Instant.now();
+        Map<String, Object> eventEnvelope = WikiRefRules.buildWikiUpdatedEvent(
+                eventId, traceId, now, relativePage, sha, specRef);
+        String delivery = events.publishWikiUpdated(eventEnvelope);
+
+        ReceiptView receipt = new ReceiptView(
+                eventId,
+                "company-brain",
+                "accepted",
+                null,
+                now.toString(),
+                traceId);
+
+        return new LocalPageUpsertResult(
+                stored.projectId(),
+                stored.projectPath(),
+                canonicalPagePath,
+                relativePage,
+                sha,
+                rawTitle,
+                changedSince,
+                specRef,
+                renderedMarkdown,
+                eventEnvelope,
+                delivery,
+                receipt);
+    }
+
+    public LocalPageResolvedView resolveLocalPage(
+            @Nullable String serviceToken,
+            @Nullable String rawRef,
+            @Nullable String projectParam,
+            @Nullable String since) {
+        verifyServiceToken(serviceToken);
+        if (rawRef == null || rawRef.isBlank()) {
+            throw new InvalidWikiRef("Pass ?ref=<reference>.", 400);
+        }
+        ParsedRef parsed = WikiRefRules.parse(rawRef);
+        String projectPath = projectParam != null && !projectParam.isBlank()
+                ? projectParam.strip()
+                : parsed.projectPath();
+        if (projectPath == null || projectPath.isBlank()) {
+            throw new InvalidWikiRef(
+                    "Project not found for reference: " + rawRef + ". Specify a project path.", 404);
+        }
+        String altPath = parsed.page().startsWith(WikiRefRules.WIKI_DIR)
+                ? parsed.page().substring(WikiRefRules.WIKI_DIR.length())
+                : parsed.page();
+        StoredLocalPage doc = wiki.findPageUnscoped(projectPath, parsed.page(), altPath, parsed.sha())
+                .orElseThrow(() -> new InvalidWikiRef("Page \"" + parsed.page() + "\" not found in snapshot.", 404));
+
+        String content = extractSectionsContent(doc.sections(), parsed.page(), parsed.anchor());
+        SpecRef specRef = WikiRefRules.extractSpecRef(doc.frontmatter());
+        String markdown = specRef != null
+                ? WikiRefRules.renderPageWithSpecRef(doc.title(), content, specRef)
+                : content;
+
+        String compareSha = since != null && !since.isBlank()
+                ? since.strip()
+                : (parsed.sha() != null ? doc.latestSha() : null);
+        boolean changedSince = false;
+        if (compareSha != null && !compareSha.equals(doc.sha())) {
+            Optional<StoredLocalPage> baseline =
+                    wiki.findPageUnscoped(projectPath, parsed.page(), altPath, compareSha);
+            if (baseline.isEmpty()) {
+                changedSince = true;
+            } else {
+                try {
+                    String compareContent =
+                            extractSectionsContent(baseline.get().sections(), parsed.page(), parsed.anchor());
+                    SpecRef baselineSpec = WikiRefRules.extractSpecRef(baseline.get().frontmatter());
+                    changedSince = !content.equals(compareContent)
+                            || (specRef != null && !specRef.equals(baselineSpec));
+                } catch (InvalidWikiRef missingAnchor) {
+                    changedSince = true;
+                }
+            }
+        }
+
+        return new LocalPageResolvedView(
+                parsed.raw(),
+                doc.projectId(),
+                doc.projectPath(),
+                parsed.page(),
+                parsed.anchor(),
+                doc.sha(),
+                doc.latestSha(),
+                doc.title(),
+                content,
+                markdown,
+                specRef,
+                changedSince);
+    }
+
+    private boolean computeChangedSinceOnWrite(
+            String projectPath,
+            String canonicalPagePath,
+            String relativePage,
+            @Nullable String compareSha,
+            SpecRef newSpecRef,
+            List<SectionWrite> newSections) {
+        Optional<StoredLocalPage> baseline =
+                wiki.findPageUnscoped(projectPath, canonicalPagePath, relativePage, compareSha);
+        if (baseline.isEmpty()) {
+            return true;
+        }
+        SpecRef oldSpec = WikiRefRules.extractSpecRef(baseline.get().frontmatter());
+        if (!newSpecRef.equals(oldSpec)) {
+            return true;
+        }
+        List<SectionRow> expectedRows = newSections.stream()
+                .map(s -> new SectionRow(s.headingPath(), s.anchor(), s.text()))
+                .toList();
+        return !expectedRows.equals(baseline.get().sections());
+    }
+
+    private static String normalizeEventId(@Nullable String rawEventId) {
+        if (rawEventId != null && !rawEventId.isBlank()) {
+            try {
+                return UUID.fromString(rawEventId.strip()).toString();
+            } catch (IllegalArgumentException ignored) {
+                // fall back to fresh UUID
+            }
+        }
+        return UUID.randomUUID().toString();
+    }
 
     public ResolvedWikiRef resolveByProjectId(
             AccessScope scope, long projectId, @Nullable String rawRef, @Nullable String since) {
@@ -126,12 +410,17 @@ public class WikiService {
                 doc.sha(),
                 doc.latestSha(),
                 content,
-                changedSince);
+                changedSince,
+                WikiRefRules.extractSpecRef(doc.frontmatter()));
     }
 
     private static String extractContent(SnapshotDoc doc, String page, @Nullable String anchor) {
+        return extractSectionsContent(doc.sections(), page, anchor);
+    }
+
+    private static String extractSectionsContent(List<SectionRow> sections, String page, @Nullable String anchor) {
         if (anchor != null) {
-            for (SectionRow s : doc.sections()) {
+            for (SectionRow s : sections) {
                 if (s.anchor().equalsIgnoreCase(anchor)) {
                     return renderSection(s);
                 }
@@ -139,7 +428,7 @@ public class WikiService {
             throw new InvalidWikiRef("Anchor \"" + anchor + "\" not found in page \"" + page + "\".", 404);
         }
         StringBuilder full = new StringBuilder();
-        for (SectionRow s : doc.sections()) {
+        for (SectionRow s : sections) {
             if (!full.isEmpty()) full.append("\n\n");
             full.append(renderSection(s));
         }

@@ -55,13 +55,16 @@ class SecurityConfig {
             throws Exception {
         http.csrf(c -> c.spa()
                         .csrfTokenRepository(csrfTokens())
-                        // GitLab cannot hold a browser session; setup uses X-Setup-Code or Admin session.
-                        .ignoringRequestMatchers("/hooks/gitlab", "/api/setup", "/api/setup/**"))
+                        // GitLab cannot hold a browser session; setup uses X-Setup-Code or Admin session;
+                        // /api/local/pages authenticates service-to-service via X-Company-Brain-Token.
+                        .ignoringRequestMatchers("/hooks/gitlab", "/api/setup", "/api/setup/**", "/api/local/pages"))
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
                 .requestCache(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(a -> a.requestMatchers("/api/setup", "/api/setup/**")
+                        .permitAll()
+                        .requestMatchers("/api/local/pages")
                         .permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/session")
                         .permitAll()
