@@ -90,8 +90,8 @@ public class WikiService {
 
     private ResolvedWikiRef resolveForProject(
             AccessScope scope, ProjectMatch project, ParsedRef parsed, @Nullable String since) {
-        String altPath = parsed.page().startsWith("openwiki/")
-                ? parsed.page().substring("openwiki/".length())
+        String altPath = parsed.page().startsWith(WikiRefRules.WIKI_DIR)
+                ? parsed.page().substring(WikiRefRules.WIKI_DIR.length())
                 : parsed.page();
         SnapshotDoc doc = wiki.findDocumentAtShaOrActive(scope, project.id(), parsed.page(), altPath, parsed.sha())
                 .orElseThrow(() -> new InvalidWikiRef("Page \"" + parsed.page() + "\" not found in snapshot.", 404));
@@ -155,12 +155,12 @@ public class WikiService {
         return "#".repeat(level) + " " + heading + "\n\n" + s.text();
     }
 
-    /** Writes a portable, deterministic POSIX ustar {@code .tar.gz} archive (mtime 0, uid/gid 0) under {@code openwiki/}. */
+    /** Writes a portable, deterministic POSIX ustar {@code .tar.gz} archive (mtime 0, uid/gid 0) under {@code wiki/}. */
     static byte[] toDeterministicTarGz(List<DocFileEntry> files) {
         try {
             ByteArrayOutputStream raw = new ByteArrayOutputStream();
             for (DocFileEntry file : files) {
-                String entryName = file.path().startsWith("openwiki/") ? file.path() : "openwiki/" + file.path();
+                String entryName = file.path().startsWith(WikiRefRules.WIKI_DIR) ? file.path() : WikiRefRules.WIKI_DIR + file.path();
                 StringBuilder md = new StringBuilder();
                 for (SectionRow s : file.sections()) {
                     if (!md.isEmpty()) md.append("\n\n");

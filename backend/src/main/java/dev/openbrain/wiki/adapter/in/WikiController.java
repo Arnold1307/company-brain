@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * OpenWiki Hub contract endpoints ({@code /api/ref}, {@code /api/projects/{id}/ref},
+ * Code-wiki contract endpoints ({@code /api/ref}, {@code /api/projects/{id}/ref},
  * {@code /api/projects/{id}/context}), gated by the caller's {@link AccessScope}.
  */
 @RestController
@@ -55,8 +55,8 @@ class WikiController {
         String cleanSha = sha == null ? "" : sha.strip();
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType("application/gzip"))
-                .header("x-openwiki-sha", cleanSha)
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"openwiki-" + cleanSha + ".tar.gz\"")
+                .header("x-wiki-sha", cleanSha)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"wiki-" + cleanSha + ".tar.gz\"")
                 .body(archive);
     }
 

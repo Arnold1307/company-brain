@@ -78,6 +78,13 @@ class SetupGitLabIT extends PostgresTestBase {
     @BeforeEach
     void startFakeGitLab() throws IOException {
         jdbc.update("delete from app_setting");
+        // Other ITs leave rows that reference source without ON DELETE CASCADE.
+        jdbc.update("delete from chat_citation");
+        jdbc.update("delete from chat_message_source");
+        jdbc.update("delete from chunk");
+        jdbc.update("delete from document");
+        jdbc.update("delete from source_snapshot");
+        jdbc.update("delete from sync_status");
         jdbc.update("delete from source");
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/api/v4/user", ex -> respond(
