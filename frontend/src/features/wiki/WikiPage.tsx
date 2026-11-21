@@ -39,14 +39,14 @@ export default function WikiPage() {
   return (
     <div className="page wiki-page">
       <h1>{texts.wikiTitle}</h1>
-      <p>Commit-genaue Code-Wiki-Referenz auflösen (`[projekt/]openwiki/seite.md[#anker][@sha]`):</p>
+      <p>Commit-genaue Code-Wiki-Referenz auflösen (`[projekt/]wiki/seite.md[#anker][@sha]`):</p>
       <form onSubmit={(e) => void submit(e)}>
         <label htmlFor="wiki-ref-input">Wiki-Ref</label>
         <input
           id="wiki-ref-input"
           value={refInput}
           onChange={(e) => setRefInput(e.target.value)}
-          placeholder="sdlc/service/openwiki/quickstart.md#retry-handling"
+          placeholder="sdlc/service/wiki/quickstart.md#retry-handling"
         />
 
         <label htmlFor="wiki-since-input">Vergleichs-Commit (optional)</label>

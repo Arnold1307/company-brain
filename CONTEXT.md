@@ -18,7 +18,7 @@ Diese Begriffe gelten einheitlich in Code, API und Oberfläche (Spec Abschnitte 
 | **Einstellung** | Betriebskonfiguration (GitLab-URL, PAT, Webhook-Secret, KI-Endpunkt und -Modelle). Steht in der Datenbank (`app_setting`) oder kommt aus Umgebungsvariablen (ENV gewinnt). | `settings`, `Setting`, `Settings` |
 | **Einrichtung** | Geführte Ersteinrichtung im Browser (Admin-Konto, GitLab-PAT, Quellenwahl, KI-Test), solange Pflichteinstellungen fehlen. | `setup`, `SetupState` |
 | **Doku-Lauf** | Geplant, noch nicht umgesetzt: Erzeugung von technischer Projektdokumentation direkt aus dem Code als MR-Vorschlag (Plan 3 / Plan 5, Task 6). | `docgen` (fehlt noch) |
-| **Wiki-Ref** | Commit-genaue Referenz auf eine Code-Wiki-Seite inkl. optionalem Anker und Commit-SHA (`[project/]openwiki/<seite>.md[#anker][@sha]`). | `wiki`, `WikiRef` |
+| **Wiki-Ref** | Commit-genaue Referenz auf eine Code-Wiki-Seite inkl. optionalem Anker und Commit-SHA (`[project/]wiki/<seite>.md[#anker][@sha]`). | `wiki`, `WikiRef` |
 | **Kontext-Zirkel** | Persönliche, gespeicherte Zusammenstellung aus Freitext, Elementen (Skill, Hook, MCP, Prompt, Daten, RAG) und Verweisen eines Kontos; Sichtbarkeit privat oder geteilt. Enthält nie Zugangsdaten. | `context`, `CircleService`, `CircleView` |
 | **Ad-hoc-Upload** | Vom Konto hochgeladene Textdatei (Markdown, Text, JSON; PDF nicht extrahiert), die an eine Chat-Nachricht angehängt wird. Suche-Indexierung ist noch offen. | `context`, `UploadService` |
 | **Context-Ring** | Sichtbare Anzeige des Kontextbudgets im Chat. | `frontend/src/features/chat/ContextRing.tsx` |

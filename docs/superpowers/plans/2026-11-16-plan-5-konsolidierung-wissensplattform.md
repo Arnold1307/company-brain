@@ -1,13 +1,13 @@
-# Plan 5: Konsolidierung von openwiki und contextchat in company-brain
+# Plan 5: Konsolidierung von Code-Wiki und contextchat in company-brain
 
 > **For agentic workers:** Umsetzung task-weise mit superpowers:executing-plans oder superpowers:subagent-driven-development. Schritte mit `- [ ]` abhaken.
 
-**Goal:** `company-brain` (Open Brain) wird die einzige Wissens-Plattform. Die Funktionen von `openwiki` (Code-Wiki, Schnittstellen, Doku-Erzeugung) und `contextchat` (Wissens-Chat, Kontext-Zirkel, Ad-hoc-Uploads, Agenten, MCP-Client) laufen im bestehenden Modulith mit einer PostgreSQL-Datenbank und dem `AccessScope`-Berechtigungsmodell. `openwiki` und `contextchat` werden danach auf GitHub schreibgeschützt archiviert.
+**Goal:** `company-brain` (Open Brain) wird die einzige Wissens-Plattform. Die Funktionen von Code-Wiki (Code-Wiki, Schnittstellen, Doku-Erzeugung) und `contextchat` (Wissens-Chat, Kontext-Zirkel, Ad-hoc-Uploads, Agenten, MCP-Client) laufen im bestehenden Modulith mit einer PostgreSQL-Datenbank und dem `AccessScope`-Berechtigungsmodell. Code-Wiki und `contextchat` werden danach auf GitHub schreibgeschützt archiviert.
 
 **Entscheidungsgrundlage:** `sdlc-plattform/adr/ADR-003-wissen.md` (angenommen 16.11.2026, Entscheidung E3) und `sdlc-plattform/specs/08-portfolio-bereinigung.md` (A-5). Dieser Plan füllt die Lücke zwischen diesen Entscheidungen und den Plänen 1 bis 4, die nur Open-Brain-Themen abdecken.
 
 **Ausgangslage (Stand 16.11.2026):**
-- `openwiki`: lokaler Klon unter `C:\development\SDLC\openwiki` (aus `github.com/Arnold1307/openwiki`, geklont am 16.11.). Bestandteile: `hub/` (Server und Web, Routen `/api/projects/{id}/context`, `/api/ref`, `/api/local/pages`, `/mcp`, Ereignis `wiki.updated`), `integrations/`, `skills/`, `openwiki/` (generierte Wiki-Seiten), CLI in TypeScript.
+- Code-Wiki: lokaler Klon des archivierten Code-Wiki-Repos (geklont am 16.11., inzwischen entfernt). Bestandteile: `hub/` (Server und Web, Routen `/api/projects/{id}/context`, `/api/ref`, `/api/local/pages`, `/mcp`, Ereignis `wiki.updated`), `integrations/`, `skills/`, `wiki`-Ordner (generierte Wiki-Seiten), CLI in TypeScript.
 - `contextchat`: sauberer Stand, Remote `github.com/Arnold1307/contextchat`. Spring Boot, Packages `de.contextchat.*`. 13 Controller, 19 Services, 12 Entities, Flyway V7 bis V9. Eval-Export ist per `EvalExportPolicy` gesperrt.
 - `company-brain`: Modulith `dev.openbrain.*` mit den Modulen `assistant`, `catalog`, `changes`, `drift`, `identity`, `ingestion`, `knowledge`, `platform`, `proposals`, `settings`. Flyway bis V18 (V19 reserviert für Plan 1). **67 uncommittete Änderungen** aus Plan 1 liegen im Arbeitsbaum; dieser Plan startet erst, wenn sie committet oder bewusst gestasht sind.
 
@@ -26,9 +26,9 @@
 
 | Quelle | Ziel in company-brain | Anmerkung |
 | --- | --- | --- |
-| `openwiki/hub` Routen und MCP-Tools | Modul `wiki` (neu) | Verträge bleiben stabil, damit Coding-Agenten nichts umstellen müssen |
-| `openwiki` CLI (Doku-Erzeugung) | Modul `docgen` (neu) | Läuft im Backend als Job, kein eigenes CLI-Binary |
-| `openwiki/openwiki/` und `.claims/` | Indexierung im Modul `wiki` | bestehende Dateiformate einlesen |
+| Code-Wiki-Hub Routen und MCP-Tools | Modul `wiki` (neu) | Verträge bleiben stabil, damit Coding-Agenten nichts umstellen müssen |
+| Code-Wiki-CLI (Doku-Erzeugung) | Modul `docgen` (neu) | Läuft im Backend als Job, kein eigenes CLI-Binary |
+| generierte Wiki-Seiten und `.claims/` | Indexierung im Modul `wiki` | bestehende Dateiformate einlesen |
 | `contextchat` ChatService, RagService, ContextPromptBuilder | Modul `chat` und `context` | an `assistant` angleichen, nicht doppeln |
 | `contextchat` ContextCircle*, ContextTemplate* | Modul `context` | Eigentümer über `owner_id` |
 | `contextchat` FileController, DocumentTextExtractor | Modul `context` (Uploads) | `UploadBlobStore` auf PostgreSQL |
@@ -74,10 +74,10 @@
 - [x] MCP-Client/Token-Verwaltung für externe Server (`McpTokenController`, `McpTokenService`, SSRF-Schutz in `McpTokenRules`); Tokens verschlüsselt über `TokenCipher`.
 - [x] Test: Agent ohne Berechtigung auf eine Quelle erhält keine Daten daraus (`AgentIT`, `McpTokenIT`).
 
-## Task 6: Modul `wiki` und `docgen` (aus openwiki)
+## Task 6: Modul `wiki` und `docgen` (aus dem Code-Wiki)
 
 - [x] Hub-Verträge als Contract-Tests festhalten: `/api/projects/{id}/context`, `/api/ref`, `/api/projects/{id}/ref`.
-- [x] `wiki`: Wiki-Seiten aus `openwiki/**/*.md` und Repositories indexieren (`WikiService`, `WikiController`).
+- [x] `wiki`: Wiki-Seiten aus `wiki/**/*.md` und Repositories indexieren (`WikiService`, `WikiController`).
 - [ ] `/mcp` mit Lesewerkzeugen gemäß Plan 4 fehlt noch: kein `McpController` und kein `McpToolDispatcher` im Code.
 - [ ] `docgen`: Doku-Erzeugung aus Code als Job, Vorschlag über `proposals`, nie direkt ins Vault (Spec 2026-11-15, Ziel „Doku aus Code“). Noch nicht umgesetzt: kein Modul `docgen`, kein `GenerateProjectDocs`. Hängt an Plan 3.
 - [x] Test: Vertragstests grün (`WikiRefRulesTest`, `WikiIT`).
@@ -92,8 +92,8 @@
 ## Task 8: Abschluss und Archivierung
 
 - [x] Gesamter Test-Lauf: `./mvnw verify`, `npm run check`.
-- [x] README und `CONTEXT.md` von company-brain aktualisieren; `openwiki` und `contextchat` erhalten ein Deprecation-Banner mit Verweis auf company-brain.
-- [x] Auf GitHub beide Repos schreibgeschützt archivieren (`gh repo archive Arnold1307/openwiki --yes`, `gh repo archive Arnold1307/contextchat --yes` ausgeführt am 16.11.2026) und lokale Alt-Ordner bereinigen.
+- [x] README und `CONTEXT.md` von company-brain aktualisieren; Code-Wiki und `contextchat` erhalten ein Deprecation-Banner mit Verweis auf company-brain.
+- [x] Auf GitHub beide Repos schreibgeschützt archivieren (Code-Wiki-Repo per `gh repo archive`, `gh repo archive Arnold1307/contextchat --yes` ausgeführt am 16.11.2026) und lokale Alt-Ordner bereinigen.
 
 ## Offene Fragen
 

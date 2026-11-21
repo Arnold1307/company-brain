@@ -5,14 +5,26 @@ import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Pure parser and validation rules for commit-pinned Wiki-Refs ({@code [project/]openwiki/<page>.md[#anchor][@sha]})
+ * Pure parser and validation rules for commit-pinned Wiki-Refs ({@code [project/]wiki/<page>.md[#anchor][@sha]})
  * and local demo page upserts.
  */
 public final class WikiRefRules {
     private static final Pattern VALID_SHA = Pattern.compile("^[a-zA-Z0-9_.-]+$");
     private static final Pattern UNSAFE_SEGMENT = Pattern.compile("(^|/+)(\\.\\.?)(/|$)");
 
+    /** Directory that holds the code-wiki pages inside a repository. */
+    public static final String WIKI_DIR = "wiki/";
+
     private WikiRefRules() {}
+
+    /** Index of the first {@code wiki/} path segment (start of string or after a slash), or -1. */
+    private static int wikiSegmentIndex(String path) {
+        if (path.startsWith(WIKI_DIR)) {
+            return 0;
+        }
+        int idx = path.indexOf("/" + WIKI_DIR);
+        return idx < 0 ? -1 : idx + 1;
+    }
 
     public record ParsedRef(
             String raw,
@@ -55,14 +67,14 @@ public final class WikiRefRules {
 
         String projectPath = null;
         String page = remainder;
-        int openwikiIdx = remainder.indexOf("openwiki/");
-        if (openwikiIdx > 0) {
-            projectPath = remainder.substring(0, openwikiIdx).replaceAll("/+$", "");
-            page = remainder.substring(openwikiIdx);
-        } else if (openwikiIdx == 0) {
+        int wikiIdx = wikiSegmentIndex(remainder);
+        if (wikiIdx > 0) {
+            projectPath = remainder.substring(0, wikiIdx).replaceAll("/+$", "");
+            page = remainder.substring(wikiIdx);
+        } else if (wikiIdx == 0) {
             page = remainder;
         } else {
-            page = "openwiki/" + remainder.replaceAll("^/+", "");
+            page = WIKI_DIR + remainder.replaceAll("^/+", "");
         }
 
         if (!page.endsWith(".md") && !page.endsWith(".markdown")) {
@@ -83,21 +95,21 @@ public final class WikiRefRules {
             throw new InvalidWikiRef("Page path cannot be empty.", 400);
         }
         String clean = rawPage.strip().replace('\\', '/').replaceAll("^/+", "");
-        if (clean.startsWith("openwiki/")) {
-            clean = clean.substring("openwiki/".length());
+        if (clean.startsWith(WIKI_DIR)) {
+            clean = clean.substring(WIKI_DIR.length());
         }
         if (clean.isEmpty() || !clean.endsWith(".md") || UNSAFE_SEGMENT.matcher(clean).find() || clean.contains("\0")) {
-            throw new InvalidWikiRef("Page path must be a relative .md path under openwiki/.", 400);
+            throw new InvalidWikiRef("Page path must be a relative .md path under wiki/.", 400);
         }
         return clean;
     }
 
     public static void checkPagePath(String canonicalPage) {
         String clean = canonicalPage.replace('\\', '/');
-        if (!clean.startsWith("openwiki/")
+        if (!clean.startsWith(WIKI_DIR)
                 || UNSAFE_SEGMENT.matcher(clean).find()
                 || clean.contains("\0")
-                || clean.equals("openwiki/.md")) {
+                || clean.equals(WIKI_DIR + ".md")) {
             throw new InvalidWikiRef("Invalid page path in reference.", 400);
         }
     }

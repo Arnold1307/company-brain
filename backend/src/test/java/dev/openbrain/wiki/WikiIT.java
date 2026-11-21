@@ -30,7 +30,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * Contract tests for OpenWiki Hub compatibility ({@code /api/ref}, {@code /api/projects/{id}/ref},
+ * Contract tests for code-wiki contract ({@code /api/ref}, {@code /api/projects/{id}/ref},
  * {@code /api/projects/{id}/context}) gated by {@link AccessScope}.
  */
 class WikiIT extends PostgresTestBase {
@@ -46,6 +46,10 @@ class WikiIT extends PostgresTestBase {
         jdbc.update("delete from chunk");
         jdbc.update("delete from document");
         jdbc.update("delete from source_snapshot");
+        // Other ITs leave rows that reference source without ON DELETE CASCADE.
+        jdbc.update("delete from chat_citation");
+        jdbc.update("delete from chat_message_source");
+        jdbc.update("delete from sync_status");
         jdbc.update("delete from source where kind = 'PROJECT'");
         Long id = jdbc.queryForObject("""
                 insert into source (kind, gitlab_path, display_name, active, config)
@@ -66,7 +70,7 @@ class WikiIT extends PostgresTestBase {
     @Test void resolvesExactShaAnchorAndComputesChangedSinceWithinScope() {
         SnapshotId v1 = writer.beginSnapshot(project, RefKind.LIVE, new CommitSha(SHA_V1));
         writer.addDocument(v1, new DocumentInput(
-                "openwiki/quickstart.md",
+                "wiki/quickstart.md",
                 DocumentType.DOC,
                 "Quickstart",
                 Map.of(),
@@ -83,7 +87,7 @@ class WikiIT extends PostgresTestBase {
         writer.activate(v1);
 
         var resV1 = wiki.resolveByProjectId(
-                allowedScope, project.value(), "openwiki/quickstart.md#retry-handling@" + SHA_V1, null);
+                allowedScope, project.value(), "wiki/quickstart.md#retry-handling@" + SHA_V1, null);
         assertThat(resV1.content()).contains("exponential backoff");
         assertThat(resV1.sha()).isEqualTo(SHA_V1);
         assertThat(resV1.anchor()).isEqualTo("retry-handling");
@@ -91,13 +95,13 @@ class WikiIT extends PostgresTestBase {
 
         // Unreadable scope gets 404
         assertThatThrownBy(() -> wiki.resolveByProjectId(
-                emptyScope, project.value(), "openwiki/quickstart.md#retry-handling@" + SHA_V1, null))
+                emptyScope, project.value(), "wiki/quickstart.md#retry-handling@" + SHA_V1, null))
                 .isInstanceOfSatisfying(InvalidWikiRef.class, e -> assertThat(e.statusCode()).isEqualTo(404));
 
         // Activate v2 with updated retry-handling section
         SnapshotId v2 = writer.beginSnapshot(project, RefKind.DEVELOP, new CommitSha(SHA_V2));
         writer.addDocument(v2, new DocumentInput(
-                "openwiki/quickstart.md",
+                "wiki/quickstart.md",
                 DocumentType.DOC,
                 "Quickstart",
                 Map.of(),
@@ -114,19 +118,19 @@ class WikiIT extends PostgresTestBase {
         writer.activate(v2);
 
         var sinceRes = wiki.resolveGlobal(
-                allowedScope, "sdlc/service/openwiki/quickstart.md#retry-handling@" + SHA_V2, null, SHA_V1);
+                allowedScope, "sdlc/service/wiki/quickstart.md#retry-handling@" + SHA_V2, null, SHA_V1);
         assertThat(sinceRes.content()).contains("linear backoff with jitter");
         assertThat(sinceRes.changedSince()).isTrue();
 
         var unchangedRes = wiki.resolveGlobal(
-                allowedScope, "sdlc/service/openwiki/quickstart.md#other@" + SHA_V2, null, SHA_V1);
+                allowedScope, "sdlc/service/wiki/quickstart.md#other@" + SHA_V2, null, SHA_V1);
         assertThat(unchangedRes.changedSince()).isFalse();
     }
 
     @Test void buildsDeterministicContextArchiveAndRejectsUnknownShaOrScope() throws Exception {
         SnapshotId snap = writer.beginSnapshot(project, RefKind.LIVE, new CommitSha(SHA_V1));
         writer.addDocument(snap, new DocumentInput(
-                "openwiki/quickstart.md",
+                "wiki/quickstart.md",
                 DocumentType.DOC,
                 "Quickstart",
                 Map.of(),
