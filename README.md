@@ -11,11 +11,11 @@ Rolle im SDLC-Workspace (ADR-003, konsolidiert): Einheitliche Wissens-Plattform 
 - **Live-Status:** Ob ein Eintrag schon im `liveBranch` angekommen ist („noch nicht live“ bzw. „live seit“), verglichen über den Dateiinhalt.
 - **Go-live-Warnung:** Warnt vor Änderungen, die live gehen; entscheidet nicht.
 - **Vorschläge:** Änderungen am Vault über Branch und MR mit menschlicher Freigabe.
-- **Code-Wiki (`wiki`):** Commit-genaue Auflösung von Wiki-Referenzen (`/api/ref`, `/api/projects/{id}/ref`), Indexierung von `openwiki/**/*.md`.
+- **Code-Wiki (`wiki`):** Commit-genaue Auflösung von Wiki-Referenzen (`/api/ref`, `/api/projects/{id}/ref`), Indexierung von `wiki/**/*.md`.
 - **Wissens-Chat, Kontext-Zirkel, Ad-hoc-Uploads & Agenten (`context`, `assistant`, `agent`, `mcpclient`):** Chat mit sichtbarem Context-Ring, gespeicherten Kontext-Zirkeln, PostgreSQL-gestützten Ad-hoc-Uploads (`bytea`, nur als Chat-Anhang; Suche-Indexierung offen), optionaler SearXNG-Websuche, manuell oder per Cron-Zeitplan gestarteten Agenten unter dem Nutzer-`AccessScope` (Webhook-Auslöser noch nicht verfügbar) sowie verschlüsselten persönlichen MCP-Tokens (`/api/mcp-tokens`).
 - **Konten & Einrichtung (`identity`, `settings`, `setup`):** Geführte Ersteinrichtung im Browser (Einmal-Code), eigene Benutzerverwaltung, optional Entra ID; GitLab-Zugriff pro Person über eine verschlüsselt gespeicherte GitLab-Verbindung (`AccessScope`).
 
-Begriffe und ihre Namen im Code: [`CONTEXT.md`](CONTEXT.md). Design und Pläne: [`docs/superpowers/specs/2026-11-05-open-brain-design.md`](docs/superpowers/specs/2026-11-05-open-brain-design.md), [`docs/superpowers/plans/2026-11-05-open-brain.md`](docs/superpowers/plans/2026-11-05-open-brain.md), [`docs/superpowers/specs/2026-11-15-einfacher-start-und-doku-bruecke-design.md`](docs/superpowers/specs/2026-11-15-einfacher-start-und-doku-bruecke-design.md), [`docs/superpowers/plans/2026-11-16-plan-5-konsolidierung-openwiki-contextchat.md`](docs/superpowers/plans/2026-11-16-plan-5-konsolidierung-openwiki-contextchat.md).
+Begriffe und ihre Namen im Code: [`CONTEXT.md`](CONTEXT.md). Design und Pläne: [`docs/superpowers/specs/2026-11-05-open-brain-design.md`](docs/superpowers/specs/2026-11-05-open-brain-design.md), [`docs/superpowers/plans/2026-11-05-open-brain.md`](docs/superpowers/plans/2026-11-05-open-brain.md), [`docs/superpowers/specs/2026-11-15-einfacher-start-und-doku-bruecke-design.md`](docs/superpowers/specs/2026-11-15-einfacher-start-und-doku-bruecke-design.md), [`docs/superpowers/plans/2026-11-16-plan-5-konsolidierung-wissensplattform.md`](docs/superpowers/plans/2026-11-16-plan-5-konsolidierung-wissensplattform.md).
 
 ## Aufbau
 

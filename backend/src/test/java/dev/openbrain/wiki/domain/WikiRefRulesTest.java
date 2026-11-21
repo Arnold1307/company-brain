@@ -8,32 +8,42 @@ import org.junit.jupiter.api.Test;
 class WikiRefRulesTest {
     @Test void parsesFullRefWithProjectPageAnchorAndSha() {
         WikiRefRules.ParsedRef parsed = WikiRefRules.parse(
-                "platform/core/openwiki/architecture/jobs.md#retry-control@a1b2c3d");
+                "platform/core/wiki/architecture/jobs.md#retry-control@a1b2c3d");
         assertThat(parsed.projectPath()).isEqualTo("platform/core");
-        assertThat(parsed.page()).isEqualTo("openwiki/architecture/jobs.md");
+        assertThat(parsed.page()).isEqualTo("wiki/architecture/jobs.md");
         assertThat(parsed.anchor()).isEqualTo("retry-control");
         assertThat(parsed.sha()).isEqualTo("a1b2c3d");
     }
 
     @Test void parsesRefWithNestedGroupsAndMissingPrefix() {
         WikiRefRules.ParsedRef nested = WikiRefRules.parse(
-                "org/subgroup/app/openwiki/quickstart.md#setup@sha-456");
+                "org/subgroup/app/wiki/quickstart.md#setup@sha-456");
         assertThat(nested.projectPath()).isEqualTo("org/subgroup/app");
-        assertThat(nested.page()).isEqualTo("openwiki/quickstart.md");
+        assertThat(nested.page()).isEqualTo("wiki/quickstart.md");
         assertThat(nested.anchor()).isEqualTo("setup");
         assertThat(nested.sha()).isEqualTo("sha-456");
 
         WikiRefRules.ParsedRef normalized = WikiRefRules.parse("architecture/overview");
         assertThat(normalized.projectPath()).isNull();
-        assertThat(normalized.page()).isEqualTo("openwiki/architecture/overview.md");
+        assertThat(normalized.page()).isEqualTo("wiki/architecture/overview.md");
+    }
+
+    @Test void matchesWikiDirectoryOnlyAsWholePathSegment() {
+        WikiRefRules.ParsedRef parsed = WikiRefRules.parse("team/mywiki/app/wiki/setup.md");
+        assertThat(parsed.projectPath()).isEqualTo("team/mywiki/app");
+        assertThat(parsed.page()).isEqualTo("wiki/setup.md");
+
+        WikiRefRules.ParsedRef noDir = WikiRefRules.parse("mywiki/setup.md");
+        assertThat(noDir.projectPath()).isNull();
+        assertThat(noDir.page()).isEqualTo("wiki/mywiki/setup.md");
     }
 
     @Test void rejectsInvalidRefsAndUnsafePaths() {
         for (String invalid : new String[] {
             "",
-            "openwiki/quickstart.md@",
-            "openwiki/quickstart.md@invalid!sha",
-            "openwiki/quickstart.md#",
+            "wiki/quickstart.md@",
+            "wiki/quickstart.md@invalid!sha",
+            "wiki/quickstart.md#",
             "../secret.txt@sha-v1"
         }) {
             assertThatThrownBy(() -> WikiRefRules.parse(invalid))
@@ -45,7 +55,7 @@ class WikiRefRulesTest {
                 .isInstanceOf(WikiRefRules.InvalidWikiRef.class);
         assertThatThrownBy(() -> WikiRefRules.normalizePagePath("readme.txt"))
                 .isInstanceOf(WikiRefRules.InvalidWikiRef.class);
-        assertThat(WikiRefRules.normalizePagePath("openwiki/passwd-reset.md")).isEqualTo("passwd-reset.md");
+        assertThat(WikiRefRules.normalizePagePath("wiki/passwd-reset.md")).isEqualTo("passwd-reset.md");
     }
 
     @Test void rendersPageWithSpecRef() {

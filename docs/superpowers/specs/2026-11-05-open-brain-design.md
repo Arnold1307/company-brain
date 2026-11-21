@@ -755,9 +755,9 @@ Die harten Prüfungen aus „Qualität und Robustheit“ gelten ab Schritt 1 fü
 
 ---
 
-## 13. Von OpenWiki übernommene Muster
+## 13. Aus dem externen Code-Wiki übernommene Muster
 
-OpenWiki ist ein externes Programm und wird weder eingebunden noch geforkt. Übernommen werden nur diese Muster:
+Das externe Code-Wiki ist ein eigenes Programm und wird weder eingebunden noch geforkt. Übernommen werden nur diese Muster:
 
 - Stand je Commit und sichtbarer Abstand zum aktuellen Stand
 - Aussagen mit Quellenbeleg statt freier Behauptung
