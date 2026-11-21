@@ -39,7 +39,8 @@ services:
     volumes:
       - app-data:/app/data
     ports:
-      - "8080:8080"
+      # Im SDLC-Workspace mit OPEN_BRAIN_HTTP_PORT=8083 starten (Prometheus/Probe in sdlc-plattform).
+      - "${OPEN_BRAIN_HTTP_PORT:-8080}:8080"
 
   searxng:
     profiles: ["websearch"]
