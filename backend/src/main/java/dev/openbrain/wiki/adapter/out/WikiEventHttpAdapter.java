@@ -58,6 +58,8 @@ class WikiEventHttpAdapter implements WikiEventPort {
     @Override
     public String publishWikiUpdated(Map<String, Object> eventEnvelope) {
         if (eventsUrl.isEmpty() || serviceToken.isEmpty() || tenantId.isEmpty()) {
+            // Nur die Namen der fehlenden Einstellungen loggen, nie die Werte.
+            LOG.warn("wiki.updated not delivered: missing {}", missingSettings());
             return "skipped";
         }
         String endpoint = normalizeEndpoint(eventsUrl);
@@ -84,6 +86,14 @@ class WikiEventHttpAdapter implements WikiEventPort {
             LOG.warn("wiki.updated delivery failed ({})", e.getClass().getSimpleName());
             return "failed";
         }
+    }
+
+    private String missingSettings() {
+        StringBuilder missing = new StringBuilder();
+        if (eventsUrl.isEmpty()) missing.append("COMPANY_MCP_EVENTS_URL ");
+        if (serviceToken.isEmpty()) missing.append("COMPANY_MCP_SERVICE_TOKEN ");
+        if (tenantId.isEmpty()) missing.append("COMPANY_MCP_TENANT_ID ");
+        return missing.toString().strip();
     }
 
     static String normalizeEndpoint(String rawUrl) {
