@@ -9,7 +9,7 @@ Nach dem Merge eines Features legt der Golden Path eine Wiki-Seite an, die auf d
 
 ## Ziele
 
-- Eine Seite mit `spec_ref` ist über `/api/ref` lesbar, wie jede andere Wiki-Seite.
+- Eine Seite mit `spec_ref` ist über `GET /api/local/pages` (Dienst-Token) lesbar. Über `/api/ref` ist sie bewusst nicht sichtbar (siehe Entscheidungen).
 - Der Schreibvorgang löst ein Ereignis `wiki.updated` aus, das company-mcp für den Nachweis braucht.
 - Jeder Schritt ist über Trace-ID nachverfolgbar.
 
@@ -44,7 +44,7 @@ Nach dem Merge eines Features legt der Golden Path eine Wiki-Seite an, die auf d
 - Antwort 201 mit Projekt, Pfad, `spec_ref`, gerendertem Markdown, Ereignis-Envelope, Zustellstatus und Empfangsbeleg.
 - Der `spec_ref` wird im Frontmatter der Seite gespeichert.
 
-**Lesen:** `GET /api/local/pages?ref=…&project=…&since=…` (gleicher Token). Löst lokale Seiten nach denselben Regeln wie `/api/ref` auf, inklusive `changedSince`.
+**Lesen:** `GET /api/local/pages?ref=…&project=…&since=…` (gleicher Token). Löst lokale Seiten nach denselben Regeln wie `/api/ref` auf, inklusive `changedSince`. `/api/ref` liest nur Quellen aus dem Katalog (`currentSources()`), lokale Quellen stehen dort nicht, also liefert es lokale Seiten nicht aus.
 
 **Ereignis:** `wiki.updated` an `COMPANY_MCP_EVENTS_URL`, mit Tenant-ID und Dienst-Token von company-mcp. Trace-ID kommt aus `X-SDLC-Trace-Id` oder `traceparent`.
 
@@ -54,12 +54,20 @@ Nach dem Merge eines Features legt der Golden Path eine Wiki-Seite an, die auf d
 
 ## Entscheidungen, die ich getroffen habe
 
-- Lokale Seiten werden in `source` mit eigenem `gitlab_path` abgelegt, damit sie nicht mit echten GitLab-Quellen kollidieren. Nicht in `/api/ref` gegengeprüft.
+- Lokale Seiten werden in `source` mit eigenem `gitlab_path` abgelegt, damit sie nicht mit echten GitLab-Quellen kollidieren. Dadurch sind sie für Nutzer über `/api/ref` unsichtbar. Das ist gewollt: Lokale Seiten sind nur für Dienste lesbar. Wer sie für Menschen sichtbar machen will, braucht einen eigenen Lesepfad.
 - Die Felder `version` und `checksum` werden unverändert gespeichert und nicht gegen die Spec geprüft. Das macht der Golden Path.
+
+## Zustellung von `wiki.updated`
+
+- Ist der Ereignisweg nicht konfiguriert, meldet der Dienst `eventDelivery: "skipped"` und loggt eine Warnung mit den Namen der fehlenden Einstellungen (nie die Werte).
+- Schritt 7 im Golden Path prüft `eventDelivery == "sent"`. Bei `skipped` oder `failed` bricht er ab, weil AK-1 ohne Ereignis nicht belegt ist.
+
+## Rangfolge
+
+Lokale und synchronisierte Seiten liegen in getrennten Quellen. Sie kollidieren nicht. Über `/api/ref` sieht ein Nutzer nur die synchronisierten Seiten; über `/api/local/pages` nur die lokalen.
 
 ## Offen
 
-- **Stille Auslassung:** Ist der Ereignisweg nicht konfiguriert, antwortet der Dienst mit `delivery: "skipped"` und einem Erfolgs-Status. Die Seite ist dann gespeichert, das Ereignis fehlt aber. Vorschlag: `skipped` als Warnung führen oder bei Konfigurationsfehlern abbrechen.
-- **Rangfolge:** Was gilt, wenn eine lokale Seite und eine synchronisierte Seite denselben Pfad haben? Nicht geprüft.
 - **Live-Lauf:** Der Golden Path wurde nicht gegen den Docker-Stack mit echten Zugangsdaten durchlaufen.
+- **Lesbarkeit für Menschen:** Lokale Seiten sind nur für Dienste lesbar. Das ist eine bewusste Entscheidung, muss aber vor einer Freigabe bestätigt werden.
 - **Gateway-Änderungen:** Unkommittierte Änderungen in company-brain (AI-Gateway) und company-mcp gehören nicht zu diesem Design.
