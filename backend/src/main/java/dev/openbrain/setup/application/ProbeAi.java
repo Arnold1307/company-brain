@@ -1,5 +1,6 @@
 package dev.openbrain.setup.application;
 
+import dev.openbrain.platform.ai.OpenBrainGatewayHeaders;
 import dev.openbrain.settings.Setting;
 import dev.openbrain.settings.SettingSource;
 import dev.openbrain.settings.application.SettingsService;
@@ -41,13 +42,23 @@ public class ProbeAi {
     private final SetupCode setupCode;
     private final Duration timeout;
     private final HttpClient http;
+    private final @Nullable OpenBrainGatewayHeaders gatewayHeaders;
 
     public ProbeAi(
             JsonMapper json,
             SettingsService settings,
             SetupState setupState,
             SetupCode setupCode) {
-        this(json, settings, setupState, setupCode, TIMEOUT);
+        this(json, settings, setupState, setupCode, TIMEOUT, null);
+    }
+
+    public ProbeAi(
+            JsonMapper json,
+            SettingsService settings,
+            SetupState setupState,
+            SetupCode setupCode,
+            OpenBrainGatewayHeaders gatewayHeaders) {
+        this(json, settings, setupState, setupCode, TIMEOUT, gatewayHeaders);
     }
 
     public ProbeAi(
@@ -56,11 +67,22 @@ public class ProbeAi {
             SetupState setupState,
             SetupCode setupCode,
             Duration timeout) {
+        this(json, settings, setupState, setupCode, timeout, null);
+    }
+
+    public ProbeAi(
+            JsonMapper json,
+            SettingsService settings,
+            SetupState setupState,
+            SetupCode setupCode,
+            Duration timeout,
+            @Nullable OpenBrainGatewayHeaders gatewayHeaders) {
         this.json = json;
         this.settings = settings;
         this.setupState = setupState;
         this.setupCode = setupCode;
         this.timeout = timeout;
+        this.gatewayHeaders = gatewayHeaders;
         this.http = HttpClient.newBuilder()
                 .connectTimeout(timeout)
                 .followRedirects(HttpClient.Redirect.NEVER)
@@ -109,7 +131,7 @@ public class ProbeAi {
         boolean chatOk;
         try {
             String chatBody = json.writeValueAsString(Map.of(
-                    "model", cleanChat,
+                    "model", outboundChat(cleanChat),
                     "messages", List.of(Map.of("role", "user", "content", "Antworte mit OK")),
                     "max_tokens", 5));
             HttpResponse<String> chatRes = sendPost(cleanUrl + "/chat/completions", cleanKey, chatBody);
@@ -134,7 +156,7 @@ public class ProbeAi {
         // 2. Probe embeddings
         try {
             String embedBody = json.writeValueAsString(Map.of(
-                    "model", cleanEmbedding,
+                    "model", outboundEmbedding(cleanEmbedding),
                     "input", "test"));
             HttpResponse<String> embedRes = sendPost(cleanUrl + "/embeddings", cleanKey, embedBody);
             if (embedRes.statusCode() == 401 || embedRes.statusCode() == 403) {
@@ -221,12 +243,29 @@ public class ProbeAi {
         return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
     }
 
+    private String outboundChat(String model) {
+        return gatewayHeaders == null ? model : gatewayHeaders.chatModel(model);
+    }
+
+    private String outboundEmbedding(String model) {
+        return gatewayHeaders == null ? model : gatewayHeaders.embeddingModel(model);
+    }
+
+    private HttpRequest.Builder withCallHeaders(HttpRequest.Builder builder, String apiKey) {
+        if (gatewayHeaders == null || !gatewayHeaders.isGateway()) {
+            builder.header("Authorization", "Bearer " + apiKey);
+        }
+        if (gatewayHeaders != null) {
+            gatewayHeaders.apply(builder);
+        }
+        return builder;
+    }
+
     private HttpResponse<String> sendGet(String url, String apiKey)
             throws ExecutionException, InterruptedException, TimeoutException {
-        HttpRequest req = HttpRequest.newBuilder(URI.create(url))
+        HttpRequest req = withCallHeaders(HttpRequest.newBuilder(URI.create(url))
                 .timeout(timeout)
-                .header("Authorization", "Bearer " + apiKey)
-                .header("Accept", "application/json")
+                .header("Accept", "application/json"), apiKey)
                 .GET()
                 .build();
         CompletableFuture<HttpResponse<String>> future = http.sendAsync(req, HttpResponse.BodyHandlers.ofString());
@@ -240,11 +279,10 @@ public class ProbeAi {
 
     private HttpResponse<String> sendPost(String url, String apiKey, String jsonBody)
             throws ExecutionException, InterruptedException, TimeoutException {
-        HttpRequest req = HttpRequest.newBuilder(URI.create(url))
+        HttpRequest req = withCallHeaders(HttpRequest.newBuilder(URI.create(url))
                 .timeout(timeout)
-                .header("Authorization", "Bearer " + apiKey)
                 .header("Content-Type", "application/json")
-                .header("Accept", "application/json")
+                .header("Accept", "application/json"), apiKey)
                 .POST(HttpRequest.BodyPublishers.ofString(jsonBody))
                 .build();
         CompletableFuture<HttpResponse<String>> future = http.sendAsync(req, HttpResponse.BodyHandlers.ofString());
