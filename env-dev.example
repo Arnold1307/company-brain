@@ -1,0 +1,38 @@
+# Vorlage für die lokale Entwicklung (dev). Kopieren nach `env-dev` und ausfüllen:
+#   cp env-dev.example env-dev
+# `env-dev` steht in .gitignore und darf nie committet werden.
+# Ohne Werte startet company-brain und führt durch die Einrichtung im Browser.
+# Produktion: env-prod.example ausfüllen und als Secret RUNTIME_ENV im GitHub-Environment `prod` hinterlegen.
+
+# Datenbank (Vorgabe: openbrain, nur lokal)
+OPEN_BRAIN_DB_URL=jdbc:postgresql://localhost:5432/openbrain
+OPEN_BRAIN_DB_USER=openbrain
+DB_PASSWORD=local-only-openbrain
+
+# Verschlüsselung gespeicherter PATs (Base64, 32 Byte). Leer: wird unter <data-dir>/encryption.key erzeugt
+ENCRYPTION_KEY=
+
+# Dienst-Token für die Wiki-Schnittstelle /api/local/pages (Golden Path, Schritt 7)
+COMPANY_BRAIN_SERVICE_TOKEN=local-only-brain-token
+
+# KI über das company-mcp-Gateway
+OPEN_BRAIN_AI_GATEWAY_ALIAS=standard
+OPEN_BRAIN_AI_GATEWAY_TOKEN=local-only-gateway-token
+OPEN_BRAIN_AI_GATEWAY_TENANT_ID=a1a1a1a1-0000-4000-8000-000000000001
+
+# Ereignisse an company-mcp (wiki.updated); ohne diese Werte meldet der Dienst eventDelivery=skipped
+COMPANY_MCP_EVENTS_URL=
+COMPANY_MCP_SERVICE_TOKEN=
+COMPANY_MCP_TENANT_ID=
+
+# GitLab (optional)
+GITLAB_URL=https://gitlab.com
+GITLAB_PAT=
+GITLAB_WEBHOOK_SECRET=
+
+# Öffentliche Adresse und Proxy (optional)
+PUBLIC_URL=
+OPEN_BRAIN_TRUSTED_PROXIES=
+
+# Websuche im Wissens-Chat (optional)
+SEARXNG_URL=
