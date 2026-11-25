@@ -53,8 +53,10 @@ class SetupConfig {
             tools.jackson.databind.json.JsonMapper json,
             dev.openbrain.settings.application.SettingsService settings,
             SetupState setupState,
-            SetupCode setupCode) {
-        return new dev.openbrain.setup.application.ProbeAi(json, settings, setupState, setupCode);
+            SetupCode setupCode,
+            dev.openbrain.platform.ai.OpenBrainGatewayHeaders gatewayHeaders) {
+        return new dev.openbrain.setup.application.ProbeAi(
+                json, settings, setupState, setupCode, gatewayHeaders);
     }
 
     @Bean
