@@ -11,6 +11,7 @@ import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.prompt.Prompt;
+import org.jspecify.annotations.Nullable;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import reactor.core.publisher.Flux;
@@ -23,10 +24,25 @@ public final class SpringAiChatGateway implements ChatModelGateway {
     private final JsonMapper json = JsonMapper.builder().build();
 
     public SpringAiChatGateway(AiSettings settings, PromptLibrary prompts) {
+        this(settings, prompts, null);
+    }
+
+    public SpringAiChatGateway(
+            AiSettings settings, PromptLibrary prompts, @Nullable OpenBrainGatewayHeaders headers) {
         this.prompts = prompts;
-        this.model = OpenAiChatModel.builder().options(OpenAiChatOptions.builder()
-                .baseUrl(settings.baseUrl()).apiKey(settings.apiKey()).model(settings.chatModel())
-                .timeout(settings.chatTimeout()).maxRetries(0).build()).build();
+        String modelName = headers == null ? settings.chatModel() : headers.chatModel(settings.chatModel());
+        var options = OpenAiChatOptions.builder()
+                .baseUrl(settings.baseUrl())
+                .apiKey(settings.apiKey())
+                .model(modelName)
+                .timeout(settings.chatTimeout())
+                .maxRetries(0)
+                .build();
+        var builder = OpenAiChatModel.builder().options(options);
+        if (headers != null) {
+            builder.httpClientBuilderCustomizer(headers.httpCustomizer());
+        }
+        this.model = builder.build();
     }
 
     @Override

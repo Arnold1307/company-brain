@@ -2,6 +2,7 @@ package dev.openbrain.platform.ai;
 
 import dev.openbrain.catalog.AiSettings;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 import org.springframework.ai.document.MetadataMode;
 import org.springframework.ai.embedding.EmbeddingRequest;
 import org.springframework.ai.openai.OpenAiEmbeddingModel;
@@ -12,15 +13,26 @@ public final class SpringAiEmbeddingGateway implements EmbeddingGateway {
     private final OpenAiEmbeddingModel model;
 
     public SpringAiEmbeddingGateway(AiSettings settings) {
+        this(settings, null);
+    }
+
+    public SpringAiEmbeddingGateway(AiSettings settings, @Nullable OpenBrainGatewayHeaders headers) {
+        String modelName = headers == null
+                ? settings.embeddingModel()
+                : headers.embeddingModel(settings.embeddingModel());
         var options = OpenAiEmbeddingOptions.builder()
                 .baseUrl(settings.baseUrl())
                 .apiKey(settings.apiKey())
-                .model(settings.embeddingModel())
+                .model(modelName)
                 .dimensions(settings.embeddingDimensions())
                 .timeout(settings.embeddingTimeout())
                 .maxRetries(0)
                 .build();
-        this.model = OpenAiEmbeddingModel.builder().metadataMode(MetadataMode.NONE).options(options).build();
+        var builder = OpenAiEmbeddingModel.builder().metadataMode(MetadataMode.NONE).options(options);
+        if (headers != null) {
+            builder.httpClientBuilderCustomizer(headers.httpCustomizer());
+        }
+        this.model = builder.build();
     }
 
     @Override

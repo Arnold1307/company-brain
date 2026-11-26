@@ -6,11 +6,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import org.jspecify.annotations.Nullable;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.restclient.RestClientCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import reactor.core.publisher.Flux;
 
 @Configuration(proxyBeanMethods = false)
+@EnableConfigurationProperties(OpenBrainGatewayProperties.class)
 public class AiGatewayConfig {
 
     @Bean
@@ -19,13 +22,24 @@ public class AiGatewayConfig {
     }
 
     @Bean
-    ChatModelGateway chatModelGateway(CatalogHolder holder, PromptLibrary prompts) {
-        return new DynamicChatGateway(holder, prompts);
+    OpenBrainGatewayHeaders openBrainGatewayHeaders(OpenBrainGatewayProperties properties) {
+        return new OpenBrainGatewayHeaders(properties);
     }
 
     @Bean
-    EmbeddingGateway embeddingGateway(CatalogHolder holder) {
-        return new DynamicEmbeddingGateway(holder);
+    RestClientCustomizer openBrainGatewayRestClientCustomizer(OpenBrainGatewayHeaders headers) {
+        return headers.restClientCustomizer();
+    }
+
+    @Bean
+    ChatModelGateway chatModelGateway(
+            CatalogHolder holder, PromptLibrary prompts, OpenBrainGatewayHeaders headers) {
+        return new DynamicChatGateway(holder, prompts, headers);
+    }
+
+    @Bean
+    EmbeddingGateway embeddingGateway(CatalogHolder holder, OpenBrainGatewayHeaders headers) {
+        return new DynamicEmbeddingGateway(holder, headers);
     }
 
     private static final class DynamicChatGateway implements ChatModelGateway {
@@ -33,11 +47,13 @@ public class AiGatewayConfig {
 
         private final CatalogHolder holder;
         private final PromptLibrary prompts;
+        private final OpenBrainGatewayHeaders headers;
         private final AtomicReference<@Nullable CachedChat> cached = new AtomicReference<>();
 
-        DynamicChatGateway(CatalogHolder holder, PromptLibrary prompts) {
+        DynamicChatGateway(CatalogHolder holder, PromptLibrary prompts, OpenBrainGatewayHeaders headers) {
             this.holder = holder;
             this.prompts = prompts;
+            this.headers = headers;
         }
 
         @Override
@@ -61,7 +77,7 @@ public class AiGatewayConfig {
                 if (rechecked != null && rechecked.settings().equals(current)) {
                     return rechecked.gateway();
                 }
-                SpringAiChatGateway created = new SpringAiChatGateway(current, prompts);
+                SpringAiChatGateway created = new SpringAiChatGateway(current, prompts, headers);
                 cached.set(new CachedChat(current, created));
                 return created;
             }
@@ -72,10 +88,12 @@ public class AiGatewayConfig {
         private record CachedEmbedding(AiSettings settings, SpringAiEmbeddingGateway gateway) {}
 
         private final CatalogHolder holder;
+        private final OpenBrainGatewayHeaders headers;
         private final AtomicReference<@Nullable CachedEmbedding> cached = new AtomicReference<>();
 
-        DynamicEmbeddingGateway(CatalogHolder holder) {
+        DynamicEmbeddingGateway(CatalogHolder holder, OpenBrainGatewayHeaders headers) {
             this.holder = holder;
+            this.headers = headers;
         }
 
         @Override
@@ -94,7 +112,7 @@ public class AiGatewayConfig {
                 if (rechecked != null && rechecked.settings().equals(current)) {
                     return rechecked.gateway();
                 }
-                SpringAiEmbeddingGateway created = new SpringAiEmbeddingGateway(current);
+                SpringAiEmbeddingGateway created = new SpringAiEmbeddingGateway(current, headers);
                 cached.set(new CachedEmbedding(current, created));
                 return created;
             }
