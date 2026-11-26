@@ -68,4 +68,18 @@ class EncryptionKeyProviderTest {
                 .hasMessageContaining("ENCRYPTION_KEY")
                 .hasMessageNotContaining(badShort);
     }
+
+    @Test
+    void prodModeFailsFastWhenEncryptionKeyMissingAndAcceptsValidEnvKey() {
+        Path prodDir = tempDir.resolve("prod-data");
+        var missing = new EncryptionKeyProvider(() -> Map.of(), prodDir, true);
+        assertThatThrownBy(missing::cipher)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("ENCRYPTION_KEY");
+        assertThat(Files.exists(prodDir.resolve("encryption.key"))).isFalse();
+
+        var configured = new EncryptionKeyProvider(() -> Map.of("ENCRYPTION_KEY", keyBase64(9)), prodDir, true);
+        TokenCipher cipher = configured.cipher();
+        assertThat(cipher.decrypt(cipher.encrypt("prod-token"))).isEqualTo("prod-token");
+    }
 }

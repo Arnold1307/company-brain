@@ -35,13 +35,19 @@ public final class EncryptionKeyProvider {
 
     private final EnvSource env;
     private final Path dataDir;
+    private final boolean requireEnvKey;
     private final SecureRandom random = new SecureRandom();
     private final Set<String> warnedLegacy = ConcurrentHashMap.newKeySet();
     private volatile @Nullable TokenCipher cached;
 
     public EncryptionKeyProvider(EnvSource env, Path dataDir) {
+        this(env, dataDir, false);
+    }
+
+    public EncryptionKeyProvider(EnvSource env, Path dataDir, boolean requireEnvKey) {
         this.env = env;
         this.dataDir = dataDir;
+        this.requireEnvKey = requireEnvKey;
     }
 
     public TokenCipher cipher() {
@@ -75,6 +81,10 @@ public final class EncryptionKeyProvider {
                         ENV_ENCRYPTION_KEY);
             }
             return TokenCipher.fromEnvironment(vars);
+        }
+        if (requireEnvKey) {
+            throw new IllegalStateException(
+                    "Produktionsbetrieb erfordert " + ENV_ENCRYPTION_KEY + " (Base64, 32 Byte); lokale Schlüsseldatei ist im prod-Profil deaktiviert.");
         }
         return loadOrCreateKeyFile();
     }
