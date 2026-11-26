@@ -12,14 +12,24 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.event.EventListener;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 
 @Configuration(proxyBeanMethods = false)
 class SettingsConfig {
 
     @Bean
     EncryptionKeyProvider encryptionKeyProvider(
-            ObjectProvider<EnvSource> env, @Value("${open-brain.data-dir:./data}") Path dataDir) {
-        return new EncryptionKeyProvider(env.getIfAvailable(() -> System::getenv), dataDir);
+            ObjectProvider<EnvSource> env,
+            Environment springEnv,
+            @Value("${open-brain.data-dir:./data}") Path dataDir) {
+        boolean prod = springEnv.acceptsProfiles(Profiles.of("prod", "production"));
+        EncryptionKeyProvider provider = new EncryptionKeyProvider(env.getIfAvailable(() -> System::getenv), dataDir, prod);
+        if (prod) {
+            // Fail-fast beim Start: fehlender oder ungueltiger ENCRYPTION_KEY stoppt prod sofort.
+            provider.cipher();
+        }
+        return provider;
     }
 
     @Bean
