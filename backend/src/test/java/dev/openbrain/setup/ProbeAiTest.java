@@ -14,6 +14,8 @@ import dev.openbrain.identity.domain.Account;
 import dev.openbrain.settings.Setting;
 import dev.openbrain.settings.application.SettingsService;
 import dev.openbrain.settings.application.port.SettingsStore;
+import dev.openbrain.platform.ai.OpenBrainGatewayHeaders;
+import dev.openbrain.platform.ai.OpenBrainGatewayProperties;
 import dev.openbrain.setup.application.ProbeAi;
 import dev.openbrain.setup.application.ProbeAi.AiProbeResult;
 import dev.openbrain.setup.application.SetupException;
@@ -58,6 +60,12 @@ class ProbeAiTest {
     private int embedDims = 1536;
     private ProbeAi probeAi;
     private SettingsService settingsService;
+    private @Nullable String lastChatAuth;
+    private @Nullable String lastChatDataClass;
+    private @Nullable String lastChatTrace;
+    private @Nullable String lastChatBody;
+    private @Nullable String lastEmbedBody;
+    private @Nullable String lastEmbedToken;
 
     @BeforeEach
     void startServer() throws IOException {
@@ -70,6 +78,10 @@ class ProbeAiTest {
             respond(ex, 200, "{\"data\":[{\"id\":\"gpt-4o-mini\"},{\"id\":\"text-embedding-3-small\"}]}");
         });
         server.createContext("/v1/chat/completions", ex -> {
+            lastChatAuth = ex.getRequestHeaders().getFirst("Authorization");
+            lastChatDataClass = ex.getRequestHeaders().getFirst("X-SDLC-Data-Class");
+            lastChatTrace = ex.getRequestHeaders().getFirst("traceparent");
+            lastChatBody = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
             if (chatStatus != 200) {
                 respond(ex, chatStatus, "{\"error\":{\"message\":\"invalid key secret-key-123\"}}");
                 return;
@@ -77,6 +89,8 @@ class ProbeAiTest {
             respond(ex, 200, "{\"choices\":[{\"message\":{\"content\":\"OK\"}}]}");
         });
         server.createContext("/v1/embeddings", ex -> {
+            lastEmbedToken = ex.getRequestHeaders().getFirst("X-Company-Mcp-Token");
+            lastEmbedBody = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
             if (embedStatus != 200) {
                 respond(ex, embedStatus, "{\"error\":\"failed\"}");
                 return;
@@ -118,6 +132,32 @@ class ProbeAiTest {
         assertThat(settingsService.value(Setting.AI_CHAT_MODEL)).contains("gpt-4o-mini");
         assertThat(settingsService.value(Setting.AI_EMBEDDING_MODEL)).contains("text-embedding-3-small");
         assertThat(settingsService.value(Setting.AI_EMBEDDING_DIMENSIONS)).contains("1536");
+    }
+
+    @Test
+    void gatewayProbeSendsAliasDataClassAndDropsProviderKey() {
+        var properties = new OpenBrainGatewayProperties();
+        properties.setToken("service-token");
+        properties.setTenantId("a1a1a1a1-0000-4000-8000-000000000001");
+        CatalogHolder holder = new CatalogHolder(Optional::empty, e -> {});
+        ProbeAi gatewayProbe = new ProbeAi(
+                JsonMapper.builder().build(),
+                settingsService,
+                new SetupState(settingsService, stubAccountRepo(), holder, true),
+                new SetupCode(),
+                new OpenBrainGatewayHeaders(properties));
+
+        AiProbeResult res = gatewayProbe.probe(
+                baseUrl, "sk-secret-key", "google/gemini-2.0-flash-001", "text-embedding-3-small");
+
+        assertThat(res.chatOk()).isTrue();
+        assertThat(res.embeddingOk()).isTrue();
+        assertThat(lastChatAuth).isNull();
+        assertThat(lastChatDataClass).isEqualTo("vertraulich");
+        assertThat(lastChatTrace).matches("00-[0-9a-f]{32}-[0-9a-f]{16}-01");
+        assertThat(lastChatBody).contains("\"model\":\"standard\"").doesNotContain("gemini");
+        assertThat(lastEmbedBody).contains("\"model\":\"embedding\"");
+        assertThat(lastEmbedToken).isEqualTo("service-token");
     }
 
     @Test

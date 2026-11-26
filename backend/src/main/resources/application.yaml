@@ -44,6 +44,13 @@ open-brain:
     url: ${COMPANY_MCP_EVENTS_URL:}
     token: ${COMPANY_MCP_SERVICE_TOKEN:}
     tenant-id: ${COMPANY_MCP_TENANT_ID:}
+  # Opt-in. With a token, AI_BASE_URL must end at /llm/v1. Provider keys stay until they are removed centrally.
+  ai:
+    gateway:
+      token: ${OPEN_BRAIN_AI_GATEWAY_TOKEN:}
+      tenant-id: ${OPEN_BRAIN_AI_GATEWAY_TENANT_ID:}
+      alias: ${OPEN_BRAIN_AI_GATEWAY_ALIAS:standard}
+      data-class: ${OPEN_BRAIN_AI_DATA_CLASS:vertraulich}
 
 management:
   endpoints:
