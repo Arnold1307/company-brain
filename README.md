@@ -2,7 +2,7 @@
 
 Zeigt, wo die fachliche Doku und der Code eines Projekts auseinanderlaufen. Open Brain liest ein fachliches **Vault** (GitLab-Projekt mit Notizen, Branch `main`) und die zugehörigen **Code-Projekte** (Changelog, README, Doku auf `developBranch` und `liveBranch`) und meldet **Befunde**: Widersprüche oder Lücken, jeweils mit wörtlichen Zitaten als Beleg. Änderungen am Vault werden nur als **Vorschlag** über Branch und Merge Request eingebracht und von einer Person freigegeben.
 
-Rolle im SDLC-Workspace (ADR-003, konsolidiert): Einheitliche Wissens-Plattform für Code-Wiki (`wiki`), Abweichungsprüfung (`drift`), Wissens-Chat mit Context-Ring, Kontext-Zirkeln, Ad-hoc-Uploads und Agenten. Noch nicht umgesetzt: Doku-Erzeugung aus Code (`docgen`) und ein eigener `/mcp`-Server. Gesamtbild: [`sdlc-plattform/PROJEKTUEBERSICHT.md`](../sdlc-plattform/PROJEKTUEBERSICHT.md).
+Rolle im SDLC-Workspace (ADR-003, konsolidiert): Einheitliche Wissens-Plattform für Code-Wiki (`wiki`), Abweichungsprüfung (`drift`), Wissens-Chat mit Context-Ring, Kontext-Zirkeln, Ad-hoc-Uploads und Agenten. `POST /mcp` ist der lesende JSON-RPC-Server (`brain_search`, `brain_resolve_wiki_ref`, `brain_read_document`, `brain_list_projects`) unter `AccessScope`. Noch nicht umgesetzt: Doku-Erzeugung aus Code (`docgen`). Gesamtbild: [`sdlc-plattform/PROJEKTUEBERSICHT.md`](../sdlc-plattform/PROJEKTUEBERSICHT.md).
 
 ## Funktionen
 
@@ -21,7 +21,7 @@ Begriffe und ihre Namen im Code: [`CONTEXT.md`](CONTEXT.md). Design und Pläne: 
 
 | Teil | Technik |
 |---|---|
-| Backend | Java 25, Spring Boot 4.1.2 (Spring Modulith 2.1.2), Module `catalog`, `ingestion`, `drift`, `changes`, `proposals`, `knowledge`, `assistant`, `identity`, `platform`, `settings`, `setup`, `context`, `agent`, `mcpclient`, `wiki`, `demo` |
+| Backend | Java 25, Spring Boot 4.1.2 (Spring Modulith 2.1.2), Module `catalog`, `ingestion`, `drift`, `changes`, `proposals`, `knowledge`, `assistant`, `identity`, `platform`, `settings`, `setup`, `context`, `agent`, `mcpclient`, `mcp`, `wiki`, `demo` |
 | Frontend | React 19, TypeScript, Vite (Ansichten: Heute, Befunde, Go-live, Vorschläge, Wissens-Chat mit Context-Ring, Kontext-Zirkel & Uploads, Agenten & MCP, Code-Wiki, Vault, Projekte, Konten) |
 | Datenbank | PostgreSQL 17 mit `pgvector` (Compose-Dienst `db`, Flyway V1–V20) |
 
@@ -44,6 +44,6 @@ Offline-Korpus mit 40 synthetischen Fällen für die Drift-Erkennung: `./mvnw ve
 - Fachliche Freigabe der Spec (Status „Entwurf“).
 - Datenschutzbeschluss (WS-17 / ADR-005) vor einer Freischaltung von Eval-Exporten.
 - Doku-Erzeugung aus Code (`docgen`) als Job mit MR-Vorschlag: noch nicht umgesetzt (Plan 3 / Plan 5, Task 6).
-- `/mcp`-Server mit Lesewerkzeugen (Plan 4): noch nicht umgesetzt.
+- `POST /mcp` (JSON-RPC 2.0, Modul `mcp`): umgesetzt. Werkzeuge `brain_search`, `brain_resolve_wiki_ref`, `brain_read_document`, `brain_list_projects`, nur lesend und nur im `AccessScope` des Aufrufers.
 - Agenten-Webhook-Auslöser: noch nicht umgesetzt.
 - Ad-hoc-Uploads in die Suche indexieren: noch nicht umgesetzt; PDFs werden nicht extrahiert.
