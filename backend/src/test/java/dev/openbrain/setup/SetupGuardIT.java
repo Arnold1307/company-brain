@@ -47,6 +47,14 @@ class SetupGuardIT extends PostgresTestBase {
     }
 
     @Test
+    void agentWebhookBlockedWithoutBodyUntilSetup() throws Exception {
+        var res = mvc.perform(post("/hooks/agents/demo-token").content("{}"))
+                .andExpect(status().isServiceUnavailable())
+                .andReturn();
+        assertThat(res.getResponse().getContentAsString()).isEmpty();
+    }
+
+    @Test
     void setupStatusOpen() throws Exception {
         mvc.perform(get("/api/setup"))
                 .andExpect(status().isOk())

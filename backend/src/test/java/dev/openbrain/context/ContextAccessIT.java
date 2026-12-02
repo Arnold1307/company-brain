@@ -58,11 +58,16 @@ class ContextAccessIT extends PostgresTestBase {
     }
 
     @Test void uploadIsOnlyReadableByOwner() {
-        long id = uploads.store(owner, "notiz.md", "text/markdown", "Hallo".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        long id = uploads.store(owner, "notiz.md", "text/markdown",
+                "Hallo Quartalsbericht".getBytes(java.nio.charset.StandardCharsets.UTF_8));
         assertThat(uploads.get(id, owner)).isPresent();
         assertThat(uploads.get(id, other)).isEmpty();
         assertThat(uploads.delete(id, other)).isFalse();
         assertThat(uploads.listOwn(other)).isEmpty();
+        assertThat(uploads.search(owner, "Quartalsbericht"))
+                .extracting(dev.openbrain.context.application.port.UploadRepository.UploadSearchHit::uploadId)
+                .containsExactly(id);
+        assertThat(uploads.search(other, "Quartalsbericht")).isEmpty();
     }
 
     private UserId user(String email) {

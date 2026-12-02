@@ -2,7 +2,7 @@ package dev.openbrain.agent.adapter.in;
 
 import dev.openbrain.agent.application.AgentService;
 import dev.openbrain.agent.application.port.AgentRepository.AgentView;
-import dev.openbrain.agent.application.port.AgentRepository.ExecutionView;
+import dev.openbrain.agent.application.port.AgentRepository.CreatedAgent;
 import dev.openbrain.agent.domain.AgentRules;
 import dev.openbrain.agent.domain.AgentStep;
 import dev.openbrain.identity.CurrentUser;
@@ -36,9 +36,14 @@ class AgentController {
     record RunRequest(@Nullable String input) {}
 
     record AgentJson(long id, String name, @Nullable String description, boolean enabled, String trigger,
-            @Nullable String cronExpression, List<AgentStep> steps, int maxRuntimeMin) {}
+            @Nullable String cronExpression, List<AgentStep> steps, int maxRuntimeMin,
+            @Nullable String webhookPath, boolean hasWebhookSecret) {}
 
     record IdJson(long id) {}
+
+    record CreatedAgentJson(long id, @Nullable String webhookPath, @Nullable String webhookSecret) {}
+
+    record RotatedWebhookJson(String webhookPath, String webhookSecret) {}
 
     @GetMapping
     List<AgentJson> list(CurrentUser user) {
@@ -48,9 +53,10 @@ class AgentController {
     @PostMapping
     ResponseEntity<?> create(@RequestBody AgentRequest request, CurrentUser user) {
         List<AgentStep> steps = request.steps() == null ? null : request.steps().stream().map(StepJson::toStep).toList();
-        long id = agents.create(user.id(), request.name(), request.description(), request.trigger(),
+        CreatedAgent created = agents.createAgent(user.id(), request.name(), request.description(), request.trigger(),
                 request.cronExpression(), steps, request.maxRuntimeMin());
-        return ResponseEntity.status(201).body(new IdJson(id));
+        return ResponseEntity.status(201).body(
+                new CreatedAgentJson(created.id(), webhookPath(created.webhookToken()), created.webhookSecret()));
     }
 
     @GetMapping("/{id}")
@@ -62,6 +68,14 @@ class AgentController {
     @DeleteMapping("/{id}")
     ResponseEntity<Void> delete(@PathVariable long id, CurrentUser user) {
         return agents.delete(id, user.id()) ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
+    }
+
+    @PostMapping("/{id}/webhook-secret/rotate")
+    ResponseEntity<?> rotateWebhookSecret(@PathVariable long id, CurrentUser user) {
+        return agents.rotateWebhookSecret(id, user.id())
+                .<ResponseEntity<?>>map(rotated -> ResponseEntity.ok(
+                        new RotatedWebhookJson("/hooks/agents/" + rotated.webhookToken(), rotated.webhookSecret())))
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     @PostMapping("/{id}/runs")
@@ -85,6 +99,10 @@ class AgentController {
 
     private static AgentJson json(AgentView a) {
         return new AgentJson(a.id(), a.name(), a.description(), a.enabled(), a.trigger(), a.cron(), a.steps(),
-                a.maxRuntimeMin());
+                a.maxRuntimeMin(), webhookPath(a.webhookToken()), a.hasWebhookSecret());
+    }
+
+    private static @Nullable String webhookPath(@Nullable String token) {
+        return token == null || token.isBlank() ? null : "/hooks/agents/" + token;
     }
 }

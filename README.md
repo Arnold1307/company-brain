@@ -14,7 +14,7 @@ Rolle im SDLC-Workspace (ADR-003, konsolidiert): Einheitliche Wissens-Plattform 
 - **Go-live-Warnung:** Warnt vor Änderungen, die live gehen; entscheidet nicht.
 - **Vorschläge:** Änderungen am Vault über Branch und MR mit menschlicher Freigabe.
 - **Code-Wiki (`wiki`):** Commit-genaue Auflösung von Wiki-Referenzen (`/api/ref`, `/api/projects/{id}/ref`), deterministische `.tar.gz`-Kontext-Archive (`/api/projects/{id}/context?sha=…`), Indexierung von `wiki/**/*.md` sowie dienst-authentifizierter Schreib-/Lesepfad für Seiten mit `spec_ref` (`POST/GET /api/local/pages` mit `X-Company-Brain-Token`) inklusive Versand des Ereignisses `wiki.updated` (`sdlc-event/v1`) an `company-mcp` und OpenTelemetry-Tracing.
-- **Wissens-Chat, Kontext-Zirkel, Ad-hoc-Uploads & Agenten (`context`, `assistant`, `agent`, `mcpclient`):** Chat mit sichtbarem Context-Ring, gespeicherten Kontext-Zirkeln, PostgreSQL-gestützten Ad-hoc-Uploads (`bytea`, nur als Chat-Anhang; Suche-Indexierung offen), optionaler SearXNG-Websuche, manuell oder per Cron-Zeitplan gestarteten Agenten unter dem Nutzer-`AccessScope` (Webhook-Auslöser noch nicht verfügbar) sowie verschlüsselten persönlichen MCP-Tokens (`/api/mcp-tokens`).
+- **Wissens-Chat, Kontext-Zirkel, Ad-hoc-Uploads & Agenten (`context`, `assistant`, `agent`, `mcpclient`):** Chat mit sichtbarem Context-Ring, gespeicherten Kontext-Zirkeln, PostgreSQL-gestützten Ad-hoc-Uploads (`bytea` plus Volltext-Chunks in `upload_chunk`, PDF-Textextraktion über Apache PDFBox, Secret-Maskierung und Suche unter `GET /api/context/uploads/search`), optionaler SearXNG-Websuche, manuell, per Cron-Zeitplan oder per HMAC-SHA256-signiertem Webhook (`POST /hooks/agents/{token}` mit `X-Agent-Signature-256`, Secret-Rotation und Rate-Limit) gestarteten Agenten unter dem Nutzer-`AccessScope` sowie verschlüsselten persönlichen MCP-Tokens (`/api/mcp-tokens`).
 - **Konten & Einrichtung (`identity`, `settings`, `setup`):** Geführte Ersteinrichtung im Browser (Einmal-Code), eigene Benutzerverwaltung, optional Entra ID; GitLab-Zugriff pro Person über eine verschlüsselt gespeicherte GitLab-Verbindung (`AccessScope`).
 
 Begriffe und ihre Namen im Code: [`CONTEXT.md`](CONTEXT.md). Design und Pläne: [`docs/superpowers/specs/2026-11-05-open-brain-design.md`](docs/superpowers/specs/2026-11-05-open-brain-design.md), [`docs/superpowers/plans/2026-11-05-open-brain.md`](docs/superpowers/plans/2026-11-05-open-brain.md), [`docs/superpowers/specs/2026-11-15-einfacher-start-und-doku-bruecke-design.md`](docs/superpowers/specs/2026-11-15-einfacher-start-und-doku-bruecke-design.md), [`docs/superpowers/plans/2026-11-16-plan-5-konsolidierung-wissensplattform.md`](docs/superpowers/plans/2026-11-16-plan-5-konsolidierung-wissensplattform.md).
@@ -25,7 +25,7 @@ Begriffe und ihre Namen im Code: [`CONTEXT.md`](CONTEXT.md). Design und Pläne: 
 |---|---|
 | Backend | Java 25, Spring Boot 4.1.2 (Spring Modulith 2.1.2), Module `catalog`, `ingestion`, `drift`, `changes`, `proposals`, `knowledge`, `assistant`, `identity`, `platform`, `settings`, `setup`, `context`, `agent`, `mcpclient`, `mcp`, `wiki`, `review`, `docgen`, `demo` |
 | Frontend | React 19, TypeScript, Vite (Ansichten: Heute, Befunde, Go-live, Vorschläge, Doku aus Code, Wissens-Chat mit Context-Ring, Kontext-Zirkel & Uploads, Agenten & MCP, Code-Wiki, Vault, Projekte, Konten) |
-| Datenbank | PostgreSQL 17 mit `pgvector` (Compose-Dienst `db`, Flyway V1–V21) |
+| Datenbank | PostgreSQL 17 mit `pgvector` (Compose-Dienst `db`, Flyway V1–V22) |
 
 ## Start
 
@@ -59,5 +59,3 @@ Offline-Korpus mit 40 synthetischen Fällen für die Drift-Erkennung: `./mvnw ve
 - Fachliche Freigabe der Spec (Status „Entwurf“).
 - Datenschutzbeschluss (WS-17 / ADR-005) vor einer Freischaltung von Eval-Exporten.
 - `POST /mcp` (JSON-RPC 2.0, Modul `mcp`): umgesetzt. Werkzeuge `brain_search`, `brain_resolve_wiki_ref`, `brain_read_document`, `brain_list_projects`, nur lesend und nur im `AccessScope` des Aufrufers.
-- Agenten-Webhook-Auslöser: noch nicht umgesetzt.
-- Ad-hoc-Uploads in die Suche indexieren: noch nicht umgesetzt; PDFs werden nicht extrahiert.

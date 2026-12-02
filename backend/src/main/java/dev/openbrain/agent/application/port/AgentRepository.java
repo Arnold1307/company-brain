@@ -13,7 +13,8 @@ public interface AgentRepository {
             List<AgentStep> steps, int maxRuntimeMin) {}
 
     record AgentView(long id, UserId owner, String name, @Nullable String description, boolean enabled, String trigger,
-            @Nullable String cron, List<AgentStep> steps, int maxRuntimeMin, Instant updatedAt) {}
+            @Nullable String cron, List<AgentStep> steps, int maxRuntimeMin, Instant updatedAt,
+            @Nullable String webhookToken, boolean hasWebhookSecret) {}
 
     record ExecutionView(long id, String status, String trigger, @Nullable String input, @Nullable String output,
             @Nullable String error, Instant startedAt, @Nullable Instant completedAt) {}
@@ -22,7 +23,23 @@ public interface AgentRepository {
     record PendingRun(long executionId, long agentId, UserId owner, String status, @Nullable String input,
             List<AgentStep> steps) {}
 
-    long insert(UserId owner, Definition definition);
+    record CreatedAgent(long id, @Nullable String webhookToken, @Nullable String webhookSecret) {}
+
+    record RotatedWebhook(String webhookToken, String webhookSecret) {}
+
+    record WebhookTarget(long agentId, UserId owner, String plainSecret) {}
+
+    default long insert(UserId owner, Definition definition) {
+        return insertWithWebhook(owner, definition).id();
+    }
+
+    CreatedAgent insertWithWebhook(UserId owner, Definition definition);
+
+    Optional<RotatedWebhook> rotateWebhookSecret(long id, UserId owner);
+
+    Optional<WebhookTarget> findEnabledWebhookTarget(String webhookToken);
+
+    int countRecentExecutions(long agentId, String trigger, Instant since);
 
     Optional<AgentView> find(long id, UserId owner);
 

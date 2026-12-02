@@ -59,6 +59,7 @@ class SecurityConfig {
                         // /api/local/pages and /api/reviews/merge-request authenticate via X-Company-Brain-Token.
                         .ignoringRequestMatchers(
                                 "/hooks/gitlab",
+                                "/hooks/agents/*",
                                 "/api/setup",
                                 "/api/setup/**",
                                 "/api/local/pages",
@@ -75,7 +76,7 @@ class SecurityConfig {
                         .permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/session")
                         .permitAll()
-                        .requestMatchers(HttpMethod.POST, "/hooks/gitlab")
+                        .requestMatchers(HttpMethod.POST, "/hooks/gitlab", "/hooks/agents/*")
                         .permitAll()
                         .requestMatchers(HttpMethod.DELETE, "/api/session")
                         .permitAll()

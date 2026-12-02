@@ -4,6 +4,14 @@ import { api, fetchWithCsrf } from '../../shared/api/client'
 import { texts } from '../../shared/texts.de'
 import type { CircleSummary, UploadSummary } from '../chat/ChatPage'
 
+type UploadSearchHit = {
+  uploadId: number
+  filename: string
+  contentType: string
+  snippet: string
+  rank: number
+}
+
 export default function ContextPage() {
   const queryClient = useQueryClient()
   const [name, setName] = useState('')
@@ -12,6 +20,8 @@ export default function ContextPage() {
   const [itemName, setItemName] = useState('')
   const [itemType, setItemType] = useState('prompt')
   const [itemPayload, setItemPayload] = useState('')
+  const [searchQuery, setSearchQuery] = useState('')
+  const [searchHits, setSearchHits] = useState<UploadSearchHit[] | null>(null)
   const [error, setError] = useState('')
 
   const circlesQuery = useQuery({
@@ -74,10 +84,29 @@ export default function ContextPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['context-uploads'] }),
   })
 
+  const searchUploads = useMutation({
+    mutationFn: (q: string) => api<UploadSearchHit[]>(`/api/context/uploads/search?q=${encodeURIComponent(q)}`),
+    onSuccess: (hits) => {
+      setError('')
+      setSearchHits(hits)
+    },
+    onError: () => setError('Upload-Suche fehlgeschlagen.'),
+  })
+
   const submitCircle = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!name.trim()) return
     createCircle.mutate()
+  }
+
+  const submitSearch = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const trimmed = searchQuery.trim()
+    if (!trimmed) {
+      setSearchHits(null)
+      return
+    }
+    searchUploads.mutate(trimmed)
   }
 
   return (
@@ -151,10 +180,36 @@ export default function ContextPage() {
             if (file) uploadFile.mutate(file)
           }}
         />
+        <form onSubmit={submitSearch}>
+          <label htmlFor="upload-search">Uploads durchsuchen</label>
+          <input
+            id="upload-search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Suchbegriff"
+          />
+          <button type="submit" disabled={!searchQuery.trim()}>Suchen</button>
+        </form>
+        {searchHits !== null && (
+          <div aria-label="Suchergebnisse Uploads">
+            {searchHits.length === 0 ? (
+              <p>Keine Treffer gefunden.</p>
+            ) : (
+              <ul>
+                {searchHits.map((hit, idx) => (
+                  <li key={`${hit.uploadId}-${idx}`}>
+                    <strong>{hit.filename}</strong>: {hit.snippet}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
         <ul>
           {(uploadsQuery.data ?? []).map((u) => (
             <li key={u.id}>
-              <span>{u.filename}</span> ({u.sizeBytes} Bytes)
+              <span>{u.filename}</span> ({u.sizeBytes} Bytes
+              {u.chunkCount && u.chunkCount > 0 ? `, ${u.chunkCount} Abschnitte` : ''})
               <button type="button" onClick={() => deleteUpload.mutate(u.id)}>
                 Entfernen
               </button>
