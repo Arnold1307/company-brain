@@ -61,6 +61,17 @@ public class GitProcess {
      * @throws GitFailedException if git cannot run, exits with an error ({@link GitRejectedException}) or exceeds the time limit
      */
     public String run(Path dir, Optional<String> token, List<String> args, Map<String, String> pushOptions) {
+        List<String> command = readCommand(args, pushOptions);
+        return execute(dir, token, args.getFirst(), command, Map.of());
+    }
+
+    /** Runs a read-only git command and returns raw stdout bytes (e.g. for binary inspection on {@code git show}). */
+    public byte[] runBytes(Path dir, Optional<String> token, List<String> args, Map<String, String> pushOptions) {
+        List<String> command = readCommand(args, pushOptions);
+        return executeBytes(dir, token, args.getFirst(), command, Map.of());
+    }
+
+    private List<String> readCommand(List<String> args, Map<String, String> pushOptions) {
         String subcommand = args.isEmpty() ? "" : args.getFirst();
         if (!ALLOWED_COMMANDS.contains(subcommand)) {
             throw new IllegalArgumentException("git " + (subcommand.startsWith("-") ? "with leading options" : subcommand)
@@ -72,7 +83,7 @@ public class GitProcess {
         List<String> command = new ArrayList<>(gitCommand);
         command.addAll(READ_OPTIONS);
         command.addAll(args);
-        return execute(dir, token, subcommand, command, Map.of());
+        return command;
     }
 
     /** One entry of the clone's own git config. Git lower-cases the section and variable names. */
@@ -145,8 +156,12 @@ public class GitProcess {
                 "GIT_COMMITTER_EMAIL", value.substring(open + 2, value.length() - 1));
     }
 
-    /** Runs a fully built command. Only {@link #run}, {@link #readLocalConfig} and {@link #runWrite} call this. */
     private String execute(Path dir, Optional<String> token, String label, List<String> command, Map<String, String> extraEnv) {
+        return new String(executeBytes(dir, token, label, command, extraEnv), StandardCharsets.UTF_8);
+    }
+
+    /** Runs a fully built command and returns stdout bytes. Only {@link #run}, {@link #runBytes}, {@link #readLocalConfig} and {@link #runWrite} call this. */
+    private byte[] executeBytes(Path dir, Optional<String> token, String label, List<String> command, Map<String, String> extraEnv) {
         onCommand(List.copyOf(command));
         Path askpass = null;
         Path stdout = null;
@@ -189,7 +204,7 @@ public class GitProcess {
                 throw new GitRejectedException("git " + label + " failed (exit " + process.exitValue() + "): "
                         + scrub(error, token));
             }
-            return Files.readString(stdout, StandardCharsets.UTF_8);
+            return Files.readAllBytes(stdout);
         } catch (IOException e) {
             throw new GitFailedException("git " + label + " could not run: " + scrub(e.getMessage(), token));
         } catch (InterruptedException e) {

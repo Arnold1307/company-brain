@@ -51,7 +51,8 @@ class SetupGuardIT extends PostgresTestBase {
         mvc.perform(get("/api/setup"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.required").value(true))
-                .andExpect(jsonPath("$.adminExists").value(false));
+                .andExpect(jsonPath("$.adminExists").value(false))
+                .andExpect(jsonPath("$.adminAuthenticated").value(false));
     }
 
     @Test

@@ -23,6 +23,7 @@ import WikiPage from './features/wiki/WikiPage'
 import SetupPage from './features/setup/SetupPage'
 import SettingsPage from './features/settings/SettingsPage'
 import SourcesPage from './features/settings/SourcesPage'
+import DocGenPage from './features/docgen/DocGenPage'
 
 function GoLiveRedirect() { const { id } = useParams(); return <Navigate to={`/projects/${id}?tab=go-live`} replace /> }
 function ActivateRedirect() { return <Navigate to={{ pathname: '/konto-einrichten', search: window.location.search }} replace /> }
@@ -54,6 +55,8 @@ const router = createBrowserRouter([
     { path: '/projects', element: <ProjectList /> },
     { path: '/projects/:id', element: <ProjectPage /> },
     { path: '/projects/:id/go-live', element: <GoLiveRedirect /> },
+    { path: '/doku', element: <DocGenPage /> },
+    { path: '/doku/:runId', element: <DocGenPage /> },
     { path: '/status', element: <StatusPage /> },
     { path: '*', element: <Navigate to="/" replace /> },
   ] },

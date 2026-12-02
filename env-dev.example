@@ -12,7 +12,7 @@ DB_PASSWORD=local-only-openbrain
 # Verschlüsselung gespeicherter PATs (Base64, 32 Byte). Leer: wird unter <data-dir>/encryption.key erzeugt
 ENCRYPTION_KEY=
 
-# Dienst-Token für die Wiki-Schnittstelle /api/local/pages (Golden Path, Schritt 7)
+# Dienst-Token für /api/local/pages und POST /api/reviews/merge-request (Header X-Company-Brain-Token)
 COMPANY_BRAIN_SERVICE_TOKEN=local-only-brain-token
 
 # KI über das company-mcp-Gateway

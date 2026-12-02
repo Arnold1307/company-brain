@@ -186,6 +186,31 @@ class GitVaultProposalPublisherIT {
         assertThat(git(bare, "for-each-ref", "refs/heads/open-brain").strip()).isEmpty();
     }
 
+    @Test void publishesMultipleFilesOutsideProposalFolderInOneCommitWhenAllowed() throws Exception {
+        var batch = new ProposalCommit(
+                TOKEN,
+                new GitIdentity("Mara Weber", "mara@example.test"),
+                "mara",
+                "open-brain/mara/doku-shop-4",
+                List.of(
+                        new ProposalCommit.FileChange("generiert/shop/spezifikation/index.md", "# Index\n"),
+                        new ProposalCommit.FileChange("generiert/shop/spezifikation/order.md", "# Order\n")),
+                true,
+                base,
+                "Doku aus shop/backend @ abc1234",
+                "Automatisch erzeugte Doku",
+                "docgen/4");
+
+        var result = publisher.publish(batch);
+        assertThat(result).isInstanceOf(VaultProposalPublisher.Published.class);
+        String files = git(bare, "diff-tree", "--no-commit-id", "--name-only", "-r",
+                "refs/heads/open-brain/mara/doku-shop-4").strip();
+        assertThat(files.lines()).containsExactlyInAnyOrder(
+                "generiert/shop/spezifikation/index.md",
+                "generiert/shop/spezifikation/order.md");
+        assertThat(git.commands.toString()).doesNotContain(TOKEN);
+    }
+
     /** Adds one commit to main in the bare Vault, moves the base to it and fetches it into the clone. */
     private void commitToMain(String path, String content) throws Exception {
         Path seed = temp.resolve("seed");

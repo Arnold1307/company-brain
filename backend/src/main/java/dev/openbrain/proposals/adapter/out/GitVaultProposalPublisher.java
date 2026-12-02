@@ -12,12 +12,16 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -84,12 +88,25 @@ public class GitVaultProposalPublisher implements VaultProposalPublisher {
             Files.createDirectories(target.worktrees());
             write(target.cloneDir(), List.of("worktree", "add", "--detach", worktree.toString(), proposal.baseCommit().value()));
             added = true;
-            writeProposal(worktree, target.proposalFolder(), proposal.path(), proposal.newContent());
-            write(worktree, List.of("add", "--", proposal.path()));
-            String staged = git.run(worktree, Optional.empty(),
-                    List.of("diff", "--cached", "--name-only", "--"), Map.of()).strip();
-            if (!staged.equals(proposal.path())) {
-                throw new IllegalStateException("proposal worktree contains changes outside the requested path");
+            for (ProposalCommit.FileChange file : proposal.files()) {
+                writeProposal(
+                        worktree,
+                        target.proposalFolder(),
+                        file.path(),
+                        file.newContent(),
+                        proposal.allowOutsideProposalFolder());
+                write(worktree, List.of("add", "--", file.path()));
+            }
+            String stagedRaw = git.run(worktree, Optional.empty(),
+                    List.of("diff", "--cached", "--name-only", "-z", "--"), Map.of());
+            Set<String> staged = Arrays.stream(stagedRaw.split("\0"))
+                    .filter(s -> !s.isEmpty())
+                    .collect(Collectors.toSet());
+            Set<String> requested = proposal.files().stream()
+                    .map(ProposalCommit.FileChange::path)
+                    .collect(Collectors.toSet());
+            if (staged.isEmpty() || !requested.containsAll(staged)) {
+                throw new IllegalStateException("proposal worktree contains changes outside the requested paths");
             }
             String message = proposal.title() + "\n\nOpen-Brain-Origin: " + proposal.originTrailer();
             write(worktree, List.of("commit", "--no-gpg-sign", "--author=" + proposal.author().name() + " <"
@@ -188,7 +205,9 @@ public class GitVaultProposalPublisher implements VaultProposalPublisher {
      * An existing note keeps the line-break style of its original file, read here at the base commit, so the diff shows
      * only the proposed lines.
      */
-    private void writeProposal(Path worktree, String proposalFolder, String path, String content) throws IOException {
+    private void writeProposal(
+            Path worktree, String proposalFolder, String path, String content, boolean allowOutsideProposalFolder)
+            throws IOException {
         Path root = worktree.toRealPath();
         Path target = root.resolve(path).normalize();
         if (!target.startsWith(root)) throw new IllegalArgumentException("proposal path escapes worktree");
@@ -198,7 +217,7 @@ public class GitVaultProposalPublisher implements VaultProposalPublisher {
             if (Files.isSymbolicLink(current)) throw new IllegalArgumentException("proposal path traverses a symbolic link");
         }
         boolean existing = Files.isRegularFile(target);
-        if (!existing && !path.startsWith(proposalFolder)) {
+        if (!existing && !allowOutsideProposalFolder && !path.startsWith(proposalFolder)) {
             throw new IllegalArgumentException("a new proposal note must be created in the configured proposal folder");
         }
         String lineBreak = existing ? lineBreakOf(Files.readAllBytes(target)) : "\n";
@@ -225,13 +244,26 @@ public class GitVaultProposalPublisher implements VaultProposalPublisher {
                 || !p.branch().startsWith("open-brain/" + p.ownerUsername() + "/")) {
             throw new IllegalArgumentException("proposal branch must be under open-brain/<requesting user>/<slug>");
         }
-        if (p.path().startsWith("/") || p.path().contains("//")) {
-            throw new IllegalArgumentException("proposal path must be a relative file path");
+        if (p.files().isEmpty()) {
+            throw new IllegalArgumentException("proposal must contain at least one file");
         }
-        // The path policy (including the umlaut-aware character set) lives in ProposalPathRules only.
-        ProposalPathRules.Result rules = ProposalPathRules.check(p.path());
-        if (!rules.allowed()) {
-            throw new IllegalArgumentException("proposal path is not allowed: " + rules.reason());
+        Set<String> seenPaths = new HashSet<>();
+        for (ProposalCommit.FileChange file : p.files()) {
+            String filePath = file.path();
+            if (filePath == null || filePath.startsWith("/") || filePath.contains("//")) {
+                throw new IllegalArgumentException("proposal path must be a relative file path");
+            }
+            if (!seenPaths.add(filePath)) {
+                throw new IllegalArgumentException("duplicate proposal path: " + filePath);
+            }
+            if (file.newContent() == null) {
+                throw new IllegalArgumentException("proposal content must not be null");
+            }
+            // The path policy (including the umlaut-aware character set) lives in ProposalPathRules only.
+            ProposalPathRules.Result rules = ProposalPathRules.check(filePath);
+            if (!rules.allowed()) {
+                throw new IllegalArgumentException("proposal path is not allowed: " + rules.reason());
+            }
         }
         if (!p.author().name().matches("[^\\r\\n<>]{1,100}") || !EMAIL.matcher(p.author().email()).matches()) {
             throw new IllegalArgumentException("invalid commit author");

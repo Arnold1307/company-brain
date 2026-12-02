@@ -40,7 +40,8 @@ public record Catalog(
                     p.docs(),
                     p.vaultPaths(),
                     p.driftIgnorePaths(),
-                    p.owners()));
+                    p.owners(),
+                    p.codePaths()));
         }
         return new Catalog(withId(vault, idsByPath), vaultSettings, updated, ai, gitlab, auth);
     }

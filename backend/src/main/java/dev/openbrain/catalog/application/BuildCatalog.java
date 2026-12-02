@@ -68,7 +68,8 @@ public final class BuildCatalog {
                     cfg.containsKey("docs") ? stringList(cfg, "docs", List.of()) : List.of("docs/**/*.md"),
                     stringList(cfg, "vaultPaths", List.of()),
                     stringList(cfg, "driftIgnorePaths", List.of()),
-                    stringList(cfg, "owners", List.of())));
+                    stringList(cfg, "owners", List.of()),
+                    stringList(cfg, "codePaths", List.of())));
         }
 
         AiSettings aiSettings = new AiSettings(

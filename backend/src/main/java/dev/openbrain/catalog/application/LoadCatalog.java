@@ -143,7 +143,8 @@ public class LoadCatalog {
                 list(node, path + ".docs", "docs", List.of(), problems),
                 list(node, path + ".vaultPaths", "vaultPaths", List.of(), problems),
                 list(node, path + ".driftIgnorePaths", "driftIgnorePaths", List.of(), problems),
-                list(node, path + ".owners", "owners", List.of(), problems));
+                list(node, path + ".owners", "owners", List.of(), problems),
+                list(node, path + ".codePaths", "codePaths", List.of(), problems));
     }
 
     private static Map<String, Object> readYaml(Path file) {

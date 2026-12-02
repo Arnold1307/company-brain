@@ -40,6 +40,8 @@ open-brain:
     # Empty: X-Forwarded-For is ignored and the TCP peer counts for the per-address sign-in limit.
     trusted-proxies: ${OPEN_BRAIN_TRUSTED_PROXIES:}
   service-token: ${COMPANY_BRAIN_SERVICE_TOKEN:${OPEN_BRAIN_SERVICE_TOKEN:}}
+  docgen:
+    daily-file-limit: ${DOCGEN_DAILY_FILE_LIMIT:2000}
   events:
     url: ${COMPANY_MCP_EVENTS_URL:}
     token: ${COMPANY_MCP_SERVICE_TOKEN:}
@@ -69,11 +71,22 @@ management:
       correlation:
         fields:
           - sdlc.spec_ref
+    export:
+      otlp:
+        # Standalone compose has no collector. Turn this on only together with a reachable traces URL.
+        enabled: ${OTEL_TRACES_EXPORT_ENABLED:false}
+  otlp:
+    metrics:
+      export:
+        # Micrometer reads OTEL_EXPORTER_OTLP_ENDPOINT as a base and appends /v1/metrics.
+        # A traces URL in that variable becomes …/v1/traces/v1/metrics and is refused every minute.
+        enabled: ${OTEL_METRICS_EXPORT_ENABLED:false}
+        url: ${OTEL_METRICS_ENDPOINT:http://localhost:4318/v1/metrics}
   opentelemetry:
     tracing:
       export:
         otlp:
-          endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318/v1/traces}
+          endpoint: ${OTEL_TRACES_ENDPOINT:${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318/v1/traces}}
 
 logging:
   pattern:

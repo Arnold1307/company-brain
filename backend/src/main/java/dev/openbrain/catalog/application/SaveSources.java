@@ -25,7 +25,20 @@ public class SaveSources {
             String liveBranch,
             @Nullable List<String> docs,
             @Nullable String changelog,
-            @Nullable String readme) {}
+            @Nullable String readme,
+            @Nullable List<String> codePaths) {
+
+        public ProjectInput(
+                String path,
+                @Nullable String displayName,
+                @Nullable String developBranch,
+                String liveBranch,
+                @Nullable List<String> docs,
+                @Nullable String changelog,
+                @Nullable String readme) {
+            this(path, displayName, developBranch, liveBranch, docs, changelog, readme, null);
+        }
+    }
 
     private final SourceRegistry registry;
     private final CatalogHolder catalogHolder;
@@ -84,6 +97,13 @@ public class SaveSources {
                     p.docs() == null || p.docs().isEmpty() ? List.of("docs/**/*.md") : List.copyOf(p.docs()));
             cfg.put("changelog", p.changelog() == null || p.changelog().isBlank() ? "CHANGELOG.md" : p.changelog().strip());
             cfg.put("readme", p.readme() == null || p.readme().isBlank() ? "README.md" : p.readme().strip());
+            List<String> codePaths = p.codePaths() == null
+                    ? List.of()
+                    : p.codePaths().stream()
+                            .filter(s -> s != null && !s.isBlank())
+                            .map(String::strip)
+                            .toList();
+            cfg.put("codePaths", codePaths);
             String displayName = p.displayName() == null || p.displayName().isBlank() ? path : p.displayName().strip();
             registry.upsert(new SourceRegistry.Entry(SourceKind.PROJECT, path, displayName, cfg));
         }

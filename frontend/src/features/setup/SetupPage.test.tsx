@@ -66,6 +66,7 @@ describe('SetupPage and Setup Steps', () => {
         JSON.stringify({
           required: true,
           adminExists: true,
+          adminAuthenticated: true,
           missing: ['GITLAB_PAT'],
           vaultChosen: false,
           sources: { GITLAB_URL: 'ENV' },
@@ -78,6 +79,115 @@ describe('SetupPage and Setup Steps', () => {
 
     expect(await screen.findByLabelText('GitLab-Adresse')).toBeDisabled()
     expect(screen.getByText('aus der Umgebung')).toBeInTheDocument()
+  })
+
+  it('asks for setup code on reload when admin exists without active session and sends X-Setup-Code after confirm', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      if (url.includes('/api/setup/gitlab')) {
+        expect(new Headers(init?.headers).get('X-Setup-Code')).toBe('ABCD-1234')
+        return new Response(
+          JSON.stringify({ username: 'bot-user', expiresAt: '2099-12-31', scopes: ['read_api', 'read_repository'] }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      }
+      return new Response(
+        JSON.stringify({
+          required: true,
+          adminExists: true,
+          adminAuthenticated: false,
+          missing: ['GITLAB_PAT'],
+          vaultChosen: false,
+          sources: {},
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      )
+    })
+
+    renderWithQuery(<SetupPage />, ['/einrichtung'])
+
+    const continueButton = await screen.findByRole('button', { name: 'Weiter' })
+    expect(continueButton).toBeDisabled()
+    expect(screen.getByText('Bitte zuerst den Einrichtungscode oben übernehmen.')).toBeInTheDocument()
+
+    const codeInput = screen.getByLabelText('Einrichtungscode')
+    await userEvent.type(codeInput, 'ABCD-1234')
+    await userEvent.type(screen.getByLabelText('Personal Access Token (PAT)'), 'glpat-test-token')
+    expect(continueButton).toBeDisabled()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Code übernehmen' }))
+    expect(continueButton).toBeEnabled()
+
+    await userEvent.click(continueButton)
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledWith('/api/setup/gitlab', expect.anything())
+    })
+  })
+
+  it('does not fetch GitLab projects on step 3 until setup code is confirmed', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      if (url.includes('/api/setup/gitlab/projects')) {
+        expect(new Headers(init?.headers).get('X-Setup-Code')).toBe('EFGH-5678')
+        return new Response(
+          JSON.stringify({
+            items: [{ id: 1, pathWithNamespace: 'firma/wissen', name: 'Wissen', defaultBranch: 'main', branches: ['main'], suggestedLiveBranch: null }],
+            hasMore: false,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      }
+      return new Response(
+        JSON.stringify({
+          required: true,
+          adminExists: true,
+          adminAuthenticated: false,
+          missing: [],
+          vaultChosen: false,
+          sources: {},
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      )
+    })
+
+    renderWithQuery(<SetupPage />, ['/einrichtung'])
+
+    expect(await screen.findByRole('heading', { name: 'Quellen auswählen' })).toBeInTheDocument()
+    expect(screen.getByText('Bitte zuerst den Einrichtungscode oben übernehmen.')).toBeInTheDocument()
+    expect(fetchSpy.mock.calls.some(([u]) => String(u).includes('/api/setup/gitlab/projects'))).toBe(false)
+
+    await userEvent.type(screen.getByLabelText('Einrichtungscode'), 'EFGH-5678')
+    await userEvent.click(screen.getByRole('button', { name: 'Code übernehmen' }))
+
+    expect(await screen.findByLabelText('Wissensbasis firma/wissen')).toBeInTheDocument()
+  })
+
+  it('offers retry button when loading setup status fails once', async () => {
+    let calls = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      calls += 1
+      if (calls === 1) {
+        return new Response('Service Unavailable', { status: 503 })
+      }
+      return new Response(
+        JSON.stringify({
+          required: true,
+          adminExists: false,
+          adminAuthenticated: false,
+          missing: ['GITLAB_PAT'],
+          vaultChosen: false,
+          sources: {},
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      )
+    })
+
+    renderWithQuery(<SetupPage />, ['/einrichtung'])
+
+    expect(await screen.findByText('Der Einrichtungsstatus konnte nicht geladen werden.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+
+    expect(await screen.findByRole('heading', { name: 'Ersten Administrator anlegen' })).toBeInTheDocument()
   })
 
   it('requires exactly one knowledge base', async () => {
@@ -137,5 +247,54 @@ describe('SetupPage and Setup Steps', () => {
     })
     expect(patInput).toHaveValue('')
     expect(container.innerHTML).not.toContain('glpat-super-secret-value')
+  })
+
+  it('sends parsed codePaths for selected code projects', async () => {
+    const requests: Array<{ url: string; method?: string; body?: string }> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      requests.push({ url, method: init?.method, body: typeof init?.body === 'string' ? init.body : undefined })
+      if (url.includes('/api/setup/gitlab/projects')) {
+        return new Response(
+          JSON.stringify({
+            items: [
+              { id: 1, pathWithNamespace: 'firma/wissen', name: 'Wissen', defaultBranch: 'main', branches: ['main'], suggestedLiveBranch: null },
+              { id: 2, pathWithNamespace: 'firma/shop', name: 'Shop', defaultBranch: 'main', branches: ['main', 'prod'], suggestedLiveBranch: 'prod' },
+            ],
+            hasMore: false,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      }
+      if (url.includes('/api/setup/sources') && init?.method === 'PUT') {
+        return new Response(null, { status: 204 })
+      }
+      return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } })
+    })
+
+    const onCompleted = vi.fn()
+    renderWithQuery(<SourcesStep onCompleted={onCompleted} />)
+
+    await userEvent.click(await screen.findByLabelText('Wissensbasis firma/wissen'))
+    await userEvent.click(screen.getByLabelText('Code-Projekt firma/shop'))
+    await userEvent.click(screen.getByText('Erweitert'))
+    await userEvent.type(screen.getByLabelText('Code-Pfade firma/shop'), 'src/**, lib/**')
+    await userEvent.click(screen.getByRole('button', { name: 'Weiter' }))
+
+    await waitFor(() => {
+      expect(onCompleted).toHaveBeenCalled()
+    })
+    const put = requests.find((r) => r.url.includes('/api/setup/sources') && r.method === 'PUT')
+    expect(put?.body).toBeDefined()
+    const payload = JSON.parse(put?.body ?? '{}')
+    expect(payload.projects).toEqual([
+      {
+        path: 'firma/shop',
+        displayName: 'Shop',
+        developBranch: 'main',
+        liveBranch: 'prod',
+        codePaths: ['src/**', 'lib/**'],
+      },
+    ])
   })
 })

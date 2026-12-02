@@ -11,6 +11,10 @@ import dev.openbrain.ingestion.application.port.GitRepositoryReader;
 import dev.openbrain.platform.GitProcess;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -175,6 +179,70 @@ public class GitCliReader implements GitRepositoryReader {
         return Integer.parseInt(out.strip());
     }
 
+    @Override
+    public List<String> listPaths(ProjectSource source, CommitSha commit) {
+        String listing = git.run(
+                repoDir(source), Optional.empty(), List.of("ls-tree", "-r", "-z", "--name-only", commit.value()), Map.of());
+        return Stream.of(listing.split("\0")).filter(p -> !p.isEmpty()).toList();
+    }
+
+    @Override
+    public Optional<String> readTextFile(ProjectSource source, CommitSha commit, String path) {
+        if (path.isBlank() || path.startsWith("-")) {
+            return Optional.empty();
+        }
+        Path dir = repoDir(source);
+        if (!listPaths(source, commit).contains(path)) {
+            return Optional.empty();
+        }
+        byte[] bytes = git.runBytes(dir, tokenSupplier.get(), List.of("show", commit.value() + ":" + path), Map.of());
+        int prefix = Math.min(bytes.length, 8192);
+        for (int i = 0; i < prefix; i++) {
+            if (bytes[i] == 0) {
+                return Optional.empty();
+            }
+        }
+        try {
+            String text = StandardCharsets.UTF_8
+                    .newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(bytes))
+                    .toString();
+            return Optional.of(text);
+        } catch (CharacterCodingException binary) {
+            return Optional.empty();
+        }
+    }
+
+    @Override
+    public List<String> commitSubjectsBetween(
+            ProjectSource source, CommitSha base, CommitSha head, List<String> pathSpecs, int limit) {
+        if (base.equals(head) || limit <= 0) {
+            return List.of();
+        }
+        List<String> args = new ArrayList<>();
+        args.add("log");
+        args.add("--format=%h %s");
+        args.add("-n");
+        args.add(Integer.toString(limit));
+        args.add(base.value() + ".." + head.value());
+        List<String> cleanSpecs = pathSpecs.stream().filter(s -> s != null && !s.isBlank()).toList();
+        if (!cleanSpecs.isEmpty()) {
+            args.add("--");
+            for (String spec : cleanSpecs) {
+                String clean = spec.startsWith("/") ? spec.substring(1) : spec;
+                args.add(":(glob)" + clean);
+            }
+        }
+        try {
+            String out = git.run(repoDir(source), Optional.empty(), args, Map.of());
+            return out.lines().filter(line -> !line.isBlank()).toList();
+        } catch (GitProcess.GitRejectedException missingHistory) {
+            return List.of();
+        }
+    }
+
     private String[] lastCommitOf(Path dir, String commit, String path) {
         String out = git.run(
                 dir,
@@ -205,9 +273,20 @@ public class GitCliReader implements GitRepositoryReader {
             throw new UncheckedIOException(e);
         }
         List<String> setArgs = new ArrayList<>(List.of("sparse-checkout", "set", "--no-cone"));
-        docPatterns(source).stream().map(p -> p.startsWith("/") ? p : "/" + p).forEach(setArgs::add);
+        sparsePatterns(source).stream().map(p -> p.startsWith("/") ? p : "/" + p).forEach(setArgs::add);
         git.run(dir, Optional.empty(), setArgs, Map.of());
         return dir;
+    }
+
+    /** Sparse patterns include docs plus explicitly enabled code paths for docgen (if any). */
+    private static List<String> sparsePatterns(ProjectSource source) {
+        LinkedHashSet<String> patterns = new LinkedHashSet<>(docPatterns(source));
+        for (String codePath : source.codePaths()) {
+            if (codePath != null && !codePath.isBlank()) {
+                patterns.add(codePath.strip());
+            }
+        }
+        return List.copyOf(patterns);
     }
 
     /** Readme, changelog, wiki pages and the docs patterns of the configuration. */
