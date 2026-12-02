@@ -109,16 +109,58 @@ class AgentIT extends PostgresTestBase {
         assertThat(agents.startDueCronAgents(nine)).isZero();
     }
 
-    @Test void invalidCronAndWebhookAreRefused() {
+    @Test void invalidCronAndTriggerAreRefused() {
         assertThatThrownBy(() -> agents.create(owner, "X", null, "CRON", "kein cron",
                 List.of(new AgentStep("ASK", "Frage", "FRAGE", List.of())), null))
                 .isInstanceOf(AgentRules.InvalidAgent.class);
-        assertThatThrownBy(() -> agents.create(owner, "X", null, "WEBHOOK", null,
+        assertThatThrownBy(() -> agents.create(owner, "X", null, "UNKNOWN", null,
                 List.of(new AgentStep("ASK", "Frage", "FRAGE", List.of())), null))
                 .isInstanceOf(AgentRules.InvalidAgent.class);
         long ok = agents.create(owner, "Werktags", null, "CRON", "0 8 * * 1-5",
                 List.of(new AgentStep("ASK", "Frage", "FRAGE", List.of())), null);
         assertThat(ok).isPositive();
+    }
+
+    @Test void webhookAgentVerifiesSignatureMasksSecretsRotatesAndRateLimits() {
+        var created = agents.createAgent(owner, "Webhook-Test", "Auslöser", "WEBHOOK", null,
+                List.of(new AgentStep("ASK", "Prüfe Event", "FRAGE", List.of())), 10);
+        String token = java.util.Objects.requireNonNull(created.webhookToken());
+        String secret = java.util.Objects.requireNonNull(created.webhookSecret());
+
+        var view = agents.get(created.id(), owner).orElseThrow();
+        assertThat(view.trigger()).isEqualTo("WEBHOOK");
+        assertThat(view.webhookToken()).isEqualTo(token);
+        assertThat(view.hasWebhookSecret()).isTrue();
+
+        assertThat(agents.triggerWebhook(token, "{\"event\":\"push\"}", "sha256=deadbeef"))
+                .isEqualTo(new dev.openbrain.agent.application.AgentService.WebhookOutcome.Rejected(
+                        401, "AGENT_WEBHOOK_UNAUTHORIZED", "Webhook-Signatur oder Token ist ungültig."));
+
+        String body = "{\"token\":\"glpat-abcdefghijklmnopqrstuvwx\"}";
+        String sig = AgentRules.signWebhookPayload(secret, body);
+        var accepted = agents.triggerWebhook(token, body, sig);
+        assertThat(accepted).isInstanceOf(dev.openbrain.agent.application.AgentService.WebhookOutcome.Accepted.class);
+
+        var runs = agents.executions(created.id(), owner).orElseThrow();
+        assertThat(runs).hasSize(1);
+        assertThat(runs.getFirst().trigger()).isEqualTo("WEBHOOK");
+        assertThat(runs.getFirst().input()).contains("[REDACTED]").doesNotContain("glpat-");
+
+        var rotated = agents.rotateWebhookSecret(created.id(), owner).orElseThrow();
+        assertThat(rotated.webhookToken()).isEqualTo(token);
+        assertThat(rotated.webhookSecret()).isNotEqualTo(secret);
+        assertThat(agents.triggerWebhook(token, body, sig))
+                .isInstanceOf(dev.openbrain.agent.application.AgentService.WebhookOutcome.Rejected.class);
+
+        for (int i = 0; i < 9; i++) {
+            String newSig = AgentRules.signWebhookPayload(rotated.webhookSecret(), "{\"n\":" + i + "}");
+            assertThat(agents.triggerWebhook(token, "{\"n\":" + i + "}", newSig))
+                    .isInstanceOf(dev.openbrain.agent.application.AgentService.WebhookOutcome.Accepted.class);
+        }
+        String limitSig = AgentRules.signWebhookPayload(rotated.webhookSecret(), "{\"n\":11}");
+        assertThat(agents.triggerWebhook(token, "{\"n\":11}", limitSig))
+                .isEqualTo(new dev.openbrain.agent.application.AgentService.WebhookOutcome.Rejected(
+                        429, "AGENT_WEBHOOK_RATE_LIMITED", "Zu viele Webhook-Aufrufe in kurzer Zeit."));
     }
 
     private UserId user(String email) {

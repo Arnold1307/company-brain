@@ -1,8 +1,15 @@
 package dev.openbrain.agent.domain;
 
+import java.nio.charset.StandardCharsets;
+import java.security.InvalidKeyException;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -17,8 +24,8 @@ public final class AgentRules {
     public static final int MAX_SOURCES_PER_STEP = 50;
     public static final int MAX_RUNTIME_MIN = 1440;
     public static final int DEFAULT_RUNTIME_MIN = 30;
-    /** Webhook triggers need a secret per agent and are added with the webhook endpoint, so they are refused for now. */
-    public static final Set<String> TRIGGERS = Set.of("MANUAL", "CRON");
+    public static final int MAX_WEBHOOK_INPUT = 4000;
+    public static final Set<String> TRIGGERS = Set.of("MANUAL", "CRON", "WEBHOOK");
     public static final Set<String> STEP_TYPES = Set.of("ASK");
     public static final Set<String> MODES = Set.of("FRAGE", "FEHLER", "IDEEN");
 
@@ -36,7 +43,6 @@ public final class AgentRules {
 
     public static String trigger(@Nullable String raw) {
         String value = raw == null || raw.isBlank() ? "MANUAL" : raw.strip().toUpperCase(Locale.ROOT);
-        if (value.equals("WEBHOOK")) throw new InvalidAgent("Webhook-Auslöser sind noch nicht verfügbar.");
         if (!TRIGGERS.contains(value)) throw new InvalidAgent("Unbekannter Auslöser.");
         return value;
     }
@@ -61,6 +67,48 @@ public final class AgentRules {
             throw new InvalidAgent("Die Laufzeit muss zwischen 1 und " + MAX_RUNTIME_MIN + " Minuten liegen.");
         }
         return value;
+    }
+
+    /** Computes the {@code sha256=<hex>} signature header for a webhook payload. */
+    public static String signWebhookPayload(String secret, String rawBody) {
+        if (secret == null || secret.isEmpty()) {
+            throw new IllegalArgumentException("Webhook-Secret fehlt.");
+        }
+        String body = rawBody == null ? "" : rawBody;
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            byte[] digest = mac.doFinal(body.getBytes(StandardCharsets.UTF_8));
+            return "sha256=" + HexFormat.of().formatHex(digest);
+        } catch (NoSuchAlgorithmException | InvalidKeyException e) {
+            throw new IllegalStateException("HMAC-SHA256 nicht verfügbar.", e);
+        }
+    }
+
+    /** Verifies {@code X-Agent-Signature-256: sha256=<hex>} in constant time. */
+    public static boolean verifyWebhookSignature(
+            @Nullable String secret, @Nullable String rawBody, @Nullable String signatureHeader) {
+        if (secret == null || secret.isEmpty() || signatureHeader == null) {
+            return false;
+        }
+        String trimmed = signatureHeader.strip();
+        if (!trimmed.toLowerCase(Locale.ROOT).startsWith("sha256=")) {
+            return false;
+        }
+        String expected = signWebhookPayload(secret, rawBody == null ? "" : rawBody);
+        String actual = "sha256=" + trimmed.substring("sha256=".length()).toLowerCase(Locale.ROOT);
+        return MessageDigest.isEqual(
+                expected.getBytes(StandardCharsets.US_ASCII),
+                actual.getBytes(StandardCharsets.US_ASCII));
+    }
+
+    /** Trims and bounds a raw webhook body so a step prompt cannot be flooded. */
+    public static @Nullable String sanitizeWebhookInput(@Nullable String rawBody) {
+        if (rawBody == null || rawBody.isBlank()) {
+            return null;
+        }
+        String stripped = rawBody.strip();
+        return stripped.length() <= MAX_WEBHOOK_INPUT ? stripped : stripped.substring(0, MAX_WEBHOOK_INPUT);
     }
 
     private static AgentStep step(AgentStep step) {

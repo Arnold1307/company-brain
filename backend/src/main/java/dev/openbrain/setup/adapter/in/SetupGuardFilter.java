@@ -53,7 +53,7 @@ public class SetupGuardFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         String path = path(request);
-        if (path.equals("/hooks/gitlab") && setupState.required()) {
+        if ((path.equals("/hooks/gitlab") || path.startsWith("/hooks/agents/")) && setupState.required()) {
             response.setStatus(HttpStatus.SERVICE_UNAVAILABLE.value());
             return;
         }

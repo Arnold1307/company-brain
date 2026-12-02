@@ -33,15 +33,20 @@ public class ChatContext {
         });
     }
 
-    /** Text of a text-like upload. PDFs are not extracted yet and yield nothing. */
+    /** Extracted text of a text or PDF upload owned by the viewer. */
     public Optional<String> uploadText(long uploadId, UserId owner) {
         return uploads.get(uploadId, owner)
-                .filter(stored -> !stored.contentType().equals("application/pdf"))
-                .flatMap(ChatContext::decodeOrEmpty)
+                .flatMap(ChatContext::extractOrEmpty)
                 .map(text -> "Datei: " + text);
     }
 
-    private static Optional<String> decodeOrEmpty(StoredUpload stored) {
+    private static Optional<String> extractOrEmpty(StoredUpload stored) {
+        if (stored.textContent() != null && !stored.textContent().isBlank()) {
+            return Optional.of(stored.filename() + "\n" + stored.textContent());
+        }
+        if ("application/pdf".equals(stored.contentType())) {
+            return Optional.empty();
+        }
         try {
             return Optional.of(stored.filename() + "\n" + UploadRules.utf8Text(stored.content()));
         } catch (UploadRules.InvalidUpload notText) {

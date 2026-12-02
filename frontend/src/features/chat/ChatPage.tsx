@@ -21,6 +21,7 @@ export type UploadSummary = {
   filename: string
   contentType: string
   sizeBytes: number
+  chunkCount?: number
   createdAt: string
 }
 
