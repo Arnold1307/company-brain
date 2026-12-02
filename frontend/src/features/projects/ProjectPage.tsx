@@ -23,7 +23,7 @@ export default function ProjectPage() {
   if (sources.isError || !source) return <section><h1>Projekt nicht gefunden</h1><Link to="/projects">Zur Projektübersicht</Link></section>
   return <section className="project-page">
     <p className="eyebrow"><Link to="/projects">PROJEKTE</Link> / DOKUMENTATION</p><h1>{source.name}</h1>
-    <nav className="project-tabs" aria-label="Projektbereiche"><button type="button" aria-pressed={activeTab === 'docs'} onClick={() => setSearchParams({ tab: 'docs' })}>Dokumentation</button><button type="button" aria-pressed={activeTab === 'go-live'} onClick={() => setSearchParams({ tab: 'go-live' })}>Go-live</button><Link to="/changes">Changelog</Link><Link to="/findings">Befunde</Link></nav>
+    <nav className="project-tabs" aria-label="Projektbereiche"><button type="button" aria-pressed={activeTab === 'docs'} onClick={() => setSearchParams({ tab: 'docs' })}>Dokumentation</button><button type="button" aria-pressed={activeTab === 'go-live'} onClick={() => setSearchParams({ tab: 'go-live' })}>Go-live</button><Link to="/changes">Changelog</Link><Link to="/findings">Befunde</Link><Link to={`/doku?source=${source.id}`}>Doku erzeugen</Link></nav>
     {activeTab === 'go-live' ? <GoLiveTab /> : <>
     <div className="ref-switch" role="group" aria-label="Code-Stand"><button type="button" aria-pressed={ref === 'live'} onClick={() => setRef('live')}>Live</button><button type="button" aria-pressed={ref === 'develop'} onClick={() => setRef('develop')}>Entwicklungsstand</button></div>
     {document.isPending && <p role="status">Dokumentation wird geladen …</p>}

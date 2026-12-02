@@ -21,8 +21,9 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Blocks {@code /api/**} (except {@code /api/setup/**}) with 503 {@code SETUP_REQUIRED} and {@code /hooks/gitlab} with
- * 503 empty body while initial setup is incomplete. Runs before Spring Security so unauthenticated API requests also
- * receive {@code SETUP_REQUIRED} and redirect to {@code /einrichtung}.
+ * 503 empty body while initial setup is incomplete. Service calls to {@code /api/local/pages} and
+ * {@code /api/reviews/merge-request} stay open and authenticate with {@code X-Company-Brain-Token}.
+ * Runs before Spring Security so unauthenticated API requests also receive {@code SETUP_REQUIRED}.
  */
 public class SetupGuardFilter extends OncePerRequestFilter {
 
@@ -68,6 +69,9 @@ public class SetupGuardFilter extends OncePerRequestFilter {
             return false;
         }
         if (path.equals("/api/local/pages") || path.startsWith("/api/local/pages/")) {
+            return false;
+        }
+        if (path.equals("/api/reviews/merge-request")) {
             return false;
         }
         return !path.equals("/api/setup") && !path.startsWith("/api/setup/");

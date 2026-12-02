@@ -96,6 +96,27 @@ class GitCliReaderIT {
     }
 
     @Test
+    void readsCodePathsOnlyWhenExplicitlyEnabled() throws Exception {
+        repo.commit("README.md", "a").commit("src/Secret.java", "class Secret {}");
+        ProjectSource withCode = new ProjectSource(
+                cfg.ref(),
+                cfg.displayName(),
+                cfg.developBranch(),
+                cfg.liveBranch(),
+                cfg.changelog(),
+                cfg.readme(),
+                cfg.docs(),
+                cfg.vaultPaths(),
+                cfg.driftIgnorePaths(),
+                cfg.owners(),
+                List.of("src/**"));
+
+        CommitSha head = reader.fetch(withCode, "develop").orElseThrow();
+        assertThat(paths(reader.readDocs(withCode, head))).containsExactly("README.md");
+        assertThat(reader.readTextFile(withCode, head, "src/Secret.java")).contains("class Secret {}");
+    }
+
+    @Test
     void missingBranchReturnsEmpty() throws Exception {
         repo.commit("README.md", "a");
         assertThat(reader.fetch(cfg, "prod")).isEmpty();

@@ -1,6 +1,7 @@
 package dev.openbrain.setup;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -68,11 +69,21 @@ class SetupAdminIT extends PostgresTestBase {
                 .andExpect(jsonPath("$.role").value("ADMIN"))
                 .andReturn();
 
-        assertThat(res.getResponse().getCookie("SESSION")).isNotNull();
+        var sessionCookie = java.util.Objects.requireNonNull(res.getResponse().getCookie("SESSION"));
         assertThat(jdbc.queryForObject(
                         "select count(*) from app_user where email='admin@firma.de' and role='ADMIN' and status='ACTIVE'",
                         Integer.class))
                 .isEqualTo(1);
+
+        mvc.perform(get("/api/setup"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.adminExists").value(true))
+                .andExpect(jsonPath("$.adminAuthenticated").value(false));
+
+        mvc.perform(get("/api/setup").cookie(sessionCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.adminExists").value(true))
+                .andExpect(jsonPath("$.adminAuthenticated").value(true));
 
         mvc.perform(post("/api/setup/admin")
                         .header("X-Setup-Code", setupCode.current())

@@ -1,6 +1,6 @@
 import type { paths } from './schema'
 
-export type ApiProblem = { code?: string; detail?: string; status?: number }
+export type ApiProblem = { code?: string; detail?: string; status?: number; conflicts?: string[] }
 export type Session = {
   id: number
   name: string
@@ -46,6 +46,7 @@ export type DocumentView = {
 export type SetupStatus = {
   required: boolean
   adminExists: boolean
+  adminAuthenticated?: boolean
   missing: string[]
   vaultChosen: boolean
   sources: Record<string, 'ENV' | 'DB' | 'DEFAULT'>
@@ -75,7 +76,62 @@ export type SourcesSelection = {
     docs?: string[]
     changelog?: string
     readme?: string
+    codePaths?: string[]
   }>
+}
+
+export type DocTemplate = 'SPEC' | 'TECH_DOCS' | 'CHANGE_EXPLAINER'
+
+export type DocRunStatus = 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED'
+
+export type DocFile = {
+  path: string
+  content: string
+  contentHash: string
+  sourcePaths: string[]
+}
+
+export type DocRunSummary = {
+  id: number
+  sourceId: number
+  projectPath: string
+  template: DocTemplate
+  targetFolder: string
+  status: DocRunStatus
+  commit: string | null
+  baseRunId: number | null
+  error: string | null
+  maskedSecrets: number
+  createdBy: number
+  createdAt: string
+  finishedAt: string | null
+}
+
+export type DocRunDetail = DocRunSummary & {
+  files: DocFile[]
+}
+
+export type DocFileChange = {
+  path: string
+  kind: 'ADDED' | 'CHANGED' | 'REMOVED' | 'UNCHANGED'
+  before: string | null
+  after: string | null
+}
+
+export type DocDiff = {
+  base: number | null
+  head: number
+  baseCommit: string | null
+  headCommit: string | null
+  codeCommits: string[]
+  files: DocFileChange[]
+}
+
+export type DocPublishResponse = {
+  kind: 'VAULT' | 'ZIP'
+  branch: string | null
+  commit: string | null
+  url: string | null
 }
 
 export type AiProbeResult = {
@@ -140,4 +196,5 @@ export const apiPaths = {
   setupAi: '/api/setup/ai',
   adminSettings: '/api/admin/settings',
   adminSources: '/api/admin/sources',
+  docRuns: '/api/doc-runs',
 } as const

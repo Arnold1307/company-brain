@@ -2,12 +2,14 @@
 
 Zeigt, wo die fachliche Doku und der Code eines Projekts auseinanderlaufen. Open Brain liest ein fachliches **Vault** (GitLab-Projekt mit Notizen, Branch `main`) und die zugehörigen **Code-Projekte** (Changelog, README, Doku auf `developBranch` und `liveBranch`) und meldet **Befunde**: Widersprüche oder Lücken, jeweils mit wörtlichen Zitaten als Beleg. Änderungen am Vault werden nur als **Vorschlag** über Branch und Merge Request eingebracht und von einer Person freigegeben.
 
-Rolle im SDLC-Workspace (ADR-003, konsolidiert): Einheitliche Wissens-Plattform für Code-Wiki (`wiki`), Abweichungsprüfung (`drift`), Wissens-Chat mit Context-Ring, Kontext-Zirkeln, Ad-hoc-Uploads und Agenten. `POST /mcp` ist der lesende JSON-RPC-Server (`brain_search`, `brain_resolve_wiki_ref`, `brain_read_document`, `brain_list_projects`) unter `AccessScope`. Noch nicht umgesetzt: Doku-Erzeugung aus Code (`docgen`). Gesamtbild: [`sdlc-plattform/PROJEKTUEBERSICHT.md`](../sdlc-plattform/PROJEKTUEBERSICHT.md).
+Rolle im SDLC-Workspace (ADR-003, konsolidiert): Einheitliche Wissens-Plattform für Code-Wiki (`wiki`), Abweichungsprüfung (`drift`), Merge-Request-Prüfung (`review`), Code-zu-Doku-Erzeugung (`docgen`), Wissens-Chat mit Context-Ring, Kontext-Zirkeln, Ad-hoc-Uploads und Agenten. `POST /mcp` ist der lesende JSON-RPC-Server (`brain_search`, `brain_resolve_wiki_ref`, `brain_read_document`, `brain_list_projects`) unter `AccessScope`. Gesamtbild: [`sdlc-plattform/PROJEKTUEBERSICHT.md`](../sdlc-plattform/PROJEKTUEBERSICHT.md).
 
 ## Funktionen
 
-- **Katalog der Quellen:** Vault und Projekte mit ihren Refs (`main`, `develop`, `live`) und Commit-Ständen; der letzte gute Stand bleibt aktiv, wenn ein Sync fehlschlägt.
+- **Katalog der Quellen:** Vault und Projekte mit ihren Refs (`main`, `develop`, `live`), Commit-Ständen und optionalen `codePaths` für `docgen`; der letzte gute Stand bleibt aktiv, wenn ein Sync fehlschlägt.
 - **Drift-Prüfung:** Befunde nur mit prüfbarem Zitat; Befunde ohne Beleg werden verworfen.
+- **Merge-Request-Prüfung (`review`):** `POST /api/reviews/merge-request` mit `X-Company-Brain-Token` (`COMPANY_BRAIN_SERVICE_TOKEN`). Der Endpunkt bleibt während der Einrichtung erreichbar. Open Brain sucht Spezifikationen und Fachnotizen und lässt die KI nur Widersprüche melden, deren Zitat in einer gefundenen Notiz steht. `ok: true` nur, wenn Wissen gefunden wurde und kein belegtes Konfliktzitat vorliegt. Sonst `ok: false` mit `reasons` (`SPEC_CONFLICT`, `NO_MATCHING_KNOWLEDGE`, `SETUP_REQUIRED`, `AI_UNAVAILABLE`, `UNVERIFIED`, `SECRET`). Fehlendes oder falsches Token ist 401 `UNAUTHENTICATED`, ein fehlender oder zu großer Diff (über 200000 Zeichen) ist 400 `DIFF_REQUIRED` bzw. `DIFF_TOO_LARGE`, jeweils mit `ok: false`. Die Pipeline (`Arnold1307/Pruefstand`, Modul `pruefstand.brain_review`) verdrahtet den Endpunkt opt-in über `COMPANY_BRAIN_URL` und `COMPANY_BRAIN_TOKEN`.
+- **Doku aus Code (`docgen`):** Erzeugt über `/doku` bzw. `POST /api/doc-runs` (`SPEC`, `TECH_DOCS`, `CHANGE_EXPLAINER`) Dokumentationssätze aus konfigurierten Code-Pfaden, maskiert Secrets vor dem Modellaufruf, vergleicht Läufe im zweispaltigen Diff (`/api/doc-runs/{id}/diff`), exportiert ZIPs (`/export.zip`) und schlägt Änderungen ins Vault vor, ohne manuell gepflegte Notizen ohne `generated: true` zu überschreiben (`409 DOCGEN_CONFLICT`).
 - **Live-Status:** Ob ein Eintrag schon im `liveBranch` angekommen ist („noch nicht live“ bzw. „live seit“), verglichen über den Dateiinhalt.
 - **Go-live-Warnung:** Warnt vor Änderungen, die live gehen; entscheidet nicht.
 - **Vorschläge:** Änderungen am Vault über Branch und MR mit menschlicher Freigabe.
@@ -21,9 +23,9 @@ Begriffe und ihre Namen im Code: [`CONTEXT.md`](CONTEXT.md). Design und Pläne: 
 
 | Teil | Technik |
 |---|---|
-| Backend | Java 25, Spring Boot 4.1.2 (Spring Modulith 2.1.2), Module `catalog`, `ingestion`, `drift`, `changes`, `proposals`, `knowledge`, `assistant`, `identity`, `platform`, `settings`, `setup`, `context`, `agent`, `mcpclient`, `mcp`, `wiki`, `demo` |
-| Frontend | React 19, TypeScript, Vite (Ansichten: Heute, Befunde, Go-live, Vorschläge, Wissens-Chat mit Context-Ring, Kontext-Zirkel & Uploads, Agenten & MCP, Code-Wiki, Vault, Projekte, Konten) |
-| Datenbank | PostgreSQL 17 mit `pgvector` (Compose-Dienst `db`, Flyway V1–V20) |
+| Backend | Java 25, Spring Boot 4.1.2 (Spring Modulith 2.1.2), Module `catalog`, `ingestion`, `drift`, `changes`, `proposals`, `knowledge`, `assistant`, `identity`, `platform`, `settings`, `setup`, `context`, `agent`, `mcpclient`, `mcp`, `wiki`, `review`, `docgen`, `demo` |
+| Frontend | React 19, TypeScript, Vite (Ansichten: Heute, Befunde, Go-live, Vorschläge, Doku aus Code, Wissens-Chat mit Context-Ring, Kontext-Zirkel & Uploads, Agenten & MCP, Code-Wiki, Vault, Projekte, Konten) |
+| Datenbank | PostgreSQL 17 mit `pgvector` (Compose-Dienst `db`, Flyway V1–V21) |
 
 ## Start
 
@@ -32,6 +34,19 @@ docker compose up -d --build
 ```
 
 Danach `http://localhost:8080` im Browser öffnen und den Einrichtungscode aus `docker compose logs app` eingeben. Optional können alle Einstellungen vorab über Umgebungsvariablen (siehe [`.env.example`](.env.example)) gesetzt werden.
+
+Ist Host-Port 5432 belegt, die Datenbank nur auf dem Host umbiegen und `docker-compose.yml` unverändert lassen:
+
+```yaml
+services:
+  db:
+    ports: !override
+      - "127.0.0.1:5433:5432"
+```
+
+Start dann mit `docker compose -f docker-compose.yml -f compose.db-port.yml up -d --build`. Im Container bleibt die Adresse `db:5432`.
+
+Dieses Compose exportiert keine Traces und keine Metriken (`OTEL_TRACES_EXPORT_ENABLED` und `OTEL_METRICS_EXPORT_ENABLED` sind `false`). Im Container ist `localhost:4318` kein Collector. Traces nur einschalten, wenn die URL erreichbar ist, zum Beispiel `OTEL_TRACES_EXPORT_ENABLED=true` und `OTEL_TRACES_ENDPOINT=http://otel-collector:4318/v1/traces`. `OTEL_EXPORTER_OTLP_ENDPOINT` hier nicht auf eine Trace-URL setzen: Micrometer hängt daran `/v1/metrics` an. Der Golden Path setzt den Trace-Export für company-brain selbst. Prometheus bleibt unter `/actuator/prometheus` (Rolle ADMIN).
 
 Backend allein (aus `backend/`): `./mvnw verify`. Frontend allein (aus `frontend/`): `npm run check`. Java 25 ist Voraussetzung.
 
@@ -43,7 +58,6 @@ Offline-Korpus mit 40 synthetischen Fällen für die Drift-Erkennung: `./mvnw ve
 
 - Fachliche Freigabe der Spec (Status „Entwurf“).
 - Datenschutzbeschluss (WS-17 / ADR-005) vor einer Freischaltung von Eval-Exporten.
-- Doku-Erzeugung aus Code (`docgen`) als Job mit MR-Vorschlag: noch nicht umgesetzt (Plan 3 / Plan 5, Task 6).
 - `POST /mcp` (JSON-RPC 2.0, Modul `mcp`): umgesetzt. Werkzeuge `brain_search`, `brain_resolve_wiki_ref`, `brain_read_document`, `brain_list_projects`, nur lesend und nur im `AccessScope` des Aufrufers.
 - Agenten-Webhook-Auslöser: noch nicht umgesetzt.
 - Ad-hoc-Uploads in die Suche indexieren: noch nicht umgesetzt; PDFs werden nicht extrahiert.

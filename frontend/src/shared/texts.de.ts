@@ -12,4 +12,5 @@ export const texts = {
   wikiTitle: 'Code-Wiki & Referenzen',
   setupTitle: 'Open Brain einrichten',
   fromEnvironment: 'aus der Umgebung',
+  docgenTitle: 'Doku aus Code',
 } as const

@@ -64,6 +64,7 @@ export default function AppShell({ children }: Props) {
       <NavLink to="/projects" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Projekte</NavLink>
       <NavLink to="/changes" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Änderungen</NavLink>
       <NavLink to="/findings" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Befunde{openFindingCount > 0 && <span className="finding-count">{openFindingCount}</span>}</NavLink>
+      <NavLink to="/doku" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Doku</NavLink>
       <NavLink to="/proposals" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Vorschläge</NavLink>
       <NavLink to="/status" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Systemstatus</NavLink>
       <NavLink to="/profile" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Profil</NavLink>

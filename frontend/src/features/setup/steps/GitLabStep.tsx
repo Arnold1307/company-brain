@@ -5,6 +5,7 @@ import { texts } from '../../../shared/texts.de'
 type Props = {
   mode?: 'setup' | 'admin'
   setupCode?: string
+  codeRequired?: boolean
   sources?: Record<string, 'ENV' | 'DB' | 'DEFAULT'>
   initialUrl?: string
   onCompleted: () => void
@@ -13,6 +14,7 @@ type Props = {
 export default function GitLabStep({
   mode = 'setup',
   setupCode = '',
+  codeRequired = false,
   sources = {},
   initialUrl = 'https://gitlab.com',
   onCompleted,
@@ -89,12 +91,15 @@ export default function GitLabStep({
           />
           {patFromEnv && <small>{texts.fromEnvironment}</small>}
         </label>
+        {mode === 'setup' && codeRequired && (
+          <p role="status">Bitte zuerst den Einrichtungscode oben übernehmen.</p>
+        )}
         {verifiedUser && <p role="status">Verbunden als @{verifiedUser}</p>}
         {error && <p role="alert">{error}</p>}
         <button
           type="submit"
           className="button primary"
-          disabled={submitting || (!patFromEnv && !pat.trim())}
+          disabled={submitting || (mode === 'setup' && codeRequired) || (!patFromEnv && !pat.trim())}
         >
           {mode === 'admin' ? 'GitLab prüfen & speichern' : 'Weiter'}
         </button>

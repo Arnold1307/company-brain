@@ -44,7 +44,11 @@ services:
       COMPANY_MCP_EVENTS_URL: ${COMPANY_MCP_EVENTS_URL:-}
       COMPANY_MCP_SERVICE_TOKEN: ${COMPANY_MCP_SERVICE_TOKEN:-}
       COMPANY_MCP_TENANT_ID: ${COMPANY_MCP_TENANT_ID:-}
-      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://localhost:4318/v1/traces}
+      # Kein Collector in dieser Datei. localhost:4318 im Container wird abgelehnt.
+      # OTEL_EXPORTER_OTLP_ENDPOINT nicht setzen: Micrometer hängt /v1/metrics an eine Trace-URL.
+      OTEL_TRACES_EXPORT_ENABLED: ${OTEL_TRACES_EXPORT_ENABLED:-false}
+      OTEL_METRICS_EXPORT_ENABLED: ${OTEL_METRICS_EXPORT_ENABLED:-false}
+      OTEL_TRACES_ENDPOINT: ${OTEL_TRACES_ENDPOINT:-http://localhost:4318/v1/traces}
     volumes:
       - app-data:/app/data
     ports:
