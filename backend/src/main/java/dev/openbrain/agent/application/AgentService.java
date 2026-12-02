@@ -2,10 +2,13 @@ package dev.openbrain.agent.application;
 
 import dev.openbrain.agent.application.port.AgentRepository;
 import dev.openbrain.agent.application.port.AgentRepository.AgentView;
+import dev.openbrain.agent.application.port.AgentRepository.CreatedAgent;
 import dev.openbrain.agent.application.port.AgentRepository.ExecutionView;
+import dev.openbrain.agent.application.port.AgentRepository.RotatedWebhook;
 import dev.openbrain.agent.domain.AgentRules;
 import dev.openbrain.agent.domain.AgentStep;
 import dev.openbrain.identity.UserId;
+import dev.openbrain.platform.SecretScanner;
 import dev.openbrain.platform.jobs.JobQueue;
 import java.time.Clock;
 import java.time.Instant;
@@ -18,27 +21,42 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.scheduling.support.CronExpression;
 import org.springframework.stereotype.Service;
 
-/** Agents of one Konto: create, read, delete, start a run, and start the cron ones that are due. Owner-only. */
+/** Agents of one Konto: create, read, delete, rotate webhook secrets, start runs (manual, cron, signed webhook). */
 @Service
 public class AgentService {
     static final int MAX_INPUT = 4000;
+    static final int MAX_WEBHOOK_BODY_BYTES = 65_536;
+    static final int WEBHOOK_MAX_PER_MINUTE = 10;
+
+    public sealed interface WebhookOutcome permits WebhookOutcome.Accepted, WebhookOutcome.Rejected {
+        record Accepted(long executionId) implements WebhookOutcome {}
+        record Rejected(int status, String code, String message) implements WebhookOutcome {}
+    }
 
     private final AgentRepository agents;
     private final JobQueue jobs;
     private final Clock clock;
+    private final SecretScanner secrets;
 
-    public AgentService(AgentRepository agents, JobQueue jobs, Clock clock) {
+    public AgentService(AgentRepository agents, JobQueue jobs, Clock clock, SecretScanner secrets) {
         this.agents = agents;
         this.jobs = jobs;
         this.clock = clock;
+        this.secrets = secrets;
     }
 
     public long create(UserId owner, String name, @Nullable String description, @Nullable String trigger,
             @Nullable String cron, @Nullable List<AgentStep> steps, @Nullable Integer maxRuntimeMin) {
+        return createAgent(owner, name, description, trigger, cron, steps, maxRuntimeMin).id();
+    }
+
+    /** Creates an agent definition and returns its id plus one-time webhook credentials when trigger is WEBHOOK. */
+    public CreatedAgent createAgent(UserId owner, String name, @Nullable String description, @Nullable String trigger,
+            @Nullable String cron, @Nullable List<AgentStep> steps, @Nullable Integer maxRuntimeMin) {
         String checkedTrigger = AgentRules.trigger(trigger);
         String checkedCron = AgentRules.cron(checkedTrigger, cron);
         if (checkedCron != null) checkCron(checkedCron);
-        return agents.insert(owner, new AgentRepository.Definition(AgentRules.requireName(name),
+        return agents.insertWithWebhook(owner, new AgentRepository.Definition(AgentRules.requireName(name),
                 AgentRules.optionalDescription(description), checkedTrigger, checkedCron, AgentRules.steps(steps),
                 AgentRules.runtimeMinutes(maxRuntimeMin)));
     }
@@ -48,6 +66,10 @@ public class AgentService {
     public Optional<AgentView> get(long id, UserId owner) { return agents.find(id, owner); }
 
     public boolean delete(long id, UserId owner) { return agents.delete(id, owner); }
+
+    public Optional<RotatedWebhook> rotateWebhookSecret(long id, UserId owner) {
+        return agents.rotateWebhookSecret(id, owner);
+    }
 
     public Optional<List<ExecutionView>> executions(long agentId, UserId owner) {
         return agents.executions(agentId, owner);
@@ -59,6 +81,28 @@ public class AgentService {
         String checkedInput = input == null || input.isBlank() ? null : input.strip();
         if (checkedInput != null && checkedInput.length() > MAX_INPUT) throw new AgentRules.InvalidAgent("Eingabe ist zu lang.");
         return Optional.of(enqueueRun(agentId, trigger, checkedInput));
+    }
+
+    /** Verifies HMAC signature and rate limit for a webhook trigger and enqueues an agent execution. */
+    public WebhookOutcome triggerWebhook(String webhookToken, @Nullable String rawBody, @Nullable String signatureHeader) {
+        String body = rawBody == null ? "" : rawBody;
+        if (body.length() > MAX_WEBHOOK_BODY_BYTES) {
+            return new WebhookOutcome.Rejected(400, "AGENT_WEBHOOK_PAYLOAD_TOO_LARGE",
+                    "Webhook-Payload ist zu groß.");
+        }
+        var target = agents.findEnabledWebhookTarget(webhookToken);
+        if (target.isEmpty() || !AgentRules.verifyWebhookSignature(target.get().plainSecret(), body, signatureHeader)) {
+            return new WebhookOutcome.Rejected(401, "AGENT_WEBHOOK_UNAUTHORIZED",
+                    "Webhook-Signatur oder Token ist ungültig.");
+        }
+        Instant windowStart = clock.instant().minus(60, ChronoUnit.SECONDS);
+        if (agents.countRecentExecutions(target.get().agentId(), "WEBHOOK", windowStart) >= WEBHOOK_MAX_PER_MINUTE) {
+            return new WebhookOutcome.Rejected(429, "AGENT_WEBHOOK_RATE_LIMITED",
+                    "Zu viele Webhook-Aufrufe in kurzer Zeit.");
+        }
+        String sanitized = AgentRules.sanitizeWebhookInput(secrets.mask(body));
+        long executionId = enqueueRun(target.get().agentId(), "WEBHOOK", sanitized);
+        return new WebhookOutcome.Accepted(executionId);
     }
 
     /**

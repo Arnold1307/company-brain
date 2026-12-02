@@ -2,6 +2,7 @@ package dev.openbrain.context.adapter.in;
 
 import dev.openbrain.context.application.UploadService;
 import dev.openbrain.context.application.port.UploadRepository.StoredUpload;
+import dev.openbrain.context.application.port.UploadRepository.UploadSearchHit;
 import dev.openbrain.context.application.port.UploadRepository.UploadSummary;
 import dev.openbrain.context.domain.UploadRules.InvalidUpload;
 import dev.openbrain.identity.CurrentUser;
@@ -32,6 +33,12 @@ class UploadController {
 
     @GetMapping
     List<UploadSummary> list(CurrentUser user) { return uploads.listOwn(user.id()); }
+
+    @GetMapping("/search")
+    List<UploadSearchHit> search(
+            CurrentUser user, @RequestParam(name = "q", defaultValue = "") String query) {
+        return uploads.search(user.id(), query);
+    }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     ResponseEntity<?> upload(@RequestParam("file") MultipartFile file, CurrentUser user) throws IOException {

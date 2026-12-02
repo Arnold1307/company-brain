@@ -8,10 +8,23 @@ type AgentJson = {
   name: string
   description: string | null
   enabled: boolean
-  trigger: string
+  trigger: 'MANUAL' | 'CRON' | 'WEBHOOK'
   cronExpression: string | null
   steps: Array<{ type: string; prompt: string; mode: string; sources: number[] }>
   maxRuntimeMin: number
+  webhookPath?: string | null
+  hasWebhookSecret?: boolean
+}
+
+type CreatedAgentResponse = {
+  id: number
+  webhookPath?: string | null
+  webhookSecret?: string | null
+}
+
+type RotatedWebhookResponse = {
+  webhookPath: string
+  webhookSecret: string
 }
 
 type McpTokenView = {
@@ -26,8 +39,9 @@ export default function AgentsPage() {
   const queryClient = useQueryClient()
   const [agentName, setAgentName] = useState('')
   const [agentPrompt, setAgentPrompt] = useState('')
-  const [trigger, setTrigger] = useState<'MANUAL' | 'CRON'>('MANUAL')
+  const [trigger, setTrigger] = useState<'MANUAL' | 'CRON' | 'WEBHOOK'>('MANUAL')
   const [cronExpression, setCronExpression] = useState('0 8 * * 1-5')
+  const [webhookCreds, setWebhookCreds] = useState<{ webhookPath: string; webhookSecret: string } | null>(null)
 
   const [tokenName, setTokenName] = useState('')
   const [mcpUrl, setMcpUrl] = useState('')
@@ -44,7 +58,7 @@ export default function AgentsPage() {
 
   const createAgent = useMutation({
     mutationFn: () =>
-      api<{ id: number }>('/api/agents', {
+      api<CreatedAgentResponse>('/api/agents', {
         method: 'POST',
         body: JSON.stringify({
           name: agentName.trim(),
@@ -53,9 +67,21 @@ export default function AgentsPage() {
           steps: [{ type: 'ASK', prompt: agentPrompt.trim(), mode: 'FRAGE', sources: [] }],
         }),
       }),
-    onSuccess: async () => {
+    onSuccess: async (data) => {
       setAgentName('')
       setAgentPrompt('')
+      if (data.webhookPath && data.webhookSecret) {
+        setWebhookCreds({ webhookPath: data.webhookPath, webhookSecret: data.webhookSecret })
+      }
+      await queryClient.invalidateQueries({ queryKey: ['agents'] })
+    },
+  })
+
+  const rotateWebhook = useMutation({
+    mutationFn: (id: number) =>
+      api<RotatedWebhookResponse>(`/api/agents/${id}/webhook-secret/rotate`, { method: 'POST' }),
+    onSuccess: async (data) => {
+      setWebhookCreds(data)
       await queryClient.invalidateQueries({ queryKey: ['agents'] })
     },
   })
@@ -104,10 +130,11 @@ export default function AgentsPage() {
           <select
             id="agent-trigger"
             value={trigger}
-            onChange={(e) => setTrigger(e.target.value as 'MANUAL' | 'CRON')}
+            onChange={(e) => setTrigger(e.target.value as 'MANUAL' | 'CRON' | 'WEBHOOK')}
           >
             <option value="MANUAL">Manuell</option>
             <option value="CRON">Zeitplan (Cron)</option>
+            <option value="WEBHOOK">Webhook (signiert)</option>
           </select>
 
           {trigger === 'CRON' && (
@@ -125,13 +152,30 @@ export default function AgentsPage() {
           </button>
         </form>
 
+        {webhookCreds && (
+          <div role="status" aria-label="Webhook-Zugangsdaten">
+            <p>Pfad: <code>{webhookCreds.webhookPath}</code></p>
+            <p>Secret (einmalig sichtbar): <code>{webhookCreds.webhookSecret}</code></p>
+            <p>Header: <code>X-Agent-Signature-256</code> (HMAC-SHA256 <code>sha256=&lt;hex&gt;</code>)</p>
+            <button type="button" onClick={() => setWebhookCreds(null)}>Schließen</button>
+          </div>
+        )}
+
         <ul>
           {(agentsQuery.data ?? []).map((agent) => (
             <li key={agent.id}>
               <strong>{agent.name}</strong> ({agent.trigger})
+              {agent.trigger === 'WEBHOOK' && agent.webhookPath && (
+                <span> — <code>{agent.webhookPath}</code></span>
+              )}
               <button type="button" onClick={() => runAgent.mutate(agent.id)}>
                 Jetzt ausführen
               </button>
+              {agent.trigger === 'WEBHOOK' && (
+                <button type="button" onClick={() => rotateWebhook.mutate(agent.id)}>
+                  Secret rotieren
+                </button>
+              )}
             </li>
           ))}
         </ul>
