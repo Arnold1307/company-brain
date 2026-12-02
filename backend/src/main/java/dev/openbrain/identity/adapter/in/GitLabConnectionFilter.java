@@ -21,10 +21,10 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Without a valid GitLab connection only sign-in, account and profile, the connection itself, onboarding and the
- * administration of accounts are reachable under {@code /api}. Every other API call of a signed-in person answers 403
- * with the code {@code GITLAB_CONNECTION_REQUIRED}; the session stays. Runs after Spring Security, so requests without
- * a session have already been answered with 401.
+ * Without a valid GitLab connection only sign-in, account and profile, the connection itself, onboarding, initial setup,
+ * service endpoints and the administration of accounts are reachable under {@code /api}. Every other API call of a
+ * signed-in person answers 403 with the code {@code GITLAB_CONNECTION_REQUIRED}; the session stays. Runs after Spring
+ * Security, so requests without a session have already been answered with 401.
  */
 class GitLabConnectionFilter extends OncePerRequestFilter {
 
@@ -35,7 +35,9 @@ class GitLabConnectionFilter extends OncePerRequestFilter {
             "/api/gitlab-connection",
             "/api/onboarding",
             "/api/admin",
-            "/api/local/pages");
+            "/api/setup",
+            "/api/local/pages",
+            "/api/reviews/merge-request");
 
     private static final String CORRELATION_ID = "correlationId";
 

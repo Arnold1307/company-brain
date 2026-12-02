@@ -4,6 +4,7 @@ import dev.openbrain.catalog.SourceKind;
 import dev.openbrain.catalog.StoredSource;
 import dev.openbrain.catalog.application.SaveSources;
 import dev.openbrain.identity.CurrentUser;
+import dev.openbrain.identity.Role;
 import dev.openbrain.settings.Setting;
 import dev.openbrain.setup.SetupState;
 import dev.openbrain.setup.application.CompleteSetup;
@@ -73,6 +74,7 @@ class SetupController {
     record SetupStatusJson(
             boolean required,
             boolean adminExists,
+            boolean adminAuthenticated,
             List<String> missing,
             boolean vaultChosen,
             Map<String, String> sources) {}
@@ -109,7 +111,8 @@ class SetupController {
             String liveBranch,
             @Nullable List<String> docs,
             @Nullable String changelog,
-            @Nullable String readme) {}
+            @Nullable String readme,
+            @Nullable List<String> codePaths) {}
 
     record SaveSourcesRequest(@Nullable VaultRequest vault, @Nullable List<ProjectRequest> projects) {}
 
@@ -127,12 +130,15 @@ class SetupController {
     record AiModelsJson(List<String> models) {}
 
     @GetMapping("/api/setup")
-    SetupStatusJson status() {
+    SetupStatusJson status(HttpServletRequest request) {
         SetupState.SetupStatus s = setupState.status();
+        CurrentUser user = currentUser(request);
+        boolean adminAuth = user != null && user.role() == Role.ADMIN;
         List<String> missing = s.missing().stream().map(Setting::name).sorted().toList();
         Map<String, String> sources = s.sources().entrySet().stream()
                 .collect(Collectors.toMap(e -> e.getKey().name(), e -> e.getValue().name()));
-        return new SetupStatusJson(setupState.required(), s.adminExists(), missing, s.vaultChosen(), sources);
+        return new SetupStatusJson(
+                setupState.required(), s.adminExists(), adminAuth, missing, s.vaultChosen(), sources);
     }
 
     @PostMapping("/api/setup/admin")
@@ -238,7 +244,10 @@ class SetupController {
                         : List.of("docs/**/*.md");
                 String changelog = cfg.get("changelog") instanceof String c ? c : "CHANGELOG.md";
                 String readme = cfg.get("readme") instanceof String r ? r : "README.md";
-                projects.add(new ProjectRequest(s.gitlabPath(), s.displayName(), dev, live, docs, changelog, readme));
+                List<String> codePaths = cfg.get("codePaths") instanceof List<?> cp
+                        ? cp.stream().map(Object::toString).toList()
+                        : List.of();
+                projects.add(new ProjectRequest(s.gitlabPath(), s.displayName(), dev, live, docs, changelog, readme, codePaths));
             }
         }
         return new SaveSourcesRequest(vault, projects);
@@ -264,7 +273,8 @@ class SetupController {
                                 p.liveBranch(),
                                 p.docs(),
                                 p.changelog(),
-                                p.readme()))
+                                p.readme(),
+                                p.codePaths()))
                         .toList();
         completeSetup.saveSources(vault, projects);
     }

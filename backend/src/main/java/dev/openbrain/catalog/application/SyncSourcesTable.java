@@ -53,6 +53,7 @@ public class SyncSourcesTable {
         config.put("vaultPaths", p.vaultPaths());
         config.put("driftIgnorePaths", p.driftIgnorePaths());
         config.put("owners", p.owners());
+        config.put("codePaths", p.codePaths());
         return config;
     }
 }

@@ -98,4 +98,37 @@ class SaveSourcesTest {
         assertThat(active.get(1).config().get("liveBranch")).isEqualTo("prod");
         assertThat(reloads.get()).isEqualTo(1);
     }
+
+    @Test
+    void persistsCleanedCodePathsOnProjects() {
+        FakeSourceRegistry registry = new FakeSourceRegistry();
+        AtomicInteger reloads = new AtomicInteger();
+        SaveSources saveSources = new SaveSources(
+                registry,
+                new CatalogHolder(
+                        () -> {
+                            reloads.incrementAndGet();
+                            return Optional.empty();
+                        },
+                        e -> {}));
+
+        saveSources.save(
+                new VaultInput("company/wissen", "main"),
+                List.of(
+                        new ProjectInput(
+                                "company/shop",
+                                "Shop",
+                                "main",
+                                "prod",
+                                null,
+                                null,
+                                null,
+                                List.of(" src/** ", "", "lib/**")),
+                        new ProjectInput("company/empty", "Empty", "main", "prod", null, null, null)));
+
+        List<StoredSource> active = registry.listActive();
+        assertThat(active).hasSize(3);
+        assertThat(active.get(1).config().get("codePaths")).isEqualTo(List.of("src/**", "lib/**"));
+        assertThat(active.get(2).config().get("codePaths")).isEqualTo(List.of());
+    }
 }

@@ -31,4 +31,14 @@ public interface GitRepositoryReader {
 
     /** Number of commits on the fetched branch after {@code from}. */
     int commitsSince(ProjectSource source, String branch, CommitSha from);
+
+    /** All paths present in the repository tree at the already fetched commit. */
+    List<String> listPaths(ProjectSource source, CommitSha commit);
+
+    /** Reads one UTF-8 text file at an already fetched commit; empty if absent or binary. */
+    Optional<String> readTextFile(ProjectSource source, CommitSha commit, String path);
+
+    /** Up to {@code limit} short commit subjects ({@code <hash> <subject>}) between {@code base} and {@code head}. */
+    List<String> commitSubjectsBetween(
+            ProjectSource source, CommitSha base, CommitSha head, List<String> pathSpecs, int limit);
 }

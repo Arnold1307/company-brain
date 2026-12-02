@@ -20,6 +20,9 @@ class GitLabConnectionFilterTest {
         assertThat(GitLabConnectionFilter.needsConnection("/api/gitlab-connection")).isFalse();
         assertThat(GitLabConnectionFilter.needsConnection("/api/onboarding")).isFalse();
         assertThat(GitLabConnectionFilter.needsConnection("/api/admin/users/3")).isFalse();
+        assertThat(GitLabConnectionFilter.needsConnection("/api/setup")).isFalse();
+        assertThat(GitLabConnectionFilter.needsConnection("/api/setup/gitlab")).isFalse();
+        assertThat(GitLabConnectionFilter.needsConnection("/api/reviews/merge-request")).isFalse();
     }
 
     @Test
@@ -27,6 +30,7 @@ class GitLabConnectionFilterTest {
         assertThat(GitLabConnectionFilter.needsConnection("/api/sessions")).isTrue();
         assertThat(GitLabConnectionFilter.needsConnection("/api/onboarding-secrets")).isTrue();
         assertThat(GitLabConnectionFilter.needsConnection("/api/administration")).isTrue();
+        assertThat(GitLabConnectionFilter.needsConnection("/api/setup-other")).isTrue();
     }
 
     @Test

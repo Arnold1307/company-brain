@@ -6,6 +6,7 @@ import { texts } from '../../../shared/texts.de'
 type Props = {
   mode?: 'setup' | 'admin'
   setupCode?: string
+  codeRequired?: boolean
   sources?: Record<string, 'ENV' | 'DB' | 'DEFAULT'>
   initialBaseUrl?: string
   initialChatModel?: string
@@ -16,6 +17,7 @@ type Props = {
 export default function AiStep({
   mode = 'setup',
   setupCode = '',
+  codeRequired = false,
   sources = {},
   initialBaseUrl = 'https://api.openai.com/v1',
   initialChatModel = '',
@@ -37,6 +39,7 @@ export default function AiStep({
   const embedFromEnv = sources.AI_EMBEDDING_MODEL === 'ENV'
 
   useEffect(() => {
+    if (mode === 'setup' && codeRequired) return
     let cancelled = false
     const loadModels = async () => {
       if (!baseUrl.trim()) return
@@ -66,7 +69,7 @@ export default function AiStep({
     return () => {
       cancelled = true
     }
-  }, [apiKey, baseUrl, mode, setupCode])
+  }, [apiKey, baseUrl, codeRequired, mode, setupCode])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -194,6 +197,9 @@ export default function AiStep({
           )}
           {embedFromEnv && <small>{texts.fromEnvironment}</small>}
         </label>
+        {mode === 'setup' && codeRequired && (
+          <p role="status">Bitte zuerst den Einrichtungscode oben übernehmen.</p>
+        )}
         {probeInfo && (
           <p role="status">
             KI geprüft ({probeInfo.embeddingDimensions} Dimensionen).
@@ -203,7 +209,7 @@ export default function AiStep({
         <button
           type="submit"
           className="button primary"
-          disabled={submitting || !baseUrl.trim() || (!apiKeyFromEnv && !apiKey.trim()) || !chatModel.trim() || !embeddingModel.trim()}
+          disabled={submitting || (mode === 'setup' && codeRequired) || !baseUrl.trim() || (!apiKeyFromEnv && !apiKey.trim()) || !chatModel.trim() || !embeddingModel.trim()}
         >
           {mode === 'admin' ? 'KI prüfen & speichern' : 'Weiter'}
         </button>

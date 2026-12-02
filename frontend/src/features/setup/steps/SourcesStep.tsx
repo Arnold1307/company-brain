@@ -5,6 +5,7 @@ import type { SetupGitLabProject, SetupGitLabProjectPage, SourcesSelection } fro
 type Props = {
   mode?: 'setup' | 'admin'
   setupCode?: string
+  codeRequired?: boolean
   initialSelection?: SourcesSelection | null
   onCompleted: () => void
 }
@@ -12,24 +13,34 @@ type Props = {
 export default function SourcesStep({
   mode = 'setup',
   setupCode = '',
+  codeRequired = false,
   initialSelection = null,
   onCompleted,
 }: Props) {
   const [projects, setProjects] = useState<SetupGitLabProject[]>([])
   const [search, setSearch] = useState('')
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(!(mode === 'setup' && codeRequired))
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [vaultPath, setVaultPath] = useState<string>(initialSelection?.vault?.path ?? '')
-  const [selectedProjects, setSelectedProjects] = useState<Record<string, { developBranch: string; liveBranch: string }>>(() => {
-    const map: Record<string, { developBranch: string; liveBranch: string }> = {}
+  const [selectedProjects, setSelectedProjects] = useState<
+    Record<string, { developBranch: string; liveBranch: string; codePathsText: string }>
+  >(() => {
+    const map: Record<string, { developBranch: string; liveBranch: string; codePathsText: string }> = {}
     for (const p of initialSelection?.projects ?? []) {
-      map[p.path] = { developBranch: p.developBranch ?? 'main', liveBranch: p.liveBranch }
+      map[p.path] = {
+        developBranch: p.developBranch ?? 'main',
+        liveBranch: p.liveBranch,
+        codePathsText: p.codePaths?.join(', ') ?? '',
+      }
     }
     return map
   })
 
   useEffect(() => {
+    if (mode === 'setup' && codeRequired) {
+      return
+    }
     let cancelled = false
     const loadAllPages = async () => {
       setLoading(true)
@@ -67,7 +78,7 @@ export default function SourcesStep({
     return () => {
       cancelled = true
     }
-  }, [mode, search, setupCode])
+  }, [codeRequired, mode, search, setupCode])
 
   const toggleProject = (proj: SetupGitLabProject, checked: boolean) => {
     setSelectedProjects((prev) => {
@@ -81,6 +92,7 @@ export default function SourcesStep({
         [proj.pathWithNamespace]: {
           developBranch: proj.defaultBranch || 'main',
           liveBranch: proj.suggestedLiveBranch || 'prod',
+          codePathsText: '',
         },
       }
     })
@@ -89,7 +101,14 @@ export default function SourcesStep({
   const updateLiveBranch = (path: string, liveBranch: string) => {
     setSelectedProjects((prev) => ({
       ...prev,
-      [path]: { ...(prev[path] ?? { developBranch: 'main', liveBranch: 'prod' }), liveBranch },
+      [path]: { ...(prev[path] ?? { developBranch: 'main', liveBranch: 'prod', codePathsText: '' }), liveBranch },
+    }))
+  }
+
+  const updateCodePaths = (path: string, codePathsText: string) => {
+    setSelectedProjects((prev) => ({
+      ...prev,
+      [path]: { ...(prev[path] ?? { developBranch: 'main', liveBranch: 'prod', codePathsText: '' }), codePathsText },
     }))
   }
 
@@ -111,11 +130,16 @@ export default function SourcesStep({
           .filter(([path]) => path !== vaultPath)
           .map(([path, cfg]) => {
             const found = projects.find((p) => p.pathWithNamespace === path)
+            const codePaths = cfg.codePathsText
+              .split(',')
+              .map((entry) => entry.trim())
+              .filter(Boolean)
             return {
               path,
               displayName: found?.name ?? path,
               developBranch: cfg.developBranch,
               liveBranch: cfg.liveBranch,
+              ...(codePaths.length > 0 ? { codePaths } : {}),
             }
           }),
       }
@@ -149,7 +173,9 @@ export default function SourcesStep({
           placeholder="Name oder Pfad …"
         />
       </label>
-      {loading ? (
+      {mode === 'setup' && codeRequired ? (
+        <p role="status">Bitte zuerst den Einrichtungscode oben übernehmen.</p>
+      ) : loading ? (
         <p role="status">Projekte werden geladen …</p>
       ) : (
         <form onSubmit={handleSubmit} className="stack">
@@ -180,15 +206,30 @@ export default function SourcesStep({
                     Code-Projekt
                   </label>
                   {isCodeProject && (
-                    <label>
-                      Live-Branch ({proj.pathWithNamespace})
-                      <input
-                        type="text"
-                        aria-label={`Live-Branch ${proj.pathWithNamespace}`}
-                        value={selectedProjects[proj.pathWithNamespace]?.liveBranch ?? 'prod'}
-                        onChange={(e) => updateLiveBranch(proj.pathWithNamespace, e.target.value)}
-                      />
-                    </label>
+                    <>
+                      <label>
+                        Live-Branch ({proj.pathWithNamespace})
+                        <input
+                          type="text"
+                          aria-label={`Live-Branch ${proj.pathWithNamespace}`}
+                          value={selectedProjects[proj.pathWithNamespace]?.liveBranch ?? 'prod'}
+                          onChange={(e) => updateLiveBranch(proj.pathWithNamespace, e.target.value)}
+                        />
+                      </label>
+                      <details>
+                        <summary>Erweitert</summary>
+                        <label>
+                          Code-Pfade für Doku ({proj.pathWithNamespace})
+                          <input
+                            type="text"
+                            aria-label={`Code-Pfade ${proj.pathWithNamespace}`}
+                            placeholder="z. B. src/**, app/**"
+                            value={selectedProjects[proj.pathWithNamespace]?.codePathsText ?? ''}
+                            onChange={(e) => updateCodePaths(proj.pathWithNamespace, e.target.value)}
+                          />
+                        </label>
+                      </details>
+                    </>
                   )}
                 </li>
               )
@@ -198,7 +239,7 @@ export default function SourcesStep({
           <button
             type="submit"
             className="button primary"
-            disabled={submitting || !vaultPath}
+            disabled={submitting || !vaultPath || (mode === 'setup' && codeRequired)}
           >
             {mode === 'admin' ? 'Quellen speichern' : 'Weiter'}
           </button>
