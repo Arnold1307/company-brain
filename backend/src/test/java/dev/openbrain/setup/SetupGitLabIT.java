@@ -12,6 +12,8 @@ import com.sun.net.httpserver.HttpServer;
 import dev.openbrain.PostgresTestBase;
 import dev.openbrain.catalog.CatalogHolder;
 import dev.openbrain.catalog.EnvSource;
+import dev.openbrain.catalog.application.LoadCatalog;
+import dev.openbrain.catalog.application.SyncSourcesTable;
 import dev.openbrain.settings.Setting;
 import dev.openbrain.settings.Settings;
 import dev.openbrain.settings.application.SettingsService;
@@ -19,6 +21,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -70,6 +73,9 @@ class SetupGitLabIT extends PostgresTestBase {
 
     @Autowired
     private CatalogHolder catalogHolder;
+
+    @Autowired
+    private SyncSourcesTable syncSourcesTable;
 
     private HttpServer server;
     private String baseUrl;
@@ -134,6 +140,21 @@ class SetupGitLabIT extends PostgresTestBase {
         if (server != null) {
             server.stop(0);
         }
+        jdbc.update("delete from app_setting");
+        jdbc.update("delete from chat_citation");
+        jdbc.update("delete from chat_message_source");
+        jdbc.update("delete from chunk");
+        jdbc.update("delete from document");
+        jdbc.update("delete from source_snapshot");
+        jdbc.update("delete from sync_status");
+        syncSourcesTable.sync(new LoadCatalog().load(
+                Path.of("config/open-brain.example.yaml"),
+                Map.of(
+                        "OPEN_BRAIN_GITLAB_SERVICE_TOKEN", "test-token",
+                        "OPEN_BRAIN_WEBHOOK_SECRET", "test-hook",
+                        "OPEN_BRAIN_AI_KEY", "test-key",
+                        "OPEN_BRAIN_TOKEN_KEYS", "test-k1:AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=")));
+        catalogHolder.reload();
     }
 
     @Test
