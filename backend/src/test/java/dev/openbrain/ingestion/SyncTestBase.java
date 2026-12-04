@@ -1,9 +1,13 @@
 package dev.openbrain.ingestion;
 
 import dev.openbrain.PostgresTestBase;
+import dev.openbrain.catalog.CatalogHolder;
 import dev.openbrain.catalog.CommitSha;
+import dev.openbrain.catalog.EnvSource;
 import dev.openbrain.catalog.RefKind;
 import dev.openbrain.catalog.SourceId;
+import dev.openbrain.catalog.application.LoadCatalog;
+import dev.openbrain.catalog.application.SyncSourcesTable;
 import dev.openbrain.ingestion.adapter.in.SyncJobHandler;
 import dev.openbrain.ingestion.adapter.out.GitCliReader;
 import dev.openbrain.ingestion.application.SyncJob;
@@ -24,6 +28,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
@@ -88,6 +93,10 @@ abstract class SyncTestBase extends PostgresTestBase {
     @Autowired KnowledgeWriter writer;
     @Autowired SyncJobHandler handler;
     @Autowired JsonMapper json;
+    @Autowired SyncSourcesTable syncSourcesTable;
+    @Autowired CatalogHolder catalogHolder;
+    @Autowired EnvSource envSource;
+    @Value("${open-brain.config:}") String configPath;
 
     @TempDir Path tmp;
     SourceId shop;
@@ -107,6 +116,10 @@ abstract class SyncTestBase extends PostgresTestBase {
                     Files.delete(p);
                 }
             }
+        }
+        if (!configPath.isBlank()) {
+            syncSourcesTable.sync(new LoadCatalog().load(Path.of(configPath), envSource.variables()));
+            catalogHolder.reload();
         }
         shop = sourceId(SHOP_PATH);
         vault = sourceId(VAULT_PATH);

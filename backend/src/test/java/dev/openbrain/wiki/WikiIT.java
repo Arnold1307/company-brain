@@ -10,9 +10,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import dev.openbrain.PostgresTestBase;
+import dev.openbrain.catalog.CatalogHolder;
 import dev.openbrain.catalog.CommitSha;
+import dev.openbrain.catalog.EnvSource;
 import dev.openbrain.catalog.RefKind;
 import dev.openbrain.catalog.SourceId;
+import dev.openbrain.catalog.application.LoadCatalog;
+import dev.openbrain.catalog.application.SyncSourcesTable;
 import dev.openbrain.identity.AccessScope;
 import dev.openbrain.knowledge.DocumentInput;
 import dev.openbrain.knowledge.DocumentType;
@@ -21,6 +25,7 @@ import dev.openbrain.knowledge.SectionInput;
 import dev.openbrain.knowledge.SnapshotId;
 import dev.openbrain.wiki.application.WikiService;
 import dev.openbrain.wiki.domain.WikiRefRules.InvalidWikiRef;
+import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.HexFormat;
@@ -28,9 +33,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -53,10 +60,25 @@ class WikiIT extends PostgresTestBase {
     @Autowired KnowledgeWriter writer;
     @Autowired JdbcTemplate jdbc;
     @Autowired MockMvc mvc;
+    @Autowired SyncSourcesTable syncSourcesTable;
+    @Autowired CatalogHolder catalogHolder;
+    @Autowired EnvSource envSource;
+    @Value("${open-brain.config:}") String configPath;
 
     private SourceId project;
     private AccessScope allowedScope;
     private AccessScope emptyScope;
+
+    @AfterEach void restoreCatalog() {
+        jdbc.update("delete from chunk");
+        jdbc.update("delete from document");
+        jdbc.update("delete from source_snapshot");
+        jdbc.update("delete from sync_status");
+        if (!configPath.isBlank()) {
+            syncSourcesTable.sync(new LoadCatalog().load(Path.of(configPath), envSource.variables()));
+            catalogHolder.reload();
+        }
+    }
 
     @BeforeEach void setUp() {
         jdbc.update("delete from chunk");
