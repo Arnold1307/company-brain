@@ -7,6 +7,8 @@ spring:
       - org.springframework.ai.model.openai.autoconfigure.OpenAiAudioSpeechAutoConfiguration
       - org.springframework.ai.model.openai.autoconfigure.OpenAiAudioTranscriptionAutoConfiguration
       - org.springframework.ai.model.openai.autoconfigure.OpenAiModerationAutoConfiguration
+      # Neu in Spring AI 2.1.0: bringt ein OpenAiDecisionModel-Bean mit, das ohne Credential nicht startet.
+      - org.springframework.ai.model.openai.autoconfigure.OpenAiDecisionAutoConfiguration
   ai:
     model:
       chat: none
