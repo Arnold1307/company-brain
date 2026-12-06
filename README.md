@@ -23,7 +23,7 @@ Begriffe und ihre Namen im Code: [`CONTEXT.md`](CONTEXT.md). Design und Pläne: 
 
 | Teil | Technik |
 |---|---|
-| Backend | Java 25, Spring Boot 4.1.2 (Spring Modulith 2.1.2), Module `catalog`, `ingestion`, `drift`, `changes`, `proposals`, `knowledge`, `assistant`, `identity`, `platform`, `settings`, `setup`, `context`, `agent`, `mcpclient`, `mcp`, `wiki`, `review`, `docgen`, `demo` |
+| Backend | Java 25, Spring Boot 4.2.0 (Spring Modulith 2.2.0, Spring AI 2.1.0), Module `catalog`, `ingestion`, `drift`, `changes`, `proposals`, `knowledge`, `assistant`, `identity`, `platform`, `settings`, `setup`, `context`, `agent`, `mcpclient`, `mcp`, `wiki`, `review`, `docgen`, `demo` |
 | Frontend | React 19, TypeScript, Vite (Ansichten: Heute, Befunde, Go-live, Vorschläge, Doku aus Code, Wissens-Chat mit Context-Ring, Kontext-Zirkel & Uploads, Agenten & MCP, Code-Wiki, Vault, Projekte, Konten) |
 | Datenbank | PostgreSQL 17 mit `pgvector` (Compose-Dienst `db`, Flyway V1–V22) |
 

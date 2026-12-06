@@ -8,14 +8,12 @@ on:
       - "docs/**"
       - ".superpowers/**"
       - ".claude/**"
-      - ".gitlab-ci.yml"
   pull_request:
     paths-ignore:
       - "*.md"
       - "docs/**"
       - ".superpowers/**"
       - ".claude/**"
-      - ".gitlab-ci.yml"
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -73,7 +71,7 @@ jobs:
           java-version: '25'
           cache: maven
       # Unit, architecture and Testcontainers tests plus the JaCoCo gate.
-      # Mutation testing (-Pmutation) stays local/GitLab to save Actions minutes.
+      # Mutation testing (-Pmutation) runs in mutation.yml (weekly).
       - run: ./backend/mvnw -B -f backend/pom.xml verify
 
   frontend:
@@ -112,3 +110,18 @@ jobs:
           severity: HIGH,CRITICAL
           exit-code: '1'
           skip-dirs: frontend/node_modules
+
+  image-scan:
+    # Replaces the GitLab trivy-image job: builds the container and fails on high or critical findings.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t open-brain:${{ github.sha }} .
+      - name: Scan container image (high and critical fail)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: open-brain:${{ github.sha }}
+          severity: HIGH,CRITICAL
+          exit-code: '1'
