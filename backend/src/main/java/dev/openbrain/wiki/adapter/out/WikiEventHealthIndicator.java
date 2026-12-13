@@ -6,23 +6,23 @@ import org.springframework.stereotype.Component;
 
 /**
  * WS-25 A-4 / T8: Health-Anzeige „sdlcEvents“ für wiki.updated. Ist company-mcp nicht konfiguriert, meldet
- * der Indikator DOWN mit den Namen der fehlenden Einstellungen. Der Zähler nicht zugestellter Ereignisse
- * steht als Detail dabei. Die Readiness-Probe bleibt davon unberührt.
+ * der Indikator DOWN mit den Namen der fehlenden Einstellungen. Der Zähler endgültig nicht zugestellter
+ * Ereignisse steht als Detail dabei. Die Readiness-Probe bleibt davon unberührt.
  */
 @Component("sdlcEvents")
 class WikiEventHealthIndicator implements HealthIndicator {
 
-    private final WikiEventHttpAdapter adapter;
+    private final WikiEventOutbox outbox;
 
-    WikiEventHealthIndicator(WikiEventHttpAdapter adapter) {
-        this.adapter = adapter;
+    WikiEventHealthIndicator(WikiEventOutbox outbox) {
+        this.outbox = outbox;
     }
 
     @Override
     public Health health() {
-        Health.Builder builder = adapter.configured()
+        Health.Builder builder = outbox.configured()
                 ? Health.up()
-                : Health.down().withDetail("missing", adapter.missingSettings());
-        return builder.withDetail("undelivered", adapter.undeliveredCount()).build();
+                : Health.down().withDetail("missing", outbox.missingSettings());
+        return builder.withDetail("undelivered", outbox.undeliveredCount()).build();
     }
 }

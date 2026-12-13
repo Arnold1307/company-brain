@@ -3,12 +3,10 @@ package dev.openbrain.wiki.application.port;
 import java.util.Map;
 
 /**
- * Outbound port for emitting {@code wiki.updated} ({@code sdlc-event/v1}) after a local wiki page write.
+ * Reiht das {@code sdlc-event/v1}-Ereignis {@code wiki.updated} ein. Der Aufruf teilt sich die Transaktion
+ * des Wiki-Schreibvorgangs: Scheitert der Schreibvorgang, gibt es kein Ereignis. Die Zustellung erfolgt
+ * danach durch ein Relay; der Aufrufer wartet nicht auf company-mcp.
  */
 public interface WikiEventPort {
-    /**
-     * Publishes the given {@code sdlc-event/v1} envelope and returns the delivery status
-     * ({@code "sent"}, {@code "skipped"}, or {@code "failed"}). Never throws on transport errors.
-     */
-    String publishWikiUpdated(Map<String, Object> eventEnvelope);
+    void enqueueWikiUpdated(Map<String, Object> eventEnvelope);
 }

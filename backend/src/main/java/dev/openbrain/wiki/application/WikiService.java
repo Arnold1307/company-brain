@@ -34,6 +34,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Resolves commit-pinned Wiki-Refs ({@code /api/ref}, {@code /api/projects/{id}/ref}), builds deterministic
@@ -60,7 +61,7 @@ public class WikiService {
     }
 
     public WikiService(WikiQueryPort wiki) {
-        this(wiki, envelope -> "skipped", "");
+        this(wiki, envelope -> { }, "");
     }
 
     public record ResolvedWikiRef(
@@ -145,6 +146,11 @@ public class WikiService {
         }
     }
 
+    /**
+     * Schreibt die Seite und reiht {@code wiki.updated} in derselben Transaktion ein (WS-25 T4). Bricht der
+     * Schreibvorgang ab, bleibt auch das Ereignis aus.
+     */
+    @Transactional
     public LocalPageUpsertResult upsertLocalPage(
             @Nullable String serviceToken,
             LocalPageWriteInput input,
@@ -204,7 +210,8 @@ public class WikiService {
         Instant now = Instant.now();
         Map<String, Object> eventEnvelope = WikiRefRules.buildWikiUpdatedEvent(
                 eventId, traceId, now, relativePage, sha, specRef);
-        String delivery = events.publishWikiUpdated(eventEnvelope);
+        events.enqueueWikiUpdated(eventEnvelope);
+        String delivery = "queued";
 
         ReceiptView receipt = new ReceiptView(
                 eventId,
