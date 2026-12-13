@@ -8,6 +8,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,6 +32,7 @@ class WikiEventHttpAdapter implements WikiEventPort {
     private final String eventsUrl;
     private final String serviceToken;
     private final String tenantId;
+    private final AtomicLong undelivered = new AtomicLong();
 
     @Autowired
     WikiEventHttpAdapter(
@@ -56,7 +58,16 @@ class WikiEventHttpAdapter implements WikiEventPort {
     }
 
     @Override
+    /** Zählt jede wiki.updated-Zustellung, die nicht gelungen ist (nicht konfiguriert, HTTP-Fehler, Abbruch). */
     public String publishWikiUpdated(Map<String, Object> eventEnvelope) {
+        String result = send(eventEnvelope);
+        if (!"sent".equals(result)) {
+            undelivered.incrementAndGet();
+        }
+        return result;
+    }
+
+    private String send(Map<String, Object> eventEnvelope) {
         if (eventsUrl.isEmpty() || serviceToken.isEmpty() || tenantId.isEmpty()) {
             // Nur die Namen der fehlenden Einstellungen loggen, nie die Werte.
             LOG.warn("wiki.updated not delivered: missing {}", missingSettings());
@@ -88,7 +99,15 @@ class WikiEventHttpAdapter implements WikiEventPort {
         }
     }
 
-    private String missingSettings() {
+    boolean configured() {
+        return !eventsUrl.isEmpty() && !serviceToken.isEmpty() && !tenantId.isEmpty();
+    }
+
+    long undeliveredCount() {
+        return undelivered.get();
+    }
+
+    String missingSettings() {
         StringBuilder missing = new StringBuilder();
         if (eventsUrl.isEmpty()) missing.append("COMPANY_MCP_EVENTS_URL ");
         if (serviceToken.isEmpty()) missing.append("COMPANY_MCP_SERVICE_TOKEN ");
