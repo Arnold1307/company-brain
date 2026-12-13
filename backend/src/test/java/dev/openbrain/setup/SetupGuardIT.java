@@ -16,7 +16,13 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 @AutoConfigureMockMvc
-@TestPropertySource(properties = "open-brain.config=")
+// sdlcEvents ist nur UP, wenn der Ereignisempfänger konfiguriert ist; healthOpen erwartet 200.
+@TestPropertySource(properties = {
+        "open-brain.config=",
+        "open-brain.events.url=http://127.0.0.1:9",
+        "open-brain.events.token=test-token-not-real",
+        "open-brain.events.tenant-id=a1a1a1a1-0000-4000-8000-000000000001"
+})
 class SetupGuardIT extends PostgresTestBase {
 
     @Autowired
