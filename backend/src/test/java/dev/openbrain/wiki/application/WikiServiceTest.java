@@ -3,7 +3,9 @@ package dev.openbrain.wiki.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import dev.openbrain.wiki.application.WikiService.LocalPageWriteInput;
@@ -44,7 +46,6 @@ class WikiServiceTest {
     void upsertsAndResolvesLocalPageAndEmitsWikiUpdatedEvent() {
         WikiQueryPort query = mock(WikiQueryPort.class);
         WikiEventPort events = mock(WikiEventPort.class);
-        when(events.publishWikiUpdated(any())).thenReturn("sent");
 
         StoredLocalPage stored = new StoredLocalPage(
                 7L,
@@ -79,7 +80,8 @@ class WikiServiceTest {
 
         assertThat(result.projectId()).isEqualTo(7L);
         assertThat(result.changedSince()).isTrue();
-        assertThat(result.eventDelivery()).isEqualTo("sent");
+        assertThat(result.eventDelivery()).isEqualTo("queued");
+        verify(events).enqueueWikiUpdated(argThat(e -> "wiki.updated".equals(e.get("event_type"))));
         assertThat(result.receipt().status()).isEqualTo("accepted");
         assertThat(result.receipt().traceId()).isEqualTo("e1f0a9b8c7d6e5f4a3b2c1d0e9f8a7b6");
 
