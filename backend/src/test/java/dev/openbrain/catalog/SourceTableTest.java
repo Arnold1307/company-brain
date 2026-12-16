@@ -29,6 +29,12 @@ class SourceTableTest extends PostgresTestBase {
 
     @BeforeEach
     void cleanSourceTable() {
+        // PIT runs the *IT classes in the same JVM and database; they leave rows that reference source
+        // without ON DELETE CASCADE.
+        jdbc.update("delete from chat_citation");
+        jdbc.update("delete from chat_message_source");
+        jdbc.update("delete from source_snapshot");
+        jdbc.update("delete from sync_status");
         jdbc.update("delete from source");
     }
 

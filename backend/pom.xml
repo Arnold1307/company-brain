@@ -359,6 +359,8 @@
                 <param>dev.openbrain.drift.domain.*</param>
                 <param>dev.openbrain.proposals.*</param>
               </targetClasses>
+              <!-- Most mutants are killed by *IT classes (Spring, PostgreSQL); one thread needs over an hour. -->
+              <threads>2</threads>
               <mutationThreshold>80</mutationThreshold>
               <failWhenNoMutations>false</failWhenNoMutations>
             </configuration>
