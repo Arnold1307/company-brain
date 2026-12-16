@@ -18,15 +18,15 @@
   <properties>
     <java.version>25</java.version>
     <spring-modulith.version>2.2.0</spring-modulith.version>
-    <springdoc.version>3.2.1</springdoc.version>
+    <springdoc.version>3.3.0</springdoc.version>
     <spring-ai.version>2.1.0</spring-ai.version>
     <archunit.version>1.5.1</archunit.version>
-    <errorprone.version>2.52.0</errorprone.version>
-    <nullaway.version>0.14.3</nullaway.version>
+    <errorprone.version>2.53.0</errorprone.version>
+    <nullaway.version>0.14.4</nullaway.version>
     <jacoco.version>0.8.16</jacoco.version>
     <pitest.version>1.30.2</pitest.version>
     <pitest-junit5.version>1.2.3</pitest-junit5.version>
-    <bouncycastle.version>1.86</bouncycastle.version>
+    <bouncycastle.version>1.87</bouncycastle.version>
     <wiremock.version>3.13.2</wiremock.version>
   </properties>
 
@@ -141,7 +141,7 @@
     <dependency>
       <groupId>com.networknt</groupId>
       <artifactId>json-schema-validator</artifactId>
-      <version>2.0.8</version>
+      <version>3.0.9</version>
       <scope>test</scope>
     </dependency>
 
