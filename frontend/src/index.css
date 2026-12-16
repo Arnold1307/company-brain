@@ -80,9 +80,11 @@ h1 { margin-bottom: 10px; font-size: clamp(2rem, 3vw, 2.7rem); } h2 { margin-bot
 .expiry-warning { margin: 0 0 24px; padding: 12px 16px; border: 1px solid var(--wait-edge); border-radius: 10px; background: var(--wait-tint); color: var(--wait-ink); font-weight: 600; }
 .status-note { padding: 12px 14px; border-radius: 9px; background: var(--wait-tint); color: var(--wait-ink); }
 .onboarding-page { width: min(100%, 760px); min-height: 60vh; padding: clamp(24px, 5vw, 52px); border: 1px solid var(--line); border-radius: 18px; background: var(--paper); }
+.setup-progress-label { margin: 0 0 8px; color: var(--soft); font-size: .88rem; font-weight: 650; }
 .onboarding-progress { height: 6px; margin-bottom: 38px; overflow: hidden; border-radius: 8px; background: var(--line); }
 .onboarding-progress span { display: block; height: 100%; border-radius: inherit; background: var(--vault); transition: width .2s ease; }
 .onboarding-page section > p, .onboarding-page section > label { margin-bottom: 18px; }
+.setup-help { margin: -12px 0 22px; padding: 12px 14px; border-left: 3px solid var(--vault); border-radius: 0 8px 8px 0; background: var(--vault-tint); color: var(--ink); }
 .onboarding-page .button, .page .button { display: inline-flex; margin: 12px 10px 0 0; padding: 10px 16px; border: 1px solid var(--line); border-radius: 9px; background: var(--paper); text-decoration: none; cursor: pointer; }
 .onboarding-page .button.primary, .page .button.primary { border-color: var(--deep); background: var(--deep); color: white; }
 .onboarding-page button:disabled { opacity: .5; cursor: not-allowed; }
