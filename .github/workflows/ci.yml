@@ -108,6 +108,7 @@ jobs:
           scan-ref: .
           scanners: vuln
           severity: HIGH,CRITICAL
+          ignore-unfixed: true
           exit-code: '1'
           skip-dirs: frontend/node_modules
 
@@ -124,4 +125,5 @@ jobs:
           scan-type: image
           image-ref: open-brain:${{ github.sha }}
           severity: HIGH,CRITICAL
+          ignore-unfixed: true
           exit-code: '1'

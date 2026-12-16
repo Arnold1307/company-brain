@@ -77,13 +77,25 @@ describe('SetupPage and Setup Steps', () => {
 
     renderWithQuery(<SetupPage />, ['/einrichtung'])
 
+    expect(await screen.findByText('Schritt 2 von 5: GitLab verbinden')).toBeInTheDocument()
+    expect(screen.getByRole('progressbar', { name: 'Einrichtungsfortschritt' })).toHaveAttribute('aria-valuenow', '2')
     expect(await screen.findByLabelText('GitLab-Adresse')).toBeDisabled()
-    expect(screen.getByText('aus der Umgebung')).toBeInTheDocument()
+    expect(screen.getByLabelText('GitLab-Adresse')).toHaveValue('')
+    expect(screen.getByText(/aus der Umgebung/)).toBeInTheDocument()
   })
 
   it('asks for setup code on reload when admin exists without active session and sends X-Setup-Code after confirm', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = typeof input === 'string' ? input : input.toString()
+      if (url.includes('/api/setup/gitlab/projects')) {
+        return new Response(
+          JSON.stringify({
+            items: [{ id: 1, pathWithNamespace: 'firma/wissen', name: 'Wissen', defaultBranch: 'main', branches: ['main'], suggestedLiveBranch: null }],
+            hasMore: false,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      }
       if (url.includes('/api/setup/gitlab')) {
         expect(new Headers(init?.headers).get('X-Setup-Code')).toBe('ABCD-1234')
         return new Response(
@@ -112,10 +124,10 @@ describe('SetupPage and Setup Steps', () => {
 
     const codeInput = screen.getByLabelText('Einrichtungscode')
     await userEvent.type(codeInput, 'ABCD-1234')
-    await userEvent.type(screen.getByLabelText('Personal Access Token (PAT)'), 'glpat-test-token')
+    await userEvent.type(screen.getByLabelText('GitLab-Zugriffstoken'), 'glpat-test-token')
     expect(continueButton).toBeDisabled()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Code übernehmen' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Mit diesem Code fortfahren' }))
     expect(continueButton).toBeEnabled()
 
     await userEvent.click(continueButton)
@@ -157,7 +169,7 @@ describe('SetupPage and Setup Steps', () => {
     expect(fetchSpy.mock.calls.some(([u]) => String(u).includes('/api/setup/gitlab/projects'))).toBe(false)
 
     await userEvent.type(screen.getByLabelText('Einrichtungscode'), 'EFGH-5678')
-    await userEvent.click(screen.getByRole('button', { name: 'Code übernehmen' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Mit diesem Code fortfahren' }))
 
     expect(await screen.findByLabelText('Wissensbasis firma/wissen')).toBeInTheDocument()
   })
@@ -213,6 +225,78 @@ describe('SetupPage and Setup Steps', () => {
     expect(submitButton).toBeEnabled()
   })
 
+  it('explains when project search has no matches', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ items: [], hasMore: false }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+
+    renderWithQuery(<SourcesStep onCompleted={() => {}} />)
+
+    expect(await screen.findByRole('heading', { name: 'Keine Projekte gefunden' })).toBeInTheDocument()
+    expect(screen.getByText(/Prüfe den Suchbegriff oder ob dein GitLab-Zugriffstoken Leserechte/)).toBeInTheDocument()
+  })
+
+  it('offers a retry if loading projects fails', async () => {
+    let calls = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      calls += 1
+      if (calls === 1) {
+        return new Response(JSON.stringify({ detail: 'GitLab ist nicht erreichbar' }), {
+          status: 503,
+          headers: { 'Content-Type': 'application/problem+json' },
+        })
+      }
+      return new Response(
+        JSON.stringify({
+          items: [{ id: 1, pathWithNamespace: 'firma/wissen', name: 'Wissen', defaultBranch: 'main', branches: ['main'], suggestedLiveBranch: null }],
+          hasMore: false,
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      )
+    })
+
+    renderWithQuery(<SourcesStep onCompleted={() => {}} />)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('GitLab ist nicht erreichbar')
+    await userEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+    expect(await screen.findByLabelText('Wissensbasis firma/wissen')).toBeInTheDocument()
+  })
+
+  it('loads more projects only when requested', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = new URL(typeof input === 'string' ? input : input.toString(), 'http://localhost')
+      if (url.searchParams.get('page') === '1') {
+        return new Response(
+          JSON.stringify({
+            items: [{ id: 1, pathWithNamespace: 'firma/wissen', name: 'Wissen', defaultBranch: 'main', branches: ['main'], suggestedLiveBranch: null }],
+            hasMore: true,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      }
+      return new Response(
+        JSON.stringify({
+          items: [{ id: 2, pathWithNamespace: 'firma/shop', name: 'Shop', defaultBranch: 'main', branches: ['main'], suggestedLiveBranch: 'prod' }],
+          hasMore: false,
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      )
+    })
+
+    renderWithQuery(<SourcesStep onCompleted={() => {}} />)
+
+    expect(await screen.findByLabelText('Wissensbasis firma/wissen')).toBeInTheDocument()
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    await userEvent.click(screen.getByRole('button', { name: 'Weitere Projekte laden' }))
+
+    expect(await screen.findByLabelText('Wissensbasis firma/shop')).toBeInTheDocument()
+    expect(fetchSpy).toHaveBeenCalledTimes(2)
+    expect(screen.queryByRole('button', { name: 'Weitere Projekte laden' })).not.toBeInTheDocument()
+  })
+
   it('falls back to free text when no model list', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ models: [] }), {
@@ -238,7 +322,7 @@ describe('SetupPage and Setup Steps', () => {
 
     const { container } = renderWithQuery(<GitLabStep onCompleted={() => {}} />)
 
-    const patInput = screen.getByLabelText('Personal Access Token (PAT)')
+    const patInput = screen.getByLabelText('GitLab-Zugriffstoken')
     await userEvent.type(patInput, 'glpat-super-secret-value')
     await userEvent.click(screen.getByRole('button', { name: 'Weiter' }))
 
@@ -247,6 +331,57 @@ describe('SetupPage and Setup Steps', () => {
     })
     expect(patInput).toHaveValue('')
     expect(container.innerHTML).not.toContain('glpat-super-secret-value')
+  })
+
+  it('keeps the token available after a failed validation and explains missing scopes', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({
+        code: 'GITLAB_SCOPE_MISSING',
+        detail: 'required scopes missing',
+      }), {
+        status: 422,
+        headers: { 'Content-Type': 'application/problem+json' },
+      }),
+    )
+
+    renderWithQuery(<GitLabStep onCompleted={() => {}} />)
+
+    const tokenInput = screen.getByLabelText('GitLab-Zugriffstoken')
+    await userEvent.type(tokenInput, 'glpat-test-token')
+    await userEvent.click(screen.getByRole('button', { name: 'Weiter' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Aktiviere in GitLab die Berechtigungen read_api und read_repository')
+    expect(tokenInput).toHaveValue('glpat-test-token')
+  })
+
+  it('reuses saved GitLab credentials when the fields are left empty', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ username: 'stored-user' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+
+    renderWithQuery(
+      <GitLabStep
+        mode="setup"
+        sources={{ GITLAB_URL: 'DB', GITLAB_PAT: 'DB' }}
+        onCompleted={() => {}}
+      />,
+    )
+
+    expect(screen.getByLabelText('GitLab-Adresse')).toHaveValue('')
+    expect(screen.getByLabelText('GitLab-Zugriffstoken')).toHaveValue('')
+    await userEvent.click(screen.getByRole('button', { name: 'Weiter' }))
+
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledWith(
+        '/api/setup/gitlab',
+        expect.objectContaining({
+          body: JSON.stringify({ url: '', pat: '' }),
+        }),
+      )
+    })
   })
 
   it('sends parsed codePaths for selected code projects', async () => {

@@ -195,6 +195,8 @@ export const apiPaths = {
   setupAiModels: '/api/setup/ai/models',
   setupAi: '/api/setup/ai',
   adminSettings: '/api/admin/settings',
+  adminGitLab: '/api/admin/settings/gitlab',
   adminSources: '/api/admin/sources',
+  adminGitLabProjects: '/api/admin/sources/gitlab-projects',
   docRuns: '/api/doc-runs',
 } as const

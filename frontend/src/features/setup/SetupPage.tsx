@@ -8,7 +8,17 @@ import SourcesStep from './steps/SourcesStep'
 import AiStep from './steps/AiStep'
 import DoneStep from './steps/DoneStep'
 
-function computeInitialStep(status: SetupStatus): number {
+type SetupStep = 1 | 2 | 3 | 4 | 5
+
+const stepTitles: Record<SetupStep, string> = {
+  1: 'Administrator anlegen',
+  2: 'GitLab verbinden',
+  3: 'Wissensquellen auswählen',
+  4: 'KI verbinden',
+  5: 'Einrichtung abgeschlossen',
+}
+
+function computeInitialStep(status: SetupStatus): SetupStep {
   if (!status.adminExists) return 1
   if (status.missing.includes('GITLAB_PAT') || status.missing.includes('GITLAB_URL')) return 2
   if (!status.vaultChosen) return 3
@@ -27,7 +37,7 @@ export default function SetupPage() {
   const queryClient = useQueryClient()
   const [setupCode, setSetupCode] = useState('')
   const [pendingCode, setPendingCode] = useState('')
-  const [stepOverride, setStepOverride] = useState<number | null>(null)
+  const [stepOverride, setStepOverride] = useState<SetupStep | null>(null)
 
   const statusQuery = useQuery({
     queryKey: ['setup-status'],
@@ -53,7 +63,7 @@ export default function SetupPage() {
   const needsSetupCode = currentStep >= 2 && currentStep <= 4 && status.adminExists && !status.adminAuthenticated
   const codeRequired = needsSetupCode && !setupCode.trim()
 
-  const refreshAndAdvance = async (nextStep: number) => {
+  const refreshAndAdvance = async (nextStep: SetupStep) => {
     await queryClient.invalidateQueries({ queryKey: ['setup-status'] })
     setStepOverride(nextStep)
   }
@@ -67,13 +77,23 @@ export default function SetupPage() {
 
   return (
     <main className="onboarding-page page">
-      <div className="onboarding-progress" aria-label={`Schritt ${currentStep} von 5`}>
+      <p className="setup-progress-label" aria-live="polite">
+        Schritt {currentStep} von 5: {stepTitles[currentStep]}
+      </p>
+      <div
+        className="onboarding-progress"
+        role="progressbar"
+        aria-label="Einrichtungsfortschritt"
+        aria-valuemin={1}
+        aria-valuemax={5}
+        aria-valuenow={currentStep}
+      >
         <span style={{ width: `${currentStep * 20}%` }} />
       </div>
       {needsSetupCode && (
         <form onSubmit={handleConfirmSetupCode} className="stack" aria-label="Einrichtungscode bestätigen">
           <p className="page-lead">
-            Ein Administrator existiert bereits, du bist aber nicht angemeldet. Gib den 8-stelligen Einrichtungscode aus dem Server-Log (<code>docker compose logs app</code>) ein, um fortzufahren.
+            Ein Administratorkonto ist bereits vorhanden. Melde dich an oder gib den Einrichtungscode aus dem Log des company-brain-Servers ein, um fortzufahren.
           </p>
           <label className="field">
             Einrichtungscode
@@ -87,9 +107,9 @@ export default function SetupPage() {
             />
           </label>
           <button type="submit" className="button" disabled={!pendingCode.trim()}>
-            Code übernehmen
+            Mit diesem Code fortfahren
           </button>
-          {setupCode.trim() && <p role="status">Einrichtungscode übernommen.</p>}
+          {setupCode.trim() && <p role="status">Code eingegeben. Er wird beim nächsten Schritt geprüft.</p>}
         </form>
       )}
       {currentStep === 1 && (

@@ -13,10 +13,11 @@ RUN chmod +x mvnw && ./mvnw -B -q -DskipTests package
 
 FROM eclipse-temurin:25-jre
 # git is needed to read the configured repositories; curl is used by container healthchecks
+# pebble (service manager of the Ubuntu base image) is unused here and ships an outdated Go stdlib (HIGH CVEs)
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git curl \
-    && rm -rf /var/lib/apt/lists/* \
+    && rm -rf /var/lib/apt/lists/* /usr/bin/pebble \
     && useradd --system --create-home openbrain \
     && mkdir -p /app/data && chown openbrain /app/data
 USER openbrain
