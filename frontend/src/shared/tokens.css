@@ -8,7 +8,10 @@
   /* Text und Flächen */
   --ink: #0F172A; --soft: #475569; --line: #E2E8F0; --canvas: #F5F7FA; --paper: #FFFFFF;
   /* Tönungen (Status-Flächen) */
-  --vault-tint: #E6F0FA; --code-tint: #ECFDF5; --drift-tint: #FEF2F2; --wait-tint: #FFFBEB; --wait-ink: #92400E;
+  --vault-tint: #E6F0FA; --code-tint: #ECFDF5; --drift-tint: #FEF2F2; --wait-tint: #FFFBEB; --wait-ink: #92400E; --wait-edge: #F0CF7E;
+  /* Text und Flächen auf dem dunklen Assistenten-Panel (Overlays bleiben rgba-Alphawerte) */
+  --on-deep: #E7F1F3; --on-deep-soft: #B6C9CE; --on-deep-muted: #9DBAC2; --on-deep-faint: #AAC1C7; --on-deep-line: #BED3D8;
+  --on-deep-accent: #8FB8FF; --on-deep-pink: #F5A3C4; --on-deep-error: #FFB5C8; --deep-field: #143842; --on-deep-strong: #F5F8F8;
   /* Typografie: IBM Plex, wie in allen Frontends */
   --display: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
   --body: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
