@@ -83,6 +83,27 @@ class EvidenceValidatorTest {
         assertThat(validator.validate(verdict, sources("14 Tage", "30 days")).ok()).isFalse();
     }
 
+    @SuppressWarnings("NullAway")
+    @Test void missingVerdictIsRejected() {
+        assertThat(validator.validate(null, sources("14 Tage", "30 days")).ok()).isFalse();
+    }
+
+    @Test void verdictWithoutFindingNeedsNoEvidence() {
+        var verdict = new DriftVerdict(false, null, "", "", List.of(), List.of());
+        assertThat(validator.validate(verdict, sources("14 Tage", "30 days")).ok()).isTrue();
+    }
+
+    @Test void gapWithoutQuoteIsRejected() {
+        var area = new SearchedArea(vault, List.of("fachlich/**"), List.of());
+        var verdict = new DriftVerdict(true, FACHLICH_FEHLT, "a", "gap", List.of(), List.of(area));
+        assertThat(validator.validate(verdict, sources("14 Tage", "30 days")).reason()).isEqualTo("gap requires a verified quote");
+    }
+
+    @Test void modelMustNotReportDocumentationGaps() {
+        var verdict = new DriftVerdict(true, DOKU_NICHT_GEPFLEGT, "a", "gap", List.of(), List.of());
+        assertThat(validator.validate(verdict, sources("14 Tage", "30 days")).ok()).isFalse();
+    }
+
     private DriftVerdict contradiction(Quote... quotes) {
         return new DriftVerdict(true, WIDERSPRUCH, "a", "contradiction", List.of(quotes), List.of());
     }

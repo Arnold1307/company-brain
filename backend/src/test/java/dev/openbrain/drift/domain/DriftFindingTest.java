@@ -140,6 +140,38 @@ class DriftFindingTest {
                 .hasMessageContaining("Evidence source");
     }
 
+    @Test
+    void changeStatusFollowsTheRequestedTarget() {
+        DriftFinding finding = finding();
+
+        finding.changeStatus(IN_BEARBEITUNG, USER, null);
+        finding.changeStatus(BEHOBEN, USER, " erledigt ");
+        finding.changeStatus(OFFEN, USER, null);
+        finding.changeStatus(AKZEPTIERT, USER, " bewusst ");
+
+        assertThat(finding.history()).extracting(FindingStatusChange::to)
+                .containsExactly(IN_BEARBEITUNG, BEHOBEN, OFFEN, AKZEPTIERT);
+        assertThat(finding.history()).extracting(FindingStatusChange::reason)
+                .containsExactly(null, "erledigt", null, "bewusst");
+        assertThat(finding.status()).isEqualTo(AKZEPTIERT);
+    }
+
+    @Test
+    void keepsWhatItWasOpenedWith() {
+        Quote quote = new Quote(new SourceId(1), "README.md", dev.openbrain.catalog.RefKind.LIVE,
+                "0123456789abcdef0123456789abcdef01234567", "quote");
+        DriftFinding finding = DriftFinding.open(
+                WIDERSPRUCH, Set.of(new SourceId(1)), "fingerprint", "NEU", "NOT_LIVE", "Befundtext", List.of(quote));
+
+        assertThat(finding.type()).isEqualTo(WIDERSPRUCH);
+        assertThat(finding.sources()).containsExactly(new SourceId(1));
+        assertThat(finding.fingerprint()).isEqualTo("fingerprint");
+        assertThat(finding.origin()).isEqualTo("NEU");
+        assertThat(finding.stage()).isEqualTo("NOT_LIVE");
+        assertThat(finding.text()).isEqualTo("Befundtext");
+        assertThat(finding.evidence()).containsExactly(quote);
+    }
+
     private static DriftFinding finding() {
         return DriftFinding.open(
                 WIDERSPRUCH,
