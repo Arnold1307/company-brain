@@ -1,5 +1,8 @@
 # Open Brain: Domänenbegriffe
 
+Einstieg: [README](README.md) · [INTRODUCTION](INTRODUCTION.md) ·
+[Architekturübersicht](docs/overview.svg).
+
 Diese Begriffe gelten einheitlich in Code, API und Oberfläche (Spec Abschnitte 4 und 7, Clean-Code-Regeln in Abschnitt 10). Neue Begriffe kommen hier zuerst hinein.
 
 | Begriff | Bedeutung | Im Code |

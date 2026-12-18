@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="660" viewBox="0 0 1120 660" role="img" aria-labelledby="title desc">
+  <title id="title">company-brain architecture overview</title>
+  <desc id="desc">The React application is packaged into the Spring Boot service. The modular backend uses PostgreSQL and integrates with GitLab sources, AI services, company-mcp events, and optional SearXNG web search.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#71819b"/></marker>
+    <style>
+      text{font-family:Segoe UI,Arial,sans-serif;fill:#edf3ff}.title{font-size:27px;font-weight:700}.sub{font-size:14px;fill:#b8c5d8}.head{font-size:17px;font-weight:700}.body{font-size:13px;fill:#d2dceb}.tiny{font-size:12px;fill:#bdc9dc}.client{fill:#153047;stroke:#48a1c2;stroke-width:1.5}.backend{fill:#202b4a;stroke:#8584e9}.db{fill:#17382f;stroke:#50bf91}.source{fill:#3a2c21;stroke:#e6a652}.service{fill:#362b3b;stroke:#bd83c3}.line{stroke:#71819b;stroke-width:2;fill:none;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect width="1120" height="660" rx="18" fill="#0c1422"/>
+  <text x="44" y="52" class="title">company-brain · governed knowledge and evidence</text>
+  <text x="44" y="78" class="sub">A human-centered knowledge platform: evidence-backed findings and proposal-based updates.</text>
+
+  <rect x="44" y="145" width="190" height="122" rx="14" class="client"/>
+  <text x="67" y="180" class="head">Browser</text><text x="67" y="208" class="body">React application</text><text x="67" y="234" class="tiny">Wiki · chat · drift · docgen</text><text x="67" y="253" class="tiny">Bundled into backend image</text>
+  <path d="M234 206H286" class="line"/>
+
+  <rect x="296" y="113" width="473" height="388" rx="17" class="backend"/>
+  <text x="322" y="150" class="head">Spring Boot · Spring Modulith</text>
+  <rect x="324" y="172" width="417" height="105" rx="10" fill="#192641" stroke="#6262ae"/>
+  <text x="346" y="202" class="body">catalog · ingestion · drift · review · docgen</text>
+  <text x="346" y="228" class="body">wiki · knowledge · assistant · context · agent</text>
+  <text x="346" y="254" class="tiny">identity · settings · setup · AccessScope</text>
+  <rect x="324" y="296" width="190" height="82" rx="10" class="service"/>
+  <text x="345" y="328" class="body">Evidence controls</text><text x="345" y="352" class="tiny">Citations · secret masking</text>
+  <rect x="551" y="296" width="190" height="82" rx="10" class="service"/>
+  <text x="572" y="328" class="body">User context</text><text x="572" y="352" class="tiny">Scope-aware access</text>
+  <rect x="324" y="398" width="417" height="74" rx="10" fill="#21223f" stroke="#7770bc"/>
+  <text x="346" y="427" class="body">Browser routes + REST endpoints + read-only JSON-RPC /mcp</text>
+  <text x="346" y="452" class="tiny">Service-side integration boundary · no direct UI-to-provider access</text>
+
+  <rect x="881" y="126" width="193" height="116" rx="13" class="db"/>
+  <text x="906" y="163" class="head">PostgreSQL 17</text><text x="906" y="190" class="body">Flyway · pgvector</text><text x="906" y="216" class="tiny">Sources · chunks · audit</text>
+  <path d="M769 204H872" class="line"/>
+
+  <rect x="882" y="300" width="192" height="82" rx="13" class="source"/>
+  <text x="906" y="333" class="head">GitLab sources</text><text x="906" y="359" class="body">Vault · code projects</text>
+  <path d="M769 340H873" class="line"/>
+
+  <rect x="97" y="382" width="204" height="97" rx="13" class="source"/>
+  <text x="119" y="416" class="head">AI provider</text><text x="119" y="443" class="body">Configured gateway / LLM</text><text x="119" y="465" class="tiny">Secret-gated requests</text>
+  <path d="M296 430H315" class="line"/>
+
+  <rect x="832" y="452" width="242" height="102" rx="13" class="source"/>
+  <text x="856" y="486" class="head">SDLC integrations</text><text x="856" y="513" class="body">company-mcp events · SearXNG*</text><text x="856" y="536" class="tiny">*Optional web-search profile</text>
+  <path d="M769 437H822" class="line"/>
+
+  <text x="47" y="594" class="sub">A finding needs a verifiable citation. Vault changes remain proposals until reviewed and merged by a person.</text>
+  <text x="47" y="620" class="tiny">Local Compose runs db + app; React static assets are built into the Spring Boot jar.</text>
+</svg>
