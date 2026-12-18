@@ -8,9 +8,13 @@ Rolle im SDLC-Workspace (ADR-003, konsolidiert): Einheitliche Wissens-Plattform 
 
 Für Onboarding siehe [INTRODUCTION.md](INTRODUCTION.md). Das Diagramm zeigt
 Browser, Backend, Datenbank und Integrationen:
-[Architekturübersicht](docs/overview.svg). Eine UI-Aufnahme ist nicht enthalten:
-die lokale Browserprüfung zeigte nur den Ladebildschirm, da API/Backend nicht
-verfügbar war.
+[Architekturübersicht](docs/overview.svg).
+
+![Angemeldete company-brain-Onboarding-Seite im lokalen Testsetup](docs/screenshots/ui.png)
+
+Die Aufnahme zeigt einen angemeldeten lokalen Admin im Onboarding, keine
+Login-Seite. GitLab-Zugriff und Vault sind fuer den vollstaendigen Produktbereich
+weiterhin erforderlich; siehe [Lokale Demo](docs/local-demo.md).
 
 ## Funktionen
 
@@ -42,6 +46,16 @@ docker compose up -d --build
 ```
 
 Danach `http://localhost:8080` im Browser öffnen und den Einrichtungscode aus `docker compose logs app` eingeben. Optional können alle Einstellungen vorab über Umgebungsvariablen (siehe [`.env.example`](.env.example)) gesetzt werden.
+
+### Lokaler Testadmin und Testdaten
+
+Beim Bootstrap kann ein lokales Testkonto wie `demo-admin@openbrain.local`
+angelegt werden; das Passwort wird lokal gesetzt und ist kein gemeinsamer
+Seed-Wert. Fuer geschuetzte Produktbereiche muessen Einrichtung, GitLab-Zugang
+und ein dedizierter Test-Vault abgeschlossen sein. Keine Platzhalter-Tokens als
+echte GitLab-Zugangsdaten verwenden. Die Offline-Drift-Evaluation nutzt 40
+synthetische Faelle (`./mvnw verify -Peval` in `backend/`). Details:
+[docs/local-demo.md](docs/local-demo.md).
 
 Ist Host-Port 5432 belegt, die Datenbank nur auf dem Host umbiegen und `docker-compose.yml` unverändert lassen:
 
