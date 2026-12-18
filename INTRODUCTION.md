@@ -27,8 +27,11 @@ Lesende Operationen laufen im jeweiligen `AccessScope`.
 [Drift-Eval-Grenzen](docs/eval-drift.md) ·
 [API- und Architekturdetails](README.md#aufbau).
 
-Es ist keine UI-Aufnahme beigefügt: bei der lokalen Browserprüfung war die
-API/Backend nicht verfügbar und die Oberfläche blieb im Ladezustand.
+![Angemeldete company-brain-Onboarding-Seite im lokalen Testsetup](docs/screenshots/ui.png)
+
+Das Bild zeigt den angemeldeten lokalen Admin im Onboarding, keine Login-Seite.
+Der vollstaendige Produktbereich erfordert einen GitLab-Zugang und einen
+dedizierten Test-Vault; siehe [Lokale Demo](docs/local-demo.md).
 
 ## Lokal starten
 
