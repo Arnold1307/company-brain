@@ -4,6 +4,14 @@ Zeigt, wo die fachliche Doku und der Code eines Projekts auseinanderlaufen. Open
 
 Rolle im SDLC-Workspace (ADR-003, konsolidiert): Einheitliche Wissens-Plattform für Code-Wiki (`wiki`), Abweichungsprüfung (`drift`), Merge-Request-Prüfung (`review`), Code-zu-Doku-Erzeugung (`docgen`), Wissens-Chat mit Context-Ring, Kontext-Zirkeln, Ad-hoc-Uploads und Agenten. `POST /mcp` ist der lesende JSON-RPC-Server (`brain_search`, `brain_resolve_wiki_ref`, `brain_read_document`, `brain_list_projects`) unter `AccessScope`. Gesamtbild: [`sdlc-plattform/PROJEKTUEBERSICHT.md`](../sdlc-plattform/PROJEKTUEBERSICHT.md).
 
+## Einstieg
+
+Für Onboarding siehe [INTRODUCTION.md](INTRODUCTION.md). Das Diagramm zeigt
+Browser, Backend, Datenbank und Integrationen:
+[Architekturübersicht](docs/overview.svg). Eine UI-Aufnahme ist nicht enthalten:
+die lokale Browserprüfung zeigte nur den Ladebildschirm, da API/Backend nicht
+verfügbar war.
+
 ## Funktionen
 
 - **Katalog der Quellen:** Vault und Projekte mit ihren Refs (`main`, `develop`, `live`), Commit-Ständen und optionalen `codePaths` für `docgen`; der letzte gute Stand bleibt aktiv, wenn ein Sync fehlschlägt.
@@ -53,6 +61,15 @@ Backend allein (aus `backend/`): `./mvnw verify`. Frontend allein (aus `frontend
 ## Evaluation
 
 Offline-Korpus mit 40 synthetischen Fällen für die Drift-Erkennung: `./mvnw verify -Peval` (aus `backend/`), Bericht unter `backend/target/eval/drift-report.md`. Ein Live-Modelllauf ist bewusst nicht enthalten; er braucht einen freigegebenen Anbieter, Zugangsdaten und Budget. Details: [`docs/eval-drift.md`](docs/eval-drift.md).
+
+## Entwicklung und Tests
+
+Java 25 ist erforderlich. Backend-Tests aus `backend/` mit `./mvnw verify`,
+Frontend-Prüfung aus `frontend/` mit `npm run check`. Der synthetische
+Drift-Eval-Lauf ist separat: `./mvnw verify -Peval` aus `backend/`.
+Live-Modell-Evaluation ist keine Standardprüfung und erfordert freigegebenen
+Provider, Zugangsdaten und Budget. Konfiguration erfolgt über `.env.example`
+oder Umgebungsvariablen; Schlüssel nicht in Git einchecken.
 
 ## Offen
 
