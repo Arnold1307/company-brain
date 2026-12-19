@@ -65,22 +65,47 @@ KI-Einstellungen sind bereits über `.env` gesetzt, benötigen aber keine
 Anbindung an einen echten Anbieter. Nach dem Speichern der Wissensbasis und
 der persönlichen GitLab-Verbindung sind die geschützten Ansichten erreichbar.
 
-Drei fiktive Wiki-Seiten lassen sich danach als gemeinsamer, reproduzierbarer
-Snapshot in die App-Datenbank laden:
+Drei fiktive Wiki-Seiten aus dem bisherigen Funktionsbeispiel und drei
+LumenPay-Fachseiten lassen sich danach gemeinsam mit dem vollständigen lokalen
+Demo-Datensatz laden:
 
 ```powershell
 python tools\seed_local_demo.py
 ```
 
-Der Seed benötigt `COMPANY_BRAIN_SERVICE_TOKEN` aus der ignorierten `.env`.
-Alle Seiten erhalten dieselbe synthetische Commit-ID, damit jede Seite über
-den aktiven Snapshot auffindbar bleibt. Öffne danach
-`http://localhost:18083/wiki` und löse zum Beispiel
-`demo/knowledge-vault/wiki/drift-check.md` auf. Die Seiten enthalten nur
-synthetische Inhalte; Änderungen an der lokalen Datenbank bleiben in den
-eigenen Demo-Volumes. `OPEN_BRAIN_JOBS_ENABLED=false` verhindert, dass die App
-einen Git-Clone vom REST-Stub anfordert; der Stub bietet absichtlich keinen
-Git-Clone an.
+Der Seed benötigt `COMPANY_BRAIN_SERVICE_TOKEN`, `LOCAL_DEMO_EMAIL` und
+`LOCAL_DEMO_PASSWORD` aus der ignorierten `.env`. Er meldet sich am lokalen
+Demo-Konto an, konfiguriert neben dem Vault genau ein fiktives Projekt
+(`demo/lumenpay-checkout`) und schreibt weitere Beispieldaten ausschließlich
+in die lokale Demo-Datenbank. Er bricht ab, wenn dort nicht genau der aktive
+Demo-Administrator als einziger Benutzer vorhanden ist.
+
+Das Beispielszenario heißt **LumenPay Checkout Platform** und behandelt die
+fiktive Domäne digitale Zahlungen: Beträge in Cent, Checkout-Idempotenz,
+Settlement am Folgetag und signierte Webhooks. Es enthält absichtlich einen
+nachvollziehbaren Wissenskonflikt: Die Domain-Regel begrenzt Idempotency-Keys
+auf 24 Stunden, während das LIVE-README noch 72 Stunden nennt. Vault und
+Projekt erhalten verknüpfte Dokumente, aktive Branch-Snapshots, einen
+offenen Befund, Änderungen, einen Doku-Lauf, einen Kontext-Zirkel, einen
+Ad-hoc-Upload und einen manuell ausführbaren Agenten. Die MCP-Token-Ansicht
+enthält einen ausdrücklich ungültigen Demo-Token für die reservierte,
+nicht erreichbare Domain `mcp.example.test`; er stellt keine Verbindung her.
+Vault und Projekt verwenden `demo-admin` als Standardverantwortlichen, sodass
+die Statusansicht keine unkonfigurierten Quellen meldet.
+Der private GitLab-Stub
+liefert außerdem nur synthetische Projekt-, Branch-, Merge-Request- und
+Vergleichsdaten für die Vorschlagsansicht; er führt keine Git-Schreiboperation
+aus. Eigentümer der nutzerbezogenen Datensätze ist ausschließlich
+`demo-admin@openbrain.local`.
+
+Öffne danach `http://localhost:18083`. Unter anderem zeigen Startseite,
+Vault/Graph, Projektseiten, Änderungen, Befunde, Vorschläge, Doku aus Code,
+Kontext und Agenten den zusammenhängenden Beispieldatensatz. Im Code-Wiki
+lassen sich z. B. `demo/knowledge-vault/wiki/lumenpay-idempotency.md` und
+`demo/knowledge-vault/wiki/lumenpay-checkout.md` auflösen. Alle Inhalte,
+Autorennamen und Referenzen sind synthetisch und bleiben in den eigens für
+diese Demo angelegten Volumes. `OPEN_BRAIN_JOBS_ENABLED=false` hält echte
+Repository-Synchronisierungen deaktiviert.
 
 Die Screenshots zeigen eine angemeldete Code-Wiki-Referenz sowie die
 konfigurierte lokale Wissensbasis. Die GitLab- und KI-Endpunkte bleiben ausschließlich
@@ -93,8 +118,9 @@ wird nicht simuliert.
 
 ## Synthetische Testdaten
 
-Das unabhängige Modul `data-init` erzeugt reproduzierbare Beispieldaten für
-lokale Entwicklung:
+Das unabhängige Modul `data-init` erzeugt nur JSON-Metadaten zu drei
+synthetischen Personas und Szenarien; es befüllt keine App-Seiten und erzeugt
+keine Anmeldekonten:
 
 ```powershell
 mvn -f data-init\pom.xml spring-boot:run
