@@ -24,11 +24,13 @@ import SetupPage from './features/setup/SetupPage'
 import SettingsPage from './features/settings/SettingsPage'
 import SourcesPage from './features/settings/SourcesPage'
 import DocGenPage from './features/docgen/DocGenPage'
+import { GlobalHelpLayout } from './shared/ui/PageHelp'
 
 function GoLiveRedirect() { const { id } = useParams(); return <Navigate to={`/projects/${id}?tab=go-live`} replace /> }
 function ActivateRedirect() { return <Navigate to={{ pathname: '/konto-einrichten', search: window.location.search }} replace /> }
 function ProtectedLayout() { return <AppShell><Outlet /></AppShell> }
 const router = createBrowserRouter([
+  { element: <GlobalHelpLayout />, children: [
   { path: '/einrichtung', element: <SetupPage /> },
   { path: '/login', element: <LoginPage /> },
   { path: '/konto-einrichten', element: <LoginPage activation /> },
@@ -59,6 +61,7 @@ const router = createBrowserRouter([
     { path: '/doku/:runId', element: <DocGenPage /> },
     { path: '/status', element: <StatusPage /> },
     { path: '*', element: <Navigate to="/" replace /> },
+  ] },
   ] },
 ])
 

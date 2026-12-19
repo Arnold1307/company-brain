@@ -67,7 +67,7 @@ public final class DemoRepos {
             deleteRecursively(bare);
             Files.createDirectories(bare);
             runGit(bare, Map.of(), List.of("init", "--bare", "--initial-branch=main"));
-            runGit(bare, Map.of(), List.of("config", "uploadpack.allowFilter", "true"));
+            runGit(bare, Map.of(), List.of("--git-dir=" + bare, "config", "uploadpack.allowFilter", "true"));
 
             work = Files.createTempDirectory("open-brain-demo-work-" + shortName + "-");
             runGit(work, Map.of(), List.of("init", "--initial-branch=main"));
@@ -133,7 +133,11 @@ public final class DemoRepos {
 
     private static boolean hasMainRef(Path bare) {
         try {
-            String out = runGit(bare, Map.of(), List.of("rev-parse", "--verify", "refs/heads/main")).strip();
+            String out = runGit(
+                            bare,
+                            Map.of(),
+                            List.of("--git-dir=" + bare, "rev-parse", "--verify", "refs/heads/main"))
+                    .strip();
             return !out.isEmpty();
         } catch (RuntimeException e) {
             return false;

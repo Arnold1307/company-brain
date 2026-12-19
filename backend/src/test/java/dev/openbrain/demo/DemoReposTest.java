@@ -46,6 +46,7 @@ class DemoReposTest {
         try {
             var cmd = new java.util.ArrayList<String>();
             cmd.add("git");
+            cmd.add("--git-dir=" + repoDir);
             cmd.addAll(List.of(args));
             Process p = new ProcessBuilder(cmd)
                     .directory(repoDir.toFile())

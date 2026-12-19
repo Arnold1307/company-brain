@@ -1,8 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import AppShell from './AppShell'
+import PageHelp from './PageHelp'
 
 function Location() { const location = useLocation(); return <output data-testid="location">{location.pathname + location.search}</output> }
 function mount(path: string, response: Response) {
@@ -12,6 +14,21 @@ function mount(path: string, response: Response) {
 }
 
 describe('AppShell', () => {
+  it('opens focused, page-specific help and closes with Escape', async () => {
+    const user = userEvent.setup()
+    mount('/vault', new Response(JSON.stringify({ id: 1, name: 'Mara', email: 'mara@example.test', role: 'USER', onboarding: { completed: true, step: 3 }, gitlab: { state: 'CONNECTED', username: 'mara', expiresAt: null, canPropose: false }, sso: null }), { status: 200 }))
+    await screen.findByRole('heading', { name: 'Vault' })
+    render(<MemoryRouter initialEntries={['/vault']}><PageHelp /></MemoryRouter>)
+    const trigger = screen.getByRole('button', { name: 'Hilfe zu Wissensraum' })
+    await user.click(trigger)
+    expect(screen.getByRole('dialog', { name: 'Wissensraum' })).toBeVisible()
+    expect(screen.getByText(/Wissensraum bündelt freigegebene Dokumente/)).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Hilfe schließen' })).toHaveFocus()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus()
+  })
+
   it('warns 14 days before access expires', async () => {
     mount('/vault', new Response(JSON.stringify({ id: 1, name: 'Mara', email: 'mara@example.test', role: 'USER', onboarding: { completed: true, step: 3 }, gitlab: { state: 'CONNECTED', username: 'mara', expiresAt: new Date(Date.now() + 14 * 86400000).toISOString(), canPropose: false }, sso: null }), { status: 200 }))
     expect(await screen.findByText(/Zugang gilt noch 14 Tage/)).toBeVisible()
