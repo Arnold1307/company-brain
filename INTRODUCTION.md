@@ -58,3 +58,9 @@ Beginne mit [README.md](README.md), den
 [Produktentscheidungen](docs/superpowers/specs/2026-11-05-open-brain-design.md)
 und [CONTEXT.md](CONTEXT.md). Für Tests [docs/eval-drift.md](docs/eval-drift.md)
 und für aktuelle Architekturdetails die Modul-Dokumentation im Backend lesen.
+
+## Engineering-Leitfaden und Agenten
+
+- [Engineering- und Spezifikationsleitfaden](docs/engineering-guide.md)
+- [Agent-Anweisungen](AGENTS.md)
+- [Skills](.agents/skills/) und [Agents](.agents/agents/)
