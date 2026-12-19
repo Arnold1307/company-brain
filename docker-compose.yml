@@ -6,7 +6,7 @@ services:
       POSTGRES_USER: openbrain
       POSTGRES_PASSWORD: ${DB_PASSWORD:-${OPEN_BRAIN_DB_PASSWORD:-openbrain}}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:${OPEN_BRAIN_DB_HOST_PORT:-5432}:5432"
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
@@ -27,6 +27,7 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-${OPEN_BRAIN_DB_PASSWORD:-openbrain}}
       OPEN_BRAIN_DATA_DIR: /app/data
       OPEN_BRAIN_CONFIG: ${OPEN_BRAIN_CONFIG:-}
+      OPEN_BRAIN_JOBS_ENABLED: ${OPEN_BRAIN_JOBS_ENABLED:-true}
       GITLAB_URL: ${GITLAB_URL:-}
       GITLAB_PAT: ${GITLAB_PAT:-}
       GITLAB_WEBHOOK_SECRET: ${GITLAB_WEBHOOK_SECRET:-}
@@ -54,7 +55,25 @@ services:
       - app-data:/app/data
     ports:
       # Im SDLC-Workspace mit OPEN_BRAIN_HTTP_PORT=8083 starten (Prometheus/Probe in sdlc-plattform).
-      - "${OPEN_BRAIN_HTTP_PORT:-8080}:8080"
+      - "127.0.0.1:${OPEN_BRAIN_HTTP_PORT:-8080}:8080"
+
+  demo-gitlab:
+    profiles: ["local-demo"]
+    image: python:3.13-alpine
+    command: ["python", "/app/local_demo_gitlab.py"]
+    environment:
+      LOCAL_DEMO_GITLAB_TOKEN: ${LOCAL_DEMO_GITLAB_TOKEN:-glpat-local-demo-token}
+    volumes:
+      - ./tools/local_demo_gitlab.py:/app/local_demo_gitlab.py:ro
+
+  demo-ai:
+    profiles: ["local-demo"]
+    image: python:3.13-alpine
+    command: ["python", "/app/local_demo_ai.py"]
+    environment:
+      LOCAL_DEMO_AI_KEY: ${LOCAL_DEMO_AI_KEY:-local-demo-ai-key}
+    volumes:
+      - ./tools/local_demo_ai.py:/app/local_demo_ai.py:ro
 
   searxng:
     profiles: ["websearch"]
