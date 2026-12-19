@@ -1,5 +1,7 @@
 # company-brain: lokale Demo und Testkonto
 
+Architektur, Dokumentationsquellen und Änderungsregeln: [Engineering-Leitfaden](engineering-guide.md).
+
 Der lokale Erststart legt kein gemeinsames Standardpasswort an. Beim
 Bootstrap-Setup kann ein isoliertes Testkonto, zum Beispiel
 `demo-admin@openbrain.local`, erstellt werden; das Passwort wird bei der
