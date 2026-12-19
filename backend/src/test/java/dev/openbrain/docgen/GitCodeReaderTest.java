@@ -40,8 +40,8 @@ class GitCodeReaderTest {
         Files.createDirectories(bare);
         Files.createDirectories(work);
         git(bare, "init", "--bare", "-b", "main");
-        git(bare, "config", "uploadpack.allowFilter", "true");
-        git(bare, "config", "uploadpack.allowAnySHA1InWant", "true");
+        git(bare, "--git-dir=" + bare, "config", "uploadpack.allowFilter", "true");
+        git(bare, "--git-dir=" + bare, "config", "uploadpack.allowAnySHA1InWant", "true");
         git(work, "init", "-b", "main");
         git(work, "remote", "add", "origin", bare.toString());
 

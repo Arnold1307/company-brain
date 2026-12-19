@@ -71,6 +71,11 @@ Start dann mit `docker compose -f docker-compose.yml -f compose.db-port.yml up -
 Dieses Compose exportiert keine Traces und keine Metriken (`OTEL_TRACES_EXPORT_ENABLED` und `OTEL_METRICS_EXPORT_ENABLED` sind `false`). Im Container ist `localhost:4318` kein Collector. Traces nur einschalten, wenn die URL erreichbar ist, zum Beispiel `OTEL_TRACES_EXPORT_ENABLED=true` und `OTEL_TRACES_ENDPOINT=http://otel-collector:4318/v1/traces`. `OTEL_EXPORTER_OTLP_ENDPOINT` hier nicht auf eine Trace-URL setzen: Micrometer hängt daran `/v1/metrics` an. Der Golden Path setzt den Trace-Export für company-brain selbst. Prometheus bleibt unter `/actuator/prometheus` (Rolle ADMIN).
 
 Backend allein (aus `backend/`): `./mvnw verify`. Frontend allein (aus `frontend/`): `npm run check`. Java 25 ist Voraussetzung.
+Git-basierte Tests erzeugen temporäre Bare-Repositories; für deren Zugriffe wird
+`--git-dir` explizit angegeben, damit sie auch mit `safe.bareRepository=explicit`
+funktionieren. Gezielt ausführbar sind sie mit
+`./mvnw -Dtest=DemoReposTest,GitCodeReaderTest test` (PowerShell:
+`.\mvnw.cmd '-Dtest=DemoReposTest,GitCodeReaderTest' test`).
 
 ## Evaluation
 
