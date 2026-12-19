@@ -36,13 +36,20 @@ dedizierten Test-Vault; siehe [Lokale Demo](docs/local-demo.md).
 ## Lokal starten
 
 Voraussetzung ist Java 25; Docker Compose ist der empfohlene Einstieg.
-Im Repository-Root `docker compose up -d --build` baut und startet Datenbank
-und Anwendung. Danach `http://localhost:8080` öffnen und den Einrichtungscode
+Im Repository-Root `docker compose up -d --build` startet das Profil
+`standalone` mit eigener Datenbank und Anwendung; optionale GitLab-, SearXNG-,
+company-mcp- und KI-Gateway-Integrationen bleiben deaktiviert. Danach
+`http://localhost:8080` öffnen und den Einrichtungscode
 aus `docker compose logs app` verwenden. Optionale Werte (z. B. GitLab,
 AI-Provider, Verschlüsselung, Tokens) stehen in `.env.example` und
 `docker-compose.yml`; nicht gesetzte Schlüssel bleiben leer bzw. deaktivieren
 die jeweilige Integration. Betriebsdetails und Collector-Konfiguration siehe
 [README](README.md#start).
+
+Für den gemeinsamen Betrieb mit company-mcp `OPEN_BRAIN_SPRING_PROFILES=integrated`
+setzen und die passenden `COMPANY_MCP_*`- sowie
+`OPEN_BRAIN_AI_GATEWAY_*`-Variablen konfigurieren. Die Gateway-Basis für
+Modellaufrufe kommt aus `AI_BASE_URL` (im Container endet sie auf `/llm/v1`).
 
 ## Tests
 

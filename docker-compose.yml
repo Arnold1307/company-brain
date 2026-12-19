@@ -21,6 +21,7 @@ services:
       db:
         condition: service_healthy
     environment:
+      SPRING_PROFILES_ACTIVE: ${OPEN_BRAIN_SPRING_PROFILES:-standalone}
       OPEN_BRAIN_DB_URL: jdbc:postgresql://db:5432/openbrain
       OPEN_BRAIN_DB_USER: openbrain
       DB_PASSWORD: ${DB_PASSWORD:-${OPEN_BRAIN_DB_PASSWORD:-openbrain}}

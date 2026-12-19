@@ -1,0 +1,10 @@
+open-brain:
+  events:
+    url: ${COMPANY_MCP_EVENTS_URL:}
+    token: ${COMPANY_MCP_SERVICE_TOKEN:}
+    tenant-id: ${COMPANY_MCP_TENANT_ID:}
+  ai:
+    gateway:
+      token: ${OPEN_BRAIN_AI_GATEWAY_TOKEN:}
+      tenant-id: ${OPEN_BRAIN_AI_GATEWAY_TENANT_ID:}
+      alias: ${OPEN_BRAIN_AI_GATEWAY_ALIAS:standard}
