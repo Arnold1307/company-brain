@@ -7,6 +7,8 @@
   --deep: #0B2545; --deep-2: #13345C;
   /* Text und Flächen */
   --ink: #0F172A; --soft: #475569; --line: #E2E8F0; --canvas: #F5F7FA; --paper: #FFFFFF;
+  /* Eingabefelder */
+  --field-line: #7C899B; --field-hover: #64748B; --field-placeholder: #64748B; --field-error: #B91C1C;
   /* Tönungen (Status-Flächen) */
   --vault-tint: #E6F0FA; --code-tint: #ECFDF5; --drift-tint: #FEF2F2; --wait-tint: #FFFBEB; --wait-ink: #92400E; --wait-edge: #F0CF7E;
   /* Text und Flächen auf dem dunklen Assistenten-Panel (Overlays bleiben rgba-Alphawerte) */

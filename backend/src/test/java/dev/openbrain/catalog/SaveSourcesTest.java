@@ -131,4 +131,21 @@ class SaveSourcesTest {
         assertThat(active.get(1).config().get("codePaths")).isEqualTo(List.of("src/**", "lib/**"));
         assertThat(active.get(2).config().get("codePaths")).isEqualTo(List.of());
     }
+
+    @Test
+    void preservesOwnerDefaultsWhenSourceIsSavedWithoutOwnerFields() {
+        FakeSourceRegistry registry = new FakeSourceRegistry();
+        SaveSources saveSources = new SaveSources(registry, new CatalogHolder(Optional::empty, e -> {}));
+
+        saveSources.save(
+                new VaultInput("company/wissen", "main", List.of("demo-admin")),
+                List.of(new ProjectInput(
+                        "company/shop", "Shop", "develop", "prod", null, null, null, null, List.of("demo-admin"))));
+        saveSources.save(
+                new VaultInput("company/wissen", "main"),
+                List.of(new ProjectInput("company/shop", "Shop", "develop", "prod", null, null, null)));
+
+        assertThat(registry.listActive().get(0).config().get("defaultOwners")).isEqualTo(List.of("demo-admin"));
+        assertThat(registry.listActive().get(1).config().get("owners")).isEqualTo(List.of("demo-admin"));
+    }
 }

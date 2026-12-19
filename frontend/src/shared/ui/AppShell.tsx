@@ -54,24 +54,37 @@ export default function AppShell({ children }: Props) {
   return <div className="app-shell">
     <nav className="sidebar" aria-label="Hauptnavigation">
       <Link className="brand" to="/vault"><Logo /><span>Open Brain</span></Link>
-      <p className="nav-label">ARBEITSBEREICH</p>
-      <NavLink to="/" end className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Start</NavLink>
-      <NavLink to="/chat" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Wissens-Chat</NavLink>
-      <NavLink to="/context" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Kontext-Zirkel</NavLink>
-      <NavLink to="/agents" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Agenten</NavLink>
-      <NavLink to="/wiki" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Code-Wiki</NavLink>
-      <NavLink to="/vault" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Wissensraum</NavLink>
-      <NavLink to="/projects" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Projekte</NavLink>
-      <NavLink to="/changes" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Änderungen</NavLink>
-      <NavLink to="/findings" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Befunde{openFindingCount > 0 && <span className="finding-count">{openFindingCount}</span>}</NavLink>
-      <NavLink to="/doku" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Doku</NavLink>
-      <NavLink to="/proposals" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Vorschläge</NavLink>
-      <NavLink to="/status" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Systemstatus</NavLink>
-      <NavLink to="/profile" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Profil</NavLink>
-      {session.role === 'ADMIN' && <NavLink to="/admin/users" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Benutzerverwaltung</NavLink>}
-      {session.role === 'ADMIN' && <NavLink to="/quellen" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Quellen</NavLink>}
-      {session.role === 'ADMIN' && <NavLink to="/einstellungen" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Einstellungen</NavLink>}
-      <NavLink to="/help" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Hilfe</NavLink>
+      <div className="sidebar-navigation">
+        <div className="nav-group">
+          <p className="nav-label">ARBEITSBEREICH</p>
+          <NavLink to="/" end className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Start</NavLink>
+          <NavLink to="/chat" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Wissens-Chat</NavLink>
+          <NavLink to="/context" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Kontext-Zirkel</NavLink>
+          <NavLink to="/agents" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Agenten</NavLink>
+        </div>
+        <div className="nav-group">
+          <p className="nav-label">WISSEN</p>
+          <NavLink to="/wiki" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Code-Wiki</NavLink>
+          <NavLink to="/vault" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Wissensraum</NavLink>
+          <NavLink to="/projects" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Projekte</NavLink>
+          <NavLink to="/doku" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Doku</NavLink>
+        </div>
+        <div className="nav-group">
+          <p className="nav-label">ÄNDERUNGEN</p>
+          <NavLink to="/changes" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Änderungen</NavLink>
+          <NavLink to="/findings" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Befunde{openFindingCount > 0 && <span className="finding-count">{openFindingCount}</span>}</NavLink>
+          <NavLink to="/proposals" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Vorschläge</NavLink>
+        </div>
+        <div className="nav-group">
+          <p className="nav-label">KONTO UND SYSTEM</p>
+          <NavLink to="/status" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Systemstatus</NavLink>
+          <NavLink to="/profile" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Profil</NavLink>
+          {session.role === 'ADMIN' && <NavLink to="/admin/users" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Benutzerverwaltung</NavLink>}
+          {session.role === 'ADMIN' && <NavLink to="/quellen" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Quellen</NavLink>}
+          {session.role === 'ADMIN' && <NavLink to="/einstellungen" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Einstellungen</NavLink>}
+          <NavLink to="/help" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>Hilfe</NavLink>
+        </div>
+      </div>
       <div className="sidebar-user"><span className="avatar" aria-hidden="true">{session.name.slice(0, 1).toUpperCase()}</span><span><b>{session.name}</b><small>{session.email}</small></span><button type="button" className="quiet-button" onClick={() => signOut.mutate()} aria-label="Abmelden">↗</button></div>
     </nav>
     <main className="main-content">

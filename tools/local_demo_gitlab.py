@@ -11,10 +11,27 @@ PROJECTS = (
     {
         "id": 94101,
         "path_with_namespace": "demo/knowledge-vault",
-        "name": "Demo Knowledge Vault",
+        "name": "LumenPay Knowledge Vault",
+        "default_branch": "main",
+    },
+    {
+        "id": 94102,
+        "path_with_namespace": "demo/lumenpay-checkout",
+        "name": "LumenPay Checkout Platform",
         "default_branch": "main",
     },
 )
+
+PROPOSAL_BRANCH = "open-brain/demo-admin/lumenpay-webhook-docs"
+MERGE_REQUEST_BRANCH = "open-brain/demo-admin/lumenpay-idempotency-24h"
+PROPOSAL_DIFF = {
+    "old_path": "projects/lumenpay/operations.md",
+    "new_path": "projects/lumenpay/operations.md",
+    "new_file": False,
+    "deleted_file": False,
+    "renamed_file": False,
+    "diff": "@@ -1,2 +1,5 @@\n+# Signierte Webhooks\n+Signaturen werden mit SHA-256 und einem Zeitfenster von fuenf Minuten geprueft.\n+Wiederholte Events werden ueber ihre Event-ID erkannt.\n",
+}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -61,15 +78,74 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(200, projects, headers={"X-Next-Page": ""})
             return
 
-        if path == "/api/v4/projects/94101/repository/branches":
-            self.send_json(200, [{"name": "main"}])
+        project_id = next(
+            (project["id"] for project in PROJECTS
+             if path.startswith(f"/api/v4/projects/{project['id']}/")
+             or path.startswith(f"/api/v4/projects/{project['path_with_namespace']}/")),
+            None,
+        )
+        if project_id == 94101 and path.endswith("/merge_requests"):
+            self.send_json(
+                200,
+                [
+                    {
+                        "iid": 42,
+                        "title": "LumenPay: Idempotenzfrist an Domain-Regel angleichen",
+                        "source_branch": MERGE_REQUEST_BRANCH,
+                        "draft": False,
+                        "web_url": "https://gitlab.example.test/demo/knowledge-vault/-/merge_requests/42",
+                        "author": {"username": "demo-admin"},
+                        "created_at": "2026-12-18T10:00:00Z",
+                    }
+                ],
+            )
             return
 
-        if path in (
-            "/api/v4/projects/94101/repository/tree",
-            "/api/v4/projects/demo/knowledge-vault/repository/tree",
-        ):
-            self.send_json(200, [])
+        if project_id == 94101 and path.endswith("/merge_requests/42/changes"):
+            self.send_json(200, {"changes": [PROPOSAL_DIFF]})
+            return
+
+        if project_id == 94101 and path.endswith("/repository/branches"):
+            self.send_json(
+                200,
+                [
+                    {"name": "main"},
+                    {"name": MERGE_REQUEST_BRANCH},
+                    {
+                        "name": PROPOSAL_BRANCH,
+                        "web_url": "https://gitlab.example.test/demo/knowledge-vault/-/tree/" + PROPOSAL_BRANCH,
+                        "commit": {
+                            "author_name": "demo-admin",
+                            "created_at": "2026-12-18T12:00:00Z",
+                        },
+                    },
+                ],
+            )
+            return
+
+        if project_id == 94101 and path.endswith("/repository/compare"):
+            self.send_json(200, {"diffs": [PROPOSAL_DIFF]})
+            return
+
+        if project_id == 94102 and path.endswith("/repository/branches"):
+            self.send_json(200, [{"name": "main"}, {"name": "develop"}])
+            return
+
+        if project_id in (94101, 94102) and path.endswith("/repository/tree"):
+            files = [
+                "README.md",
+                "CHANGELOG.md",
+                "docs/checkout-flow.md",
+                "src/main/java/dev/lumenpay/CheckoutService.java",
+            ]
+            self.send_json(
+                200,
+                [
+                    {"id": f"demo-{index}", "name": item.rsplit("/", 1)[-1],
+                     "path": item, "type": "blob", "mode": "100644"}
+                    for index, item in enumerate(files)
+                ],
+            )
             return
 
         self.send_json(404, {"message": "Not found"})

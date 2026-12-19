@@ -27,8 +27,8 @@ export default function AssistantPanel({ canPropose = false }: { canPropose?: bo
       <select id="assistant-mode" value={mode} onChange={(event) => setMode(event.target.value as ChatMode)}>
         <option value="FRAGE">Frage</option><option value="FEHLER">Fehler prüfen</option><option value="IDEEN">Ideen</option>
       </select>
-      <label className="sr-only" htmlFor="assistant-question">Frage</label>
-      <textarea id="assistant-question" aria-label="Frage an den Assistenten" rows={3} value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder="Was möchtest du wissen?" />
+      <label htmlFor="assistant-question">Deine Frage</label>
+      <textarea id="assistant-question" rows={3} value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder="Was möchtest du wissen?" />
       <button type="submit" disabled={!prompt.trim() || chat.loading}>Senden</button>
       {chat.loading && <button type="button" onClick={chat.abort}>Abbrechen</button>}
     </form>

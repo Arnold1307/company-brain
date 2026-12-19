@@ -102,7 +102,11 @@ class SetupController {
         }
     }
 
-    record VaultRequest(String path, @Nullable String mainBranch) {}
+    record VaultRequest(String path, @Nullable String mainBranch, @Nullable List<String> defaultOwners) {
+        VaultRequest(String path, @Nullable String mainBranch) {
+            this(path, mainBranch, null);
+        }
+    }
 
     record ProjectRequest(
             String path,
@@ -112,7 +116,20 @@ class SetupController {
             @Nullable List<String> docs,
             @Nullable String changelog,
             @Nullable String readme,
-            @Nullable List<String> codePaths) {}
+            @Nullable List<String> codePaths,
+            @Nullable List<String> owners) {
+        ProjectRequest(
+                String path,
+                @Nullable String displayName,
+                @Nullable String developBranch,
+                String liveBranch,
+                @Nullable List<String> docs,
+                @Nullable String changelog,
+                @Nullable String readme,
+                @Nullable List<String> codePaths) {
+            this(path, displayName, developBranch, liveBranch, docs, changelog, readme, codePaths, null);
+        }
+    }
 
     record SaveSourcesRequest(@Nullable VaultRequest vault, @Nullable List<ProjectRequest> projects) {}
 
@@ -234,7 +251,10 @@ class SetupController {
         for (StoredSource s : active) {
             if (s.kind() == SourceKind.VAULT) {
                 Object mainBranch = s.config().get("mainBranch");
-                vault = new VaultRequest(s.gitlabPath(), mainBranch == null ? "main" : mainBranch.toString());
+                vault = new VaultRequest(
+                        s.gitlabPath(),
+                        mainBranch == null ? "main" : mainBranch.toString(),
+                        stringList(s.config(), "defaultOwners"));
             } else if (s.kind() == SourceKind.PROJECT) {
                 Map<String, Object> cfg = s.config();
                 String dev = cfg.get("developBranch") instanceof String d ? d : "main";
@@ -247,7 +267,9 @@ class SetupController {
                 List<String> codePaths = cfg.get("codePaths") instanceof List<?> cp
                         ? cp.stream().map(Object::toString).toList()
                         : List.of();
-                projects.add(new ProjectRequest(s.gitlabPath(), s.displayName(), dev, live, docs, changelog, readme, codePaths));
+                projects.add(new ProjectRequest(
+                        s.gitlabPath(), s.displayName(), dev, live, docs, changelog, readme, codePaths,
+                        stringList(cfg, "owners")));
             }
         }
         return new SaveSourcesRequest(vault, projects);
@@ -262,7 +284,8 @@ class SetupController {
     private void saveSourcesInternal(SaveSourcesRequest body) {
         SaveSources.VaultInput vault = body.vault() == null
                 ? null
-                : new SaveSources.VaultInput(body.vault().path(), body.vault().mainBranch());
+                : new SaveSources.VaultInput(
+                        body.vault().path(), body.vault().mainBranch(), body.vault().defaultOwners());
         List<SaveSources.ProjectInput> projects = body.projects() == null
                 ? List.of()
                 : body.projects().stream()
@@ -274,9 +297,17 @@ class SetupController {
                                 p.docs(),
                                 p.changelog(),
                                 p.readme(),
-                                p.codePaths()))
+                                p.codePaths(),
+                                p.owners()))
                         .toList();
         completeSetup.saveSources(vault, projects);
+    }
+
+    private static List<String> stringList(Map<String, Object> config, String key) {
+        Object value = config.get(key);
+        return value instanceof List<?> list
+                ? list.stream().filter(String.class::isInstance).map(String.class::cast).toList()
+                : List.of();
     }
 
     private static @Nullable CurrentUser currentUser(HttpServletRequest request) {
