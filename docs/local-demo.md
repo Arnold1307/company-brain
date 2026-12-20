@@ -116,6 +116,23 @@ wird nicht simuliert.
 
 ![Konfigurierte lokale Wissensbasis](screenshots/sources.png)
 
+## Testkonten mit Rolle USER
+
+Zwei zusätzliche synthetische Nutzerkonten ohne Administratorrechte:
+
+```powershell
+python tools\seed_local_test_users.py
+```
+
+- `demo-autor@openbrain.local` und `demo-leser@openbrain.local`, Rolle USER.
+- Das Skript lädt Einladungen über die Benutzerverwaltung des Administrators,
+  aktiviert die Konten über den Einrichtungslink und prüft die Anmeldung.
+- Das Passwort heißt `LOCAL_TEST_USER_PASSWORD` in der ignorierten `.env`. Fehlt
+  es, erzeugt das Skript ein zufälliges Passwort und schreibt es nur dorthin.
+- Das Skript ist wiederholbar; bestehende Konten erhalten einen neuen Einrichtungslink.
+- Es läuft nach `tools\seed_local_demo.py`, weil dieser Seed verlangt, dass der
+  Administrator der einzige Benutzer ist.
+
 ## Synthetische Testdaten
 
 Das unabhängige Modul `data-init` erzeugt nur JSON-Metadaten zu drei
