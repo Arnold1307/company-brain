@@ -43,13 +43,18 @@ export function GlobalHelpLayout() {
 export default function PageHelp() {
   const { pathname } = useLocation()
   const [open, setOpen] = useState(false)
+  // Beim Seitenwechsel schließen: Zustand während des Renderns anpassen statt im Effekt setzen.
+  const [openPath, setOpenPath] = useState(pathname)
+  if (openPath !== pathname) {
+    setOpenPath(pathname)
+    setOpen(false)
+  }
   const panelRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const titleId = useId()
   const descriptionId = useId()
   const help = helpForPath(pathname)
 
-  useEffect(() => { setOpen(false) }, [pathname])
   useEffect(() => {
     if (!open) return
     const previous = document.activeElement as HTMLElement | null
