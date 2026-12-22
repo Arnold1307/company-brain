@@ -5,11 +5,13 @@ RUN npm ci
 COPY frontend/ ./
 RUN npm run build
 
-FROM eclipse-temurin:25-jdk AS backend
+FROM maven:3.9-eclipse-temurin-25 AS backend
 WORKDIR /build
+COPY backend/pom.xml ./
+RUN mvn -B -q dependency:go-offline
 COPY backend/ ./
 COPY --from=frontend /build/dist ./src/main/resources/static
-RUN chmod +x mvnw && ./mvnw -B -q -DskipTests package
+RUN mvn -B -q -DskipTests package
 
 FROM eclipse-temurin:25-jre
 # git is needed to read the configured repositories; curl is used by container healthchecks
