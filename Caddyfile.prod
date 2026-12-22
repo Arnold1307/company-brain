@@ -1,0 +1,26 @@
+{
+    email {$ACME_EMAIL}
+}
+
+{$BRAIN_DOMAIN} {
+    encode zstd gzip
+
+    header {
+        -Server
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
+    }
+
+    @blocked_actuator {
+        path /actuator/*
+        not path /actuator/health /actuator/health/*
+    }
+    respond @blocked_actuator 404
+
+    @blocked_docs path /swagger-ui* /v3/api-docs* /api-docs*
+    respond @blocked_docs 404
+
+    reverse_proxy app:8080
+}
