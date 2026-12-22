@@ -45,7 +45,7 @@ Begriffe und ihre Namen im Code: [`CONTEXT.md`](CONTEXT.md). Design und Pläne: 
 docker compose up -d --build
 ```
 
-Danach `http://localhost:8080` im Browser öffnen und den Einrichtungscode aus `docker compose logs app` eingeben. Optional können alle Einstellungen vorab über Umgebungsvariablen (siehe [`.env.example`](.env.example)) gesetzt werden.
+Danach `http://localhost:8080` im Browser öffnen und den Einrichtungscode aus `docker compose logs app` eingeben. Optional können alle Einstellungen vorab über Umgebungsvariablen (siehe [`.env.example`](.env.example)) gesetzt werden. Im Profil `prod` lehnt `ProductionSecurityGuard` das Standard-Passwort `openbrain` und einen fehlenden `ENCRYPTION_KEY` ab; produktives VPS-Deployment mit Auto-HTTPS siehe [`sdlc-plattform/deploy/vps/README.md`](../sdlc-plattform/deploy/vps/README.md).
 
 ### Lokaler Testadmin und Testdaten
 
