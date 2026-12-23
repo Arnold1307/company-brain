@@ -10,11 +10,16 @@ Für Onboarding siehe [INTRODUCTION.md](INTRODUCTION.md). Das Diagramm zeigt
 Browser, Backend, Datenbank und Integrationen:
 [Architekturübersicht](docs/overview.svg).
 
-![Angemeldete company-brain-Onboarding-Seite im lokalen Testsetup](docs/screenshots/ui.png)
+![Code-Wiki mit aufgelöster Referenz auf eine Vault-Seite](docs/screenshots/ui.png)
 
-Die Aufnahme zeigt einen angemeldeten lokalen Admin im Onboarding, keine
-Login-Seite. GitLab-Zugriff und Vault sind fuer den vollstaendigen Produktbereich
-weiterhin erforderlich; siehe [Lokale Demo](docs/local-demo.md).
+**Code-Wiki:** Eine Referenz wird auf den genauen Commit aufgelöst. „Unverändert“ heißt, dass die Seite seitdem gleich geblieben ist.
+
+![Auswahl von Wissensbasis und Code-Projekten](docs/screenshots/sources.png)
+
+**Quellen:** Ein Wissensprojekt wird mit den zugehörigen Code-Projekten verglichen.
+
+Beide Bilder zeigen das lokale Demo-System mit erfundenen Daten. Für echte Daten
+braucht es GitLab-Zugriff und ein Vault; siehe [Lokale Demo](docs/local-demo.md).
 
 ## Funktionen
 
@@ -95,6 +100,13 @@ oder Umgebungsvariablen; Schlüssel nicht in Git einchecken.
 - Fachliche Freigabe der Spec (Status „Entwurf“).
 - Datenschutzbeschluss (WS-17 / ADR-005) vor einer Freischaltung von Eval-Exporten.
 - `POST /mcp` (JSON-RPC 2.0, Modul `mcp`): umgesetzt. Werkzeuge `brain_search`, `brain_resolve_wiki_ref`, `brain_read_document`, `brain_list_projects`, nur lesend und nur im `AccessScope` des Aufrufers.
+
+## Mitwirken und Sicherheit
+
+- **`main` ist geschützt.** Nur der Inhaber `Arnold1307` kann dort pushen oder Pull Requests mergen. Force-Push und Löschen von `main` sind für alle gesperrt.
+- **Änderungen von anderen** laufen über einen eigenen Branch oder Fork und einen Pull Request. Zuständig für das Review ist laut [CODEOWNERS](.github/CODEOWNERS) der Inhaber.
+- **Keine Geheimnisse ins Repo.** `.env`-Dateien und private Schlüssel sind per `.gitignore` ausgeschlossen; Secret Scanning mit Push Protection ist eingeschaltet.
+- **Sicherheitslücken** bitte vertraulich melden: [SECURITY.md](SECURITY.md).
 
 ## Engineering-Leitfaden und Agenten
 
