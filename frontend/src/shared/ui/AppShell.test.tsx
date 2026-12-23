@@ -45,6 +45,14 @@ describe('AppShell', () => {
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/login?next=%2Fvault'))
   })
 
+  it('shows a retryable error when the session request fails', async () => {
+    const user = userEvent.setup()
+    mount('/vault', new Response(JSON.stringify({ code: 'SERVER_ERROR' }), { status: 500 }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Die Sitzung konnte nicht geladen werden.')
+    await user.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
   it('keeps the requested page when GitLab connection is required', async () => {
     mount('/vault', new Response(JSON.stringify({ code: 'GITLAB_CONNECTION_REQUIRED' }), { status: 403 }))
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/onboarding/gitlab?next=%2Fvault'))

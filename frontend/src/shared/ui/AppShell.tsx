@@ -7,6 +7,7 @@ import type { Session } from '../api/client'
 import Logo from './Logo'
 import type { FindingPage } from '../../features/findings/types'
 import AssistantPanel from '../../features/assistant/AssistantPanel'
+import { texts } from '../texts.de'
 
 type Props = { children: ReactNode }
 
@@ -46,6 +47,17 @@ export default function AppShell({ children }: Props) {
     return () => window.clearTimeout(timer)
   }, [])
 
+  if (sessionQuery.isError) {
+    const redirecting = sessionQuery.error instanceof ApiError && (
+      sessionQuery.error.status === 401 ||
+      sessionQuery.error.problem.code === 'SETUP_REQUIRED' ||
+      sessionQuery.error.problem.code === 'GITLAB_CONNECTION_REQUIRED'
+    )
+    if (!redirecting) return <div className="loading" role="alert">
+      <p>{texts.sessionLoadFailed}</p>
+      <button type="button" onClick={() => void sessionQuery.refetch()}>{texts.retry}</button>
+    </div>
+  }
   if (sessionQuery.isPending || sessionQuery.isError) return <div className="loading" role="status">Open Brain wird geladen …</div>
   const session = sessionQuery.data
   const expiryDays = session.gitlab.expiresAt && now ? Math.ceil((Date.parse(session.gitlab.expiresAt) - now) / 86400000) : null

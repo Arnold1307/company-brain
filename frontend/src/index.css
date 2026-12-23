@@ -317,7 +317,7 @@ h1 { margin-bottom: 10px; font-size: clamp(2rem, 3vw, 2.7rem); } h2 { margin-bot
 .wiki-commit-meta > div { min-width: 0; padding: 11px 13px; border: 1px solid #e6ebf2; border-radius: 8px; background: #f8fafc; }
 .wiki-commit-meta dt { margin-bottom: 5px; color: #64748b; font-size: .72rem; font-weight: 600; }
 .wiki-commit-meta dd { margin: 0; color: #334155; font-size: .8rem; font-weight: 600; }
-.wiki-commit-meta code { display: block; overflow: hidden; color: #334155; font-size: .74rem; text-overflow: ellipsis; }
+.wiki-commit-meta code { display: block; overflow-wrap: anywhere; color: #334155; font-size: .74rem; }
 .wiki-document { padding: clamp(4px, 1vw, 10px); }
 .wiki-document .markdown-content { max-width: 78ch; }
 
