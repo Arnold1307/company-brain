@@ -221,10 +221,22 @@ public class GitProcess {
         }
     }
 
+    /**
+     * Ends the git process and its children and waits (bounded) until they have exited, so that
+     * file handles are released before the caller cleans up the working directory. On Windows a
+     * process that is still shutting down keeps its directory handles open.
+     */
     private static void kill(Process process) {
         process.descendants().forEach(ProcessHandle::destroyForcibly);
         process.destroyForcibly();
+        try {
+            process.waitFor(KILL_WAIT.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
+
+    private static final Duration KILL_WAIT = Duration.ofSeconds(5);
 
     /** The script holds no secret: it answers the user-name prompt with a fixed name and the password from the environment. */
     private static Path writeAskpassScript() throws IOException {
