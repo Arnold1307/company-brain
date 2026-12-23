@@ -27,9 +27,9 @@ Lesende Operationen laufen im jeweiligen `AccessScope`.
 [Drift-Eval-Grenzen](docs/eval-drift.md) ·
 [API- und Architekturdetails](README.md#aufbau).
 
-![Angemeldete company-brain-Onboarding-Seite im lokalen Testsetup](docs/screenshots/ui.png)
+![Angemeldeter company-brain-Admin mit aufgelöster Code-Wiki-Referenz](docs/screenshots/ui.png)
 
-Das Bild zeigt den angemeldeten lokalen Admin im Onboarding, keine Login-Seite.
+Das Bild zeigt den angemeldeten lokalen Admin mit einer aufgelösten Code-Wiki-Referenz, keine Login-Seite.
 Der vollstaendige Produktbereich erfordert einen GitLab-Zugang und einen
 dedizierten Test-Vault; siehe [Lokale Demo](docs/local-demo.md).
 

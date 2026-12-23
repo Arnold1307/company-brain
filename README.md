@@ -10,9 +10,9 @@ Für Onboarding siehe [INTRODUCTION.md](INTRODUCTION.md). Das Diagramm zeigt
 Browser, Backend, Datenbank und Integrationen:
 [Architekturübersicht](docs/overview.svg).
 
-![Angemeldete company-brain-Onboarding-Seite im lokalen Testsetup](docs/screenshots/ui.png)
+![Angemeldeter company-brain-Admin mit aufgelöster Code-Wiki-Referenz](docs/screenshots/ui.png)
 
-Die Aufnahme zeigt einen angemeldeten lokalen Admin im Onboarding, keine
+Die Aufnahme zeigt einen angemeldeten lokalen Admin mit einer aufgelösten Code-Wiki-Referenz, keine
 Login-Seite. GitLab-Zugriff und Vault sind fuer den vollstaendigen Produktbereich
 weiterhin erforderlich; siehe [Lokale Demo](docs/local-demo.md).
 
