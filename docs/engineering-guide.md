@@ -23,3 +23,8 @@ company-brain (Open Brain) ist eine Wissensplattform mit Backend und Web-Fronten
 
 Für Behauptungen zu Suche, Speicherung, Integration und Berechtigungen müssen Code- und Testbelege vorhanden sein. Links prüfen, `git diff --check` ausführen und übersprungene Integrationsprüfungen ausdrücklich vermerken.
 
+## Git-Historie und Pull Requests
+
+Für freigegebene Historienbereinigungen gilt die lokale
+[Checkliste](../.agents/skills/git-historienbereinigung/SKILL.md): Zugangsdaten zuerst
+sperren oder rotieren, Referenzen und Sicherungen prüfen und GitHub-PR-Refs gesondert behandeln.
