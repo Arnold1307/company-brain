@@ -16,9 +16,10 @@
   <name>open-brain</name>
 
   <properties>
+    <flyway.version>13.15.0</flyway.version>
     <java.version>25</java.version>
     <spring-modulith.version>2.2.0</spring-modulith.version>
-    <springdoc.version>3.3.0</springdoc.version>
+    <springdoc.version>3.3.1</springdoc.version>
     <spring-ai.version>2.1.1</spring-ai.version>
     <archunit.version>1.5.1</archunit.version>
     <errorprone.version>2.54.0</errorprone.version>
