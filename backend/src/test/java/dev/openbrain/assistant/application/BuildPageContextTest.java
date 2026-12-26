@@ -44,6 +44,7 @@ class BuildPageContextTest {
 
     private static FindingView finding(Set<SourceId> sources) {
         return new FindingView(new FindingId(7), FindingType.WIDERSPRUCH, sources, FindingOrigin.NEU, FindingStatus.OFFEN,
-                "stage", "Retourenfrist", "Die Frist widerspricht sich.", List.of(), List.of(), Instant.EPOCH, List.of());
+                "stage", "Retourenfrist", "Die Frist widerspricht sich.", List.of(), List.of(), Instant.EPOCH, List.of(),
+                dev.openbrain.drift.domain.FindingCheckState.GEPRUEFT);
     }
 }

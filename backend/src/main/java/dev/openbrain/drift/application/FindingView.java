@@ -2,6 +2,7 @@ package dev.openbrain.drift.application;
 
 import dev.openbrain.catalog.SourceId;
 import dev.openbrain.drift.domain.Evidence;
+import dev.openbrain.drift.domain.FindingCheckState;
 import dev.openbrain.drift.domain.FindingId;
 import dev.openbrain.drift.domain.FindingOrigin;
 import dev.openbrain.drift.domain.FindingStatus;
@@ -23,7 +24,8 @@ public record FindingView(
         List<Evidence> evidence,
         List<FindingStatusChange> history,
         Instant createdAt,
-        List<String> owners) {
+        List<String> owners,
+        FindingCheckState checkState) {
     public FindingView {
         sources = Set.copyOf(sources);
         evidence = List.copyOf(evidence);

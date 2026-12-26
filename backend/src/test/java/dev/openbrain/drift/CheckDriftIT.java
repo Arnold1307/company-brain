@@ -260,6 +260,33 @@ class CheckDriftIT extends PostgresTestBase {
     }
 
     @Test
+    void openFindingOfARetiredProjectIsNotCheckableAndNotResolved() {
+        jdbc.update("insert into source (kind, gitlab_path, display_name) values ('PROJECT', 'alt/retired', 'Alt') on conflict (gitlab_path) do nothing");
+        SourceId retired = sourceId("alt/retired");
+        long changeId = insertChange(retired, "CHANGELOG", "CHANGELOG.md", "Altes Projekt");
+        long findingId = insertOpenFindingFor(changeId, retired);
+
+        checkDrift.enqueue(new ChangesRecorded(retired, List.of(new RecordedChange(changeId, retired, "CHANGELOG",
+                RefKind.DEVELOP, COMMIT, "CHANGELOG.md", "Altes Projekt", "ADDED", false, false)), false));
+        drain();
+
+        assertThat(ai.calls()).isZero();
+        assertThat(jdbc.queryForObject("select status from drift_finding where id = ?", String.class, findingId)).isEqualTo("OFFEN");
+        assertThat(jdbc.queryForObject("select check_state from drift_finding where id = ?", String.class, findingId))
+                .isEqualTo("NICHT_PRUEFBAR");
+        assertThat(pendingCount()).isZero();
+    }
+
+    private long insertOpenFindingFor(long changeId, SourceId source) {
+        jdbc.update("""
+                insert into drift_finding (type, source_ids, fingerprint, origin, title, text, change_id)
+                values ('WIDERSPRUCH', array[?]::bigint[], 'fp-retired', 'NEU', 'Altes Projekt', 'Text', ?)
+                """, source.value(), changeId);
+        return Objects.requireNonNull(jdbc.queryForObject(
+                "select id from drift_finding where fingerprint = 'fp-retired'", Long.class));
+    }
+
+    @Test
     void openFindingIsResolvedByRecheckWhenTheVaultChanges() {
         mapped();
         checkDrift.enqueue(recorded(change("Expressversand")));
