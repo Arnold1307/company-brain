@@ -180,9 +180,15 @@ public class CheckDrift {
         return Outcome.DONE;
     }
 
-    /** Marks the open findings of a change as not checkable and drops the pending change without checking it. */
+    /**
+     * Marks the open findings of a change as not checkable and parks the change without checking it: the next vault
+     * state queues it again, so the finding is checked once its source is searchable.
+     */
     private void markNotSearchable(long pendingId) {
-        pending.lock(pendingId).ifPresent(locked -> findings.markUncheckableForChange(locked.change().id()));
+        pending.lock(pendingId).ifPresent(locked -> {
+            findings.markUncheckableForChange(locked.change().id());
+            pending.park(locked.change(), clock.instant());
+        });
         pending.remove(pendingId);
     }
 
