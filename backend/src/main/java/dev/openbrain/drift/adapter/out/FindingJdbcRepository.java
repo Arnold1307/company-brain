@@ -309,6 +309,12 @@ public class FindingJdbcRepository {
             sql.append(" and exists (select 1 from finding_owner fo where fo.finding_id = f.id and lower(fo.owner) = lower(:owner))");
             params.addValue("owner", filter.owner());
         }
+        if (filter.path() != null && !filter.path().isBlank()) {
+            // Quotes carry one path, searched areas a list of paths; both are part of the evidence JSON.
+            sql.append(" and exists (select 1 from jsonb_array_elements(f.evidence) e where e->>'path' = :path "
+                    + "or (e->'paths') @> jsonb_build_array(cast(:path as text)))");
+            params.addValue("path", filter.path());
+        }
         sql.append(" order by case when exists (select 1 from change_entry c where c.id = f.change_id and c.stage = 'NOT_LIVE') "
                 + "then 0 else 1 end, f.created_at desc, f.id desc limit 500");
 

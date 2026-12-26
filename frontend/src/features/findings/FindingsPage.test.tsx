@@ -20,4 +20,14 @@ describe('FindingsPage', () => {
     await screen.findByText('Keine bestehenden Befunde')
     expect(apiMock).toHaveBeenLastCalledWith('/api/findings?origin=BESTAND&owner=me&size=100')
   })
+
+  it('narrows the list to findings that quote or searched one vault file', async () => {
+    apiMock.mockClear()
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/findings']}><Routes><Route path="/findings" element={<FindingsPage />} /></Routes></MemoryRouter></QueryClientProvider>)
+    await screen.findByText('Keine neuen Befunde')
+    fireEvent.change(screen.getByLabelText('Datei im Vault'), { target: { value: ' fachlich/retoure.md ' } })
+    expect(await screen.findByText('Zu dieser Datei gibt es keine Befunde.')).toBeVisible()
+    expect(apiMock).toHaveBeenLastCalledWith('/api/findings?origin=NEU&path=fachlich%2Fretoure.md&size=100')
+  })
 })

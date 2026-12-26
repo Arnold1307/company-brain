@@ -15,5 +15,7 @@ export const texts = {
   setupTitle: 'Open Brain einrichten',
   fromEnvironment: 'aus der Umgebung',
   docgenTitle: 'Doku aus Code',
+  findingsFileLabel: 'Datei im Vault',
+  findingsFileEmpty: 'Zu dieser Datei gibt es keine Befunde.',
   findingNotCheckable: 'Nicht prüfbar: Die Quelle dieses Befunds ist im Vault nicht durchsuchbar. Der Befund bleibt offen, bis er geprüft werden kann.',
 } as const
