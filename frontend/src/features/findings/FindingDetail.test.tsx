@@ -87,6 +87,19 @@ describe('FindingDetail', () => {
     expect(await screen.findByRole('link', { name: 'Notizentwurf aus Befund erstellen' })).toHaveAttribute('href', '/proposals/new?kind=FINDING&id=5')
   })
 
+  it('explains that a finding could not be checked yet and stays open', async () => {
+    respondWith({ ...finding, checkState: 'NICHT_PRUEFBAR' })
+    renderDetail()
+    expect(await screen.findByText(/Nicht prüfbar: Die Quelle dieses Befunds ist im Vault nicht durchsuchbar/)).toBeVisible()
+  })
+
+  it('shows no check notice for a finding that was checked', async () => {
+    respondWith({ ...finding, checkState: 'GEPRUEFT' })
+    renderDetail()
+    await screen.findByRole('heading', { name: finding.title })
+    expect(screen.queryByText(/Nicht prüfbar/)).toBeNull()
+  })
+
   it('shows searched areas and makes clear when a gap was not found', async () => {
     respondWith({ ...finding, type: 'FACHLICH_FEHLT', evidence: [
       { type: 'Quote', source: 2, path: 'README.md', ref: 'DEVELOP', commit: 'abc', text: 'Shop handles returns.' },

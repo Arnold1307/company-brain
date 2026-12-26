@@ -284,6 +284,9 @@ class GitCliReaderIT {
         static String git(Path dir, String... args) throws IOException, InterruptedException {
             List<String> cmd = new ArrayList<>(List.of(
                     "git", "-c", "user.name=Tester", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"));
+            if (Files.isDirectory(dir.resolve("objects")) && Files.isRegularFile(dir.resolve("HEAD"))) {
+                cmd.add("--git-dir=" + dir.toAbsolutePath());
+            }
             cmd.addAll(List.of(args));
             Process p = new ProcessBuilder(cmd).directory(dir.toFile()).redirectErrorStream(true).start();
             String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);

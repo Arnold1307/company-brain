@@ -6,6 +6,7 @@ import dev.openbrain.drift.application.FindingView;
 import dev.openbrain.drift.application.NewFinding;
 import dev.openbrain.drift.domain.DriftFinding;
 import dev.openbrain.drift.domain.Evidence;
+import dev.openbrain.drift.domain.FindingCheckState;
 import dev.openbrain.drift.domain.FindingId;
 import dev.openbrain.drift.domain.FindingOrigin;
 import dev.openbrain.drift.domain.FindingStatus;
@@ -146,6 +147,25 @@ public class FindingJdbcRepository {
                 .update();
     }
 
+    /**
+     * Marks the open findings of a change as not checkable. Their status stays as it is: nothing was searched, so no
+     * finding may be resolved on that basis.
+     */
+    public void markUncheckableForChange(long changeId) {
+        jdbc.sql("""
+                update drift_finding set check_state = 'NICHT_PRUEFBAR', updated_at = now()
+                where change_id = :change and status in ('OFFEN', 'IN_BEARBEITUNG') and check_state <> 'NICHT_PRUEFBAR'
+                """).param("change", changeId).update();
+    }
+
+    /** A check that searched the vault decided on these findings again, so their check state is current. */
+    public void markCheckedForChange(long changeId) {
+        jdbc.sql("""
+                update drift_finding set check_state = 'GEPRUEFT', updated_at = now()
+                where change_id = :change and check_state <> 'GEPRUEFT'
+                """).param("change", changeId).update();
+    }
+
     /** Resolves only active automatic findings for a change when a later check no longer confirms them. */
     public void resolveForChange(long changeId) {
         jdbc.sql("""
@@ -253,7 +273,7 @@ public class FindingJdbcRepository {
     }
 
     private static final String FINDING_SELECT = """
-            select f.id, f.type, f.source_ids, f.origin, f.status, f.title, f.text, f.evidence, f.created_at,
+            select f.id, f.type, f.source_ids, f.origin, f.status, f.title, f.text, f.evidence, f.created_at, f.check_state,
                    case when exists (select 1 from change_entry c where c.id = f.change_id and c.stage = 'NOT_LIVE') then 'NOT_LIVE' else 'LIVE' end as stage
             from drift_finding f
             where f.source_ids <@ :readable
@@ -289,6 +309,12 @@ public class FindingJdbcRepository {
             sql.append(" and exists (select 1 from finding_owner fo where fo.finding_id = f.id and lower(fo.owner) = lower(:owner))");
             params.addValue("owner", filter.owner());
         }
+        if (filter.path() != null && !filter.path().isBlank()) {
+            // Quotes carry one path, searched areas a list of paths; both are part of the evidence JSON.
+            sql.append(" and exists (select 1 from jsonb_array_elements(f.evidence) e where e->>'path' = :path "
+                    + "or (e->'paths') @> jsonb_build_array(cast(:path as text)))");
+            params.addValue("path", filter.path());
+        }
         sql.append(" order by case when exists (select 1 from change_entry c where c.id = f.change_id and c.stage = 'NOT_LIVE') "
                 + "then 0 else 1 end, f.created_at desc, f.id desc limit 500");
 
@@ -314,7 +340,8 @@ public class FindingJdbcRepository {
                         raw.evidence(),
                         historyByFinding.getOrDefault(raw.id(), List.of()),
                         raw.createdAt(),
-                        ownersByFinding.getOrDefault(raw.id(), List.of())))
+                        ownersByFinding.getOrDefault(raw.id(), List.of()),
+                        raw.checkState()))
                 .toList();
     }
 
@@ -328,7 +355,8 @@ public class FindingJdbcRepository {
             String title,
             String text,
             List<Evidence> evidence,
-            Instant createdAt) {}
+            Instant createdAt,
+            FindingCheckState checkState) {}
 
     private RawFinding mapRawFinding(ResultSet rs) throws SQLException {
         Long[] ids = (Long[]) rs.getArray("source_ids").getArray();
@@ -344,7 +372,8 @@ public class FindingJdbcRepository {
                 rs.getString("title"),
                 rs.getString("text"),
                 readEvidence(rs.getString("evidence")),
-                rs.getTimestamp("created_at").toInstant());
+                rs.getTimestamp("created_at").toInstant(),
+                FindingCheckState.valueOf(rs.getString("check_state")));
     }
 
     private Map<FindingId, List<FindingStatusChange>> loadHistoryForFindings(List<Long> findingIds) {
@@ -404,7 +433,8 @@ public class FindingJdbcRepository {
                 readEvidence(rs.getString("evidence")),
                 history(id),
                 rs.getTimestamp("created_at").toInstant(),
-                owners(id));
+                owners(id),
+                FindingCheckState.valueOf(rs.getString("check_state")));
     }
 
     public void replaceOwners(FindingId finding, Collection<String> owners) {

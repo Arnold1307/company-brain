@@ -103,6 +103,9 @@ final class SyncTestRemote {
     private static String git(Path dir, Map<String, String> environment, String... args) throws IOException, InterruptedException {
         List<String> cmd = new ArrayList<>(List.of(
                 "git", "-c", "user.name=Tester", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"));
+        if (Files.isDirectory(dir.resolve("objects")) && Files.isRegularFile(dir.resolve("HEAD"))) {
+            cmd.add("--git-dir=" + dir.toAbsolutePath());
+        }
         cmd.addAll(List.of(args));
         ProcessBuilder builder = new ProcessBuilder(cmd).directory(dir.toFile()).redirectErrorStream(true);
         builder.environment().putAll(environment);

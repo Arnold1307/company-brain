@@ -4,6 +4,7 @@ import static dev.openbrain.identity.AccessScopeTestSupport.scopeOf;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import dev.openbrain.catalog.RefKind;
 import dev.openbrain.catalog.SourceId;
 import dev.openbrain.drift.application.ChangeFindingStatus;
 import dev.openbrain.drift.application.FindingFilter;
@@ -12,6 +13,8 @@ import dev.openbrain.drift.application.ListFindings;
 import dev.openbrain.drift.application.NewFinding;
 import dev.openbrain.drift.application.UpsertFinding;
 import dev.openbrain.drift.domain.Evidence;
+import dev.openbrain.drift.domain.Quote;
+import dev.openbrain.drift.domain.SearchedArea;
 import dev.openbrain.drift.domain.FindingOrigin;
 import dev.openbrain.drift.domain.FindingStatus;
 import dev.openbrain.drift.domain.FindingType;
@@ -92,6 +95,28 @@ class FindingAccessIT extends SyncTestBase {
         assertThat(list.list(scopeOf(shop), mine).items()).isEmpty();
         assertThat(list.list(scopeOf(shop, vault), mine).items()).singleElement()
                 .satisfies(view -> assertThat(view.owners()).containsExactly("mweber"));
+    }
+
+    @Test
+    void pathFilterFindsFindingsThatQuoteOrSearchedTheFile() {
+        var quoted = upsert.upsert(new NewFinding(FindingType.WIDERSPRUCH, Set.of(shop, vault), new Fingerprint("by-quote"),
+                FindingOrigin.NEU, "Konflikt", "Text", List.<Evidence>of(
+                        new Quote(vault, "fachlich/retoure.md", RefKind.MAIN, "a".repeat(40), "Frist 14 Tage")),
+                null), USER);
+        var searched = upsert.upsert(new NewFinding(FindingType.FACHLICH_FEHLT, Set.of(shop, vault), new Fingerprint("by-search"),
+                FindingOrigin.NEU, "Lücke", "Text", List.<Evidence>of(
+                        new SearchedArea(vault, List.of("fachlich/retoure.md", "fachlich/versand.md"), List.of())),
+                null), USER);
+        upsert.upsert(finding(Set.of(shop, vault), "other-file"), USER);
+
+        FindingFilter byFile = new FindingFilter(null, null, null, null, "fachlich/retoure.md");
+        assertThat(list.list(scopeOf(shop, vault), byFile).items())
+                .extracting(item -> item.id().value())
+                .containsExactlyInAnyOrder(quoted.value(), searched.value());
+        assertThat(list.list(scopeOf(shop, vault), new FindingFilter(null, null, null, null, "fachlich/versand.md")).items())
+                .extracting(item -> item.id().value())
+                .containsExactly(searched.value());
+        assertThat(list.list(scopeOf(vault), byFile).items()).isEmpty();
     }
 
     @Test

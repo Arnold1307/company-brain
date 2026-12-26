@@ -107,6 +107,19 @@ public class DriftPendingRepository {
     }
 
     /**
+     * Keeps a change that could not be searched, so the next vault state queues it again. The empty hash never equals
+     * a real content hash, so the change is not taken for checked and a new recording of it is checked as usual.
+     */
+    public void park(RecordedChange change, Instant at) {
+        jdbc.update("""
+                insert into drift_checked_change(change_id, source_id, content_hash, payload, checked_at)
+                values (?, ?, '', ?::jsonb, ?)
+                on conflict (change_id) do update
+                   set content_hash = '', payload = excluded.payload, checked_at = excluded.checked_at
+                """, change.id(), change.source().value(), json.writeValueAsString(change), Timestamp.from(at));
+    }
+
+    /**
      * Queues the changes of all open findings again and forgets their hashes, so the next check really asks the model.
      * Returns the sources that got pending changes.
      */

@@ -10,6 +10,7 @@ import dev.openbrain.catalog.ProjectSource;
 import dev.openbrain.catalog.RefKind;
 import dev.openbrain.catalog.SourceId;
 import dev.openbrain.drift.adapter.in.DriftCheckJobHandler;
+import dev.openbrain.drift.adapter.out.DriftPendingRepository;
 import dev.openbrain.drift.application.CheckDrift;
 import dev.openbrain.drift.application.DailyDriftCheckBudget;
 import dev.openbrain.drift.application.DriftCheckJob;
@@ -100,6 +101,7 @@ class CheckDriftIT extends PostgresTestBase {
     @Autowired KnowledgeWriter writer;
     @Autowired MeterRegistry metrics;
     @Autowired JdbcTemplate jdbc;
+    @Autowired DriftPendingRepository pending;
     @Autowired JsonMapper json;
     @Autowired FakeChat ai;
     @Autowired MutableClock clock;
@@ -257,6 +259,65 @@ class CheckDriftIT extends PostgresTestBase {
         assertThat(findings()).isEqualTo(2);
         assertThat(pendingCount()).isZero();
         assertThat(budget.usedToday() - usedBefore).as("a postponed change is not charged twice").isEqualTo(2);
+    }
+
+    @Test
+    void openFindingOfARetiredProjectIsNotCheckableAndNotResolved() {
+        jdbc.update("insert into source (kind, gitlab_path, display_name) values ('PROJECT', 'alt/retired', 'Alt') on conflict (gitlab_path) do nothing");
+        SourceId retired = sourceId("alt/retired");
+        long changeId = insertChange(retired, "CHANGELOG", "CHANGELOG.md", "Altes Projekt");
+        long findingId = insertOpenFindingFor(changeId, retired);
+
+        checkDrift.enqueue(new ChangesRecorded(retired, List.of(new RecordedChange(changeId, retired, "CHANGELOG",
+                RefKind.DEVELOP, COMMIT, "CHANGELOG.md", "Altes Projekt", "ADDED", false, false)), false));
+        drain();
+
+        assertThat(ai.calls()).isZero();
+        assertThat(jdbc.queryForObject("select status from drift_finding where id = ?", String.class, findingId)).isEqualTo("OFFEN");
+        assertThat(jdbc.queryForObject("select check_state from drift_finding where id = ?", String.class, findingId))
+                .isEqualTo("NICHT_PRUEFBAR");
+        assertThat(pendingCount()).isZero();
+    }
+
+    @Test
+    void unsearchableChangeIsParkedAndQueuedAgainByTheNextVaultState() {
+        jdbc.update("insert into source (kind, gitlab_path, display_name) values ('PROJECT', 'alt/retired', 'Alt') on conflict (gitlab_path) do nothing");
+        SourceId retired = sourceId("alt/retired");
+        long changeId = insertChange(retired, "CHANGELOG", "CHANGELOG.md", "Altes Projekt");
+        insertOpenFindingFor(changeId, retired);
+        checkDrift.enqueue(new ChangesRecorded(retired, List.of(new RecordedChange(changeId, retired, "CHANGELOG",
+                RefKind.DEVELOP, COMMIT, "CHANGELOG.md", "Altes Projekt", "ADDED", false, false)), false));
+        drain();
+        assertThat(ai.calls()).isZero();
+        // Parked with the empty hash: not taken for checked, so a new vault state can queue it again.
+        assertThat(jdbc.queryForObject("select content_hash from drift_checked_change where change_id = ?", String.class, changeId))
+                .isEmpty();
+        int jobsBefore = jobsFor(retired);
+
+        checkDrift.enqueue(new ChangesRecorded(vault, List.of(vaultChange("Retouren neu beschrieben")), false));
+        drain();
+
+        assertThat(jobsFor(retired)).as("the vault state queued a new check for the parked source").isGreaterThan(jobsBefore);
+        assertThat(ai.calls()).isZero();
+        assertThat(pendingCount()).isZero();
+        assertThat(jdbc.queryForObject("select check_state from drift_finding where change_id = ?", String.class, changeId))
+                .isEqualTo("NICHT_PRUEFBAR");
+        assertThat(jdbc.queryForObject("select content_hash from drift_checked_change where change_id = ?", String.class, changeId))
+                .isEmpty();
+    }
+
+    private int jobsFor(SourceId source) {
+        return Objects.requireNonNull(jdbc.queryForObject(
+                "select count(*) from job where type = 'drift-check' and (payload->>'source')::bigint = ?", Integer.class, source.value()));
+    }
+
+    private long insertOpenFindingFor(long changeId, SourceId source) {
+        jdbc.update("""
+                insert into drift_finding (type, source_ids, fingerprint, origin, title, text, change_id)
+                values ('WIDERSPRUCH', array[?]::bigint[], 'fp-retired', 'NEU', 'Altes Projekt', 'Text', ?)
+                """, source.value(), changeId);
+        return Objects.requireNonNull(jdbc.queryForObject(
+                "select id from drift_finding where fingerprint = 'fp-retired'", Long.class));
     }
 
     @Test
