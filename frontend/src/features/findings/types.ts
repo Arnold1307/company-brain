@@ -17,6 +17,8 @@ export type Finding = {
   owners: string[]
   /** Short difference between the two quotes, when the backend provides one. */
   difference?: string | null
+  /** NICHT_PRUEFBAR: the source of this finding could not be searched, so the last check did not run. Missing in older backends. */
+  checkState?: 'GEPRUEFT' | 'NICHT_PRUEFBAR'
 }
 
 export type FindingPage = { items: Finding[] }

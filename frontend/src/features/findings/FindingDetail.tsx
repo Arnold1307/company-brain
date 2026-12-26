@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../../shared/api/client'
 import type { Session } from '../../shared/api/client'
+import { texts } from '../../shared/texts.de'
 import AcceptDialog from './AcceptDialog'
 import Clash from './Clash'
 import { searchedAreas, type Finding } from './types'
@@ -30,6 +31,7 @@ export default function FindingDetail() {
     <Link to="/findings" className="back-link">← Alle Befunde</Link>
     <p className="eyebrow">{finding.origin === 'BESTAND' ? 'BESTAND' : 'NEUER BEFUND'} · {finding.stage === 'LIVE' ? 'LIVE' : 'NOCH NICHT LIVE'}</p>
     {finding.stage === 'LIVE' && canAct && <p className="went-live-notice" role="status">Live gegangen mit offenem Befund</p>}
+    {finding.checkState === 'NICHT_PRUEFBAR' && <p className="went-live-notice" role="status">{texts.findingNotCheckable}</p>}
     <h1>{finding.title}</h1>
     <p className="page-lead">{finding.text}</p>
     <Clash evidence={finding.evidence} difference={finding.difference} />
