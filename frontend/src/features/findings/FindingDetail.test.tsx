@@ -45,6 +45,12 @@ describe('FindingDetail', () => {
     expect(screen.getByText(/Rückgaben sind innerhalb von 30 Tagen möglich/)).toBeVisible()
   })
 
+  it('renders commit identifiers returned as value objects', async () => {
+    respondWith({ ...finding, evidence: finding.evidence.map((quote) => ({ ...quote, commit: { value: 'abcdef012345' } })) })
+    renderDetail()
+    expect(await screen.findAllByText(/abcdef01/)).toHaveLength(2)
+  })
+
   it('fetches the single finding by id instead of searching a list', async () => {
     renderDetail()
     await screen.findByRole('heading', { name: finding.title })
@@ -58,10 +64,11 @@ describe('FindingDetail', () => {
     expect(screen.queryByText('passt nicht zusammen')).not.toBeInTheDocument()
   })
 
-  it('shows the short backend difference in the middle of the comparison', async () => {
-    respondWith({ ...finding, difference: 'Frist: 14 Tage gegen 30 Tage' })
+  it('labels the literal backend difference in the middle of the comparison', async () => {
+    respondWith({ ...finding, difference: '"14" <> "30"' })
     renderDetail()
-    expect(await screen.findByText('Frist: 14 Tage gegen 30 Tage')).toBeVisible()
+    expect(await screen.findByText('"14" <> "30"')).toBeVisible()
+    expect(screen.getByText('Wörtlicher Unterschied:')).toBeVisible()
     expect(screen.queryByText('passt nicht zusammen')).not.toBeInTheDocument()
   })
 
@@ -109,6 +116,8 @@ describe('FindingDetail', () => {
     renderDetail()
     expect(await screen.findByText('Im Vault nicht gefunden')).toBeVisible()
     expect(screen.getByText('fachlich/**')).toBeVisible()
+    expect(screen.getByText('„Shop handles returns.“')).toBeVisible()
+    expect(screen.queryByText('Passt nicht zusammen')).not.toBeInTheDocument()
   })
 
   it('requires a reason before accepting and shows a live-open notice', async () => {

@@ -1,13 +1,17 @@
+import type { components } from '../../shared/api/schema'
+
+type FindingSchema = components['schemas']['FindingView']
+
 export type FindingEvidence =
-  | { type?: 'Quote'; source: number | { value: number }; path: string; ref: string; commit: string; text: string }
+  | { type?: 'Quote'; source: number | { value: number }; path: string; ref: string; commit: string | { value: string }; text: string }
   | { type?: 'SearchedArea'; source: number | { value: number }; paths: string[]; rejectedCandidates?: string[] }
 
 export type Finding = {
   id: number | { value: number }
-  type: 'WIDERSPRUCH' | 'FACHLICH_FEHLT' | 'TECHNIK_FEHLT' | 'DOKU_NICHT_GEPFLEGT'
+  type: NonNullable<FindingSchema['type']>
   sources: Array<number | { value: number }>
-  origin: 'NEU' | 'BESTAND'
-  status: 'OFFEN' | 'IN_BEARBEITUNG' | 'BEHOBEN' | 'AKZEPTIERT'
+  origin: NonNullable<FindingSchema['origin']>
+  status: NonNullable<FindingSchema['status']>
   stage: 'LIVE' | 'NOT_LIVE'
   title: string
   text: string
@@ -16,9 +20,9 @@ export type Finding = {
   createdAt: string
   owners: string[]
   /** Short difference between the two quotes, when the backend provides one. */
-  difference?: string | null
+  difference?: FindingSchema['difference'] | null
   /** NICHT_PRUEFBAR: the source of this finding could not be searched, so the last check did not run. Missing in older backends. */
-  checkState?: 'GEPRUEFT' | 'NICHT_PRUEFBAR'
+  checkState?: FindingSchema['checkState']
 }
 
 export type FindingPage = { items: Finding[] }

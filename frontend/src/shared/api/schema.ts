@@ -1657,6 +1657,7 @@ export interface components {
             owners?: string[];
             /** @enum {string} */
             checkState?: "GEPRUEFT" | "NICHT_PRUEFBAR";
+            difference?: string;
         };
         Quote: components["schemas"]["Evidence"] & {
             /** Format: int64 */

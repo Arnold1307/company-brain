@@ -18,4 +18,5 @@ export const texts = {
   findingsFileLabel: 'Datei im Vault',
   findingsFileEmpty: 'Zu dieser Datei gibt es keine Befunde.',
   findingNotCheckable: 'Nicht prüfbar: Die Quelle dieses Befunds ist im Vault nicht durchsuchbar. Der Befund bleibt offen, bis er geprüft werden kann.',
+  findingTextDifference: 'Wörtlicher Unterschied',
 } as const
