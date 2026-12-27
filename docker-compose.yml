@@ -62,7 +62,7 @@ services:
     image: python:3.13-alpine
     command: ["python", "/app/local_demo_gitlab.py"]
     environment:
-      LOCAL_DEMO_GITLAB_TOKEN: ${LOCAL_DEMO_GITLAB_TOKEN:-glpat-local-demo-token}
+      LOCAL_DEMO_GITLAB_TOKEN: ${LOCAL_DEMO_GITLAB_TOKEN:-glpat-local-demo-token} # portcullis:allow synthetic token in local-demo profile only
     volumes:
       - ./tools/local_demo_gitlab.py:/app/local_demo_gitlab.py:ro
 
