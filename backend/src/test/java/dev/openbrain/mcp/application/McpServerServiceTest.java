@@ -2,6 +2,7 @@ package dev.openbrain.mcp.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -73,7 +74,53 @@ class McpServerServiceTest {
                 McpToolRegistry.TOOL_SEARCH,
                 McpToolRegistry.TOOL_RESOLVE_WIKI_REF,
                 McpToolRegistry.TOOL_READ_DOCUMENT,
-                McpToolRegistry.TOOL_LIST_PROJECTS);
+                McpToolRegistry.TOOL_LIST_PROJECTS,
+                McpToolRegistry.TOOL_CONTEXT_FOR_FILES);
+    }
+
+    @Test
+    void contextForFilesPrefersFullPathThenFallsBackToFileNameAndCapsInput() {
+        var fullPathHit = new SearchHit(
+                new SourceId(42L), "wiki/arch.md", "intro", RefKind.LIVE,
+                new CommitSha("0123456789abcdef0123456789abcdef01234567"),
+                new Freshness(0, Instant.parse("2026-11-26T10:00:00Z")),
+                "Full-path context", 0.9, false);
+        var nameHit = new SearchHit(
+                new SourceId(42L), "wiki/arch.md", "intro", RefKind.LIVE,
+                new CommitSha("0123456789abcdef0123456789abcdef01234567"),
+                new Freshness(0, Instant.parse("2026-11-26T10:00:00Z")),
+                "File-name fallback", 0.9, false);
+        when(searchKnowledge.search(eq(scope), argThat(q -> q.text().equals("backend/src/Foo.java"))))
+                .thenReturn(List.of(fullPathHit));
+        when(searchKnowledge.search(eq(scope), argThat(q -> q.text().equals("backend/src/Bar.java")))).thenReturn(List.of());
+        when(searchKnowledge.search(eq(scope), argThat(q -> q.text().equals("Bar.java")))).thenReturn(List.of());
+        when(searchKnowledge.search(eq(scope), argThat(q -> q.text().equals("other/src/Baz.java")))).thenReturn(List.of());
+        when(searchKnowledge.search(eq(scope), argThat(q -> q.text().equals("Baz.java")))).thenReturn(List.of(nameHit));
+
+        var resp = call(Map.of(
+                "jsonrpc", "2.0", "id", 30, "method", "tools/call",
+                "params", Map.of("name", McpToolRegistry.TOOL_CONTEXT_FOR_FILES,
+                        "arguments", Map.of("paths", List.of("backend/src/Foo.java", "backend/src/Bar.java",
+                                "other/src/Baz.java")))));
+        assertThat(fieldText(resp, "result")).contains("Full-path context", "File-name fallback", "backend/src/Foo.java",
+                "other/src/Baz.java", "isError=false");
+
+        var empty = call(Map.of(
+                "jsonrpc", "2.0", "id", 31, "method", "tools/call",
+                "params", Map.of("name", McpToolRegistry.TOOL_CONTEXT_FOR_FILES, "arguments", Map.of("paths", List.of()))));
+        assertThat(fieldText(empty, "error")).contains("-32602");
+
+        var tooMany = call(Map.of(
+                "jsonrpc", "2.0", "id", 32, "method", "tools/call",
+                "params", Map.of("name", McpToolRegistry.TOOL_CONTEXT_FOR_FILES, "arguments", Map.of("paths",
+                        java.util.stream.IntStream.range(0, 11).mapToObj(i -> "f" + i + ".java").toList()))));
+        assertThat(fieldText(tooMany, "error")).contains("-32602");
+
+        var invalid = call(Map.of(
+                "jsonrpc", "2.0", "id", 33, "method", "tools/call",
+                "params", Map.of("name", McpToolRegistry.TOOL_CONTEXT_FOR_FILES, "arguments",
+                        Map.of("paths", List.of("backend/src/Foo.java", "../private.txt")))));
+        assertThat(fieldText(invalid, "error")).contains("-32602");
     }
 
     @Test

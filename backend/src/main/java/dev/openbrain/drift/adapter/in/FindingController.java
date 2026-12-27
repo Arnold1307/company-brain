@@ -47,11 +47,12 @@ class FindingController {
             @RequestParam(name = "project", required = false) @Nullable String project,
             @RequestParam(name = "origin", required = false) @Nullable String origin,
             @RequestParam(name = "owner", required = false) @Nullable String owner,
+            @RequestParam(name = "path", required = false) @Nullable String path,
             CurrentUser user) {
         String resolvedOwner = owner == null || owner.isBlank() ? null
                 : owner.equalsIgnoreCase("me") ? usernames.username(user.id()).orElse("") : owner.trim();
         return listFindings.list(scope,
-                new FindingFilter(parse(status, FindingStatus.class), project, parse(origin, FindingOrigin.class), resolvedOwner));
+                new FindingFilter(parse(status, FindingStatus.class), project, parse(origin, FindingOrigin.class), resolvedOwner, path));
     }
 
     @GetMapping("/{id}")

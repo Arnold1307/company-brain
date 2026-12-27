@@ -14,6 +14,7 @@ Diese Begriffe gelten einheitlich in Code, API und Oberfläche (Spec Abschnitte 
 | **Quelle** | Vault oder Projekt, das der Katalog kennt und das gelesen und indiziert wird. | `SourceId`, `SourceRef` |
 | **Stand** | Ein bestimmter, aktiver Zustand einer Quelle an einem Ref (`main`, `develop`, `live`) und Commit. Der letzte gute Stand bleibt aktiv, wenn ein Sync fehlschlägt. | `source_snapshot`, `RefKind`, `CommitSha` |
 | **Befund** | Von der Drift-Prüfung gefundener Widerspruch oder eine Lücke zwischen Vault und Projekt, mit wörtlichen Zitaten als Beleg. Ohne prüfbares Zitat wird er verworfen. | `DriftFinding` |
+| **Prüfzustand** | Ob die letzte Prüfung eines Befunds den Vault wirklich durchsuchen konnte. `GEPRUEFT`: die Prüfung hat gesucht und entschieden. `NICHT_PRUEFBAR`: nichts war durchsuchbar (Projekt oder Vault nicht mehr konfiguriert). Der Befund bleibt dann offen und wird nicht als behoben gewertet. Unabhängig vom Status. | `FindingCheckState`, `drift_finding.check_state` |
 | **Merge-Request-Prüfung** | Prüfung eines Diffs gegen gefundene Spezifikationen und Fachnotizen. `ok` nur, wenn Wissen gefunden wurde und kein belegtes Konfliktzitat vorliegt. Der Dienst-Token steht im Header `X-Company-Brain-Token`. | `review`, `ReviewMergeRequest` |
 | **Vorschlag** | Ein Änderungsvorschlag fürs Vault. Geht immer über Branch und Merge Request (MR) und wird von einer Person freigegeben. | `proposals` |
 | **Go-live** | Der Moment, in dem eine Änderung im `liveBranch` ankommt. Das System warnt davor, entscheidet aber nicht. | `changes`, `LiveStage` |

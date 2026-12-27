@@ -1,6 +1,7 @@
 package dev.openbrain.drift.application;
 
 import dev.openbrain.catalog.CatalogHolder;
+import dev.openbrain.catalog.SetupRequiredException;
 import dev.openbrain.catalog.SourceId;
 import dev.openbrain.drift.adapter.out.DriftPendingRepository;
 import dev.openbrain.drift.adapter.out.FindingJdbcRepository;
@@ -47,7 +48,7 @@ public class CheckDrift {
     public static final String JOB_TYPE = "drift-check";
     static final Duration AI_RETRY = Duration.ofMinutes(10);
 
-    private enum Outcome { DONE, SKIPPED, DISCARDED, BUDGET_EXHAUSTED, AI_UNAVAILABLE }
+    private enum Outcome { DONE, SKIPPED, DISCARDED, BUDGET_EXHAUSTED, AI_UNAVAILABLE, NICHT_PRUEFBAR }
 
     private final CatalogHolder catalogHolder;
     private final DriftPendingRepository pending;
@@ -96,14 +97,28 @@ public class CheckDrift {
     /** Deliberately not transactional: every change gets its own transaction, see {@link #checkOne}. */
     public void process(DriftCheckJob job) {
         SourceId source = job.source();
-        SourceId vault = catalogHolder.require().vault().id();
-        @Nullable AccessScope scope = source.equals(vault) ? null : scopes.forBackgroundDrift(source, vault);
+        var catalog = catalogHolder.current().orElse(null);
+        if (catalog == null) {
+            markPendingChangesNotSearchable(source);
+            return;
+        }
+        SourceId vault = catalog.vault().id();
+        @Nullable AccessScope scope;
+        try {
+            scope = source.equals(vault) ? null : scopes.forBackgroundDrift(source, vault);
+        } catch (IllegalArgumentException | SetupRequiredException notSearchable) {
+            // The project or the vault is no longer configured, so nothing can be searched. Its changes are not checked:
+            // their findings stay open with the check state NICHT_PRUEFBAR and no retry loops on this job.
+            markPendingChangesNotSearchable(source);
+            return;
+        }
         for (long id : pending.pendingIds(source)) {
             Outcome outcome = Objects.requireNonNull(perChange.execute(status -> checkOne(id, scope)));
             switch (outcome) {
                 case BUDGET_EXHAUSTED -> throw new RetryLater(budget.retryAt());
                 case AI_UNAVAILABLE -> throw new RetryLater(clock.instant().plus(AI_RETRY));
                 case DISCARDED -> metrics.counter("drift.findings.discarded").increment();
+                case NICHT_PRUEFBAR -> metrics.counter("drift.changes.uncheckable").increment();
                 case DONE, SKIPPED -> { }
             }
         }
@@ -133,6 +148,12 @@ public class CheckDrift {
             pending.remove(id);
             return Outcome.SKIPPED;
         }
+        if (candidateSet.searchedSource() == null) {
+            // Nothing could be searched (no catalog, no readable source, project unknown). No model call, and no
+            // finding may be resolved on that basis. The change is not marked as checked, so its next recording is checked.
+            markNotSearchable(id);
+            return Outcome.NICHT_PRUEFBAR;
+        }
         if (!locked.get().charged()) {
             // Own transaction: the budget row is not held while the model answers, and a counted check stays counted.
             if (!Boolean.TRUE.equals(ownTransaction.execute(status -> budget.tryConsume()))) {
@@ -149,6 +170,7 @@ public class CheckDrift {
         }
         pending.markChecked(change, hash, clock.instant());
         pending.remove(id);
+        findings.markCheckedForChange(change.id());
         if (verdict.evidenceRejected()) return Outcome.DISCARDED;
         if (verdict.finding()) {
             persist(change, verdict);
@@ -156,6 +178,25 @@ public class CheckDrift {
             findings.resolveForChange(change.id());
         }
         return Outcome.DONE;
+    }
+
+    /**
+     * Marks the open findings of a change as not checkable and parks the change without checking it: the next vault
+     * state queues it again, so the finding is checked once its source is searchable.
+     */
+    private void markNotSearchable(long pendingId) {
+        pending.lock(pendingId).ifPresent(locked -> {
+            findings.markUncheckableForChange(locked.change().id());
+            pending.park(locked.change(), clock.instant());
+        });
+        pending.remove(pendingId);
+    }
+
+    private void markPendingChangesNotSearchable(SourceId source) {
+        for (long id : pending.pendingIds(source)) {
+            perChange.executeWithoutResult(status -> markNotSearchable(id));
+        }
+        pending.clearBundleIfEmpty(source);
     }
 
     private void schedule(SourceId source, boolean baseline) {

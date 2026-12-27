@@ -6,6 +6,7 @@ import dev.openbrain.changes.application.GetGoLiveView;
 import dev.openbrain.identity.AccessScope;
 import dev.openbrain.knowledge.application.DocumentNotFound;
 import dev.openbrain.knowledge.application.ReadDocument;
+import dev.openbrain.knowledge.application.SearchHit;
 import dev.openbrain.knowledge.application.SearchKnowledge;
 import dev.openbrain.knowledge.application.SearchQuery;
 import dev.openbrain.wiki.application.WikiService;
@@ -96,6 +97,7 @@ public class McpServerService {
             case McpToolRegistry.TOOL_RESOLVE_WIKI_REF -> invokeResolveWikiRef(scope, id, safeArgs);
             case McpToolRegistry.TOOL_READ_DOCUMENT -> invokeReadDocument(scope, id, safeArgs);
             case McpToolRegistry.TOOL_LIST_PROJECTS -> ok(id, toolOk(goLiveView.projects(scope)));
+            case McpToolRegistry.TOOL_CONTEXT_FOR_FILES -> invokeContextForFiles(scope, id, safeArgs);
             default -> error(id, ERR_INVALID_PARAMS, "Unknown tool: " + name);
         };
     }
@@ -113,6 +115,31 @@ public class McpServerService {
         }
         var hits = searchKnowledge.search(scope, new SearchQuery(query, Set.of(), List.of(), Set.of(), limit, 0));
         return ok(id, toolOk(hits));
+    }
+
+    /**
+     * For each file path, returns the knowledge hits that mention the file (full path first, then its name).
+     * Searches run inside the caller's scope, so the result never reveals unreadable sources.
+     */
+    private Map<String, @Nullable Object> invokeContextForFiles(
+            AccessScope scope, @Nullable Object id, Map<String, @Nullable Object> args) {
+        List<String> paths = stringListParam(args, "paths");
+        if (paths == null || paths.isEmpty()) {
+            return error(id, ERR_INVALID_PARAMS, "Argument 'paths' must list at least one file path");
+        }
+        if (paths.size() > McpToolRegistry.MAX_CONTEXT_FILES) {
+            return error(id, ERR_INVALID_PARAMS, "Argument 'paths' accepts at most " + McpToolRegistry.MAX_CONTEXT_FILES + " paths");
+        }
+        Map<String, List<SearchHit>> context = new LinkedHashMap<>();
+        for (String path : paths) {
+            String name = path.substring(path.lastIndexOf('/') + 1);
+            var hits = searchKnowledge.search(scope, new SearchQuery(path, Set.of(), List.of(), Set.of(), 5, 0));
+            if (hits.isEmpty() && !name.equals(path)) {
+                hits = searchKnowledge.search(scope, new SearchQuery(name, Set.of(), List.of(), Set.of(), 5, 0));
+            }
+            context.put(path, hits);
+        }
+        return ok(id, toolOk(context));
     }
 
     private Map<String, @Nullable Object> invokeResolveWikiRef(
@@ -186,6 +213,25 @@ public class McpServerService {
     private static @Nullable String stringParam(Map<String, @Nullable Object> map, String key) {
         Object value = map.get(key);
         return value instanceof String s ? s : null;
+    }
+
+    private static @Nullable List<String> stringListParam(Map<String, @Nullable Object> map, String key) {
+        Object value = map.get(key);
+        if (!(value instanceof List<?> items)) {
+            return null;
+        }
+        List<String> result = new java.util.ArrayList<>();
+        for (Object item : items) {
+            if (!(item instanceof String s) || s.isBlank()) return null;
+            String path = s.strip();
+            if (path.startsWith("/") || path.contains("\\")
+                    || java.util.Arrays.stream(path.split("/", -1))
+                            .anyMatch(segment -> segment.isBlank() || segment.equals(".") || segment.equals(".."))) {
+                return null;
+            }
+            result.add(path);
+        }
+        return result;
     }
 
     private static @Nullable Long longParam(Map<String, @Nullable Object> map, String key) {

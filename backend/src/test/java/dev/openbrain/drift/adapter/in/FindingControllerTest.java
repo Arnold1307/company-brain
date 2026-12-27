@@ -32,7 +32,7 @@ class FindingControllerTest {
 
     @Test
     void unknownStatusInListReturnsBadRequest() {
-        assertThatThrownBy(() -> controller.list(SCOPE, "UNKNOWN_STATUS", null, null, null, USER))
+        assertThatThrownBy(() -> controller.list(SCOPE, "UNKNOWN_STATUS", null, null, null, null, USER))
                 .isInstanceOf(ResponseStatusException.class)
                 .satisfies(e -> {
                     ResponseStatusException rse = (ResponseStatusException) e;

@@ -45,6 +45,12 @@ describe('FindingDetail', () => {
     expect(screen.getByText(/Rückgaben sind innerhalb von 30 Tagen möglich/)).toBeVisible()
   })
 
+  it('renders commit identifiers returned as value objects', async () => {
+    respondWith({ ...finding, evidence: finding.evidence.map((quote) => ({ ...quote, commit: { value: 'abcdef012345' } })) })
+    renderDetail()
+    expect(await screen.findAllByText(/abcdef01/)).toHaveLength(2)
+  })
+
   it('fetches the single finding by id instead of searching a list', async () => {
     renderDetail()
     await screen.findByRole('heading', { name: finding.title })
@@ -52,15 +58,17 @@ describe('FindingDetail', () => {
     expect(apiMock.mock.calls.some((call) => String(call[0]).startsWith('/api/findings?'))).toBe(false)
   })
 
-  it('says the quotes do not fit together when the backend gives no difference', async () => {
+  it('shows both quotes without a middle claim when the backend gives no difference', async () => {
     renderDetail()
-    expect(await screen.findByText('passt nicht zusammen')).toBeVisible()
+    expect(await screen.findByText(/Retouren sind innerhalb von 14 Tagen möglich/)).toBeVisible()
+    expect(screen.queryByText('passt nicht zusammen')).not.toBeInTheDocument()
   })
 
-  it('shows the short backend difference in the middle of the comparison', async () => {
-    respondWith({ ...finding, difference: 'Frist: 14 Tage gegen 30 Tage' })
+  it('labels the literal backend difference in the middle of the comparison', async () => {
+    respondWith({ ...finding, difference: '"14" <> "30"' })
     renderDetail()
-    expect(await screen.findByText('Frist: 14 Tage gegen 30 Tage')).toBeVisible()
+    expect(await screen.findByText('"14" <> "30"')).toBeVisible()
+    expect(screen.getByText('Wörtlicher Unterschied:')).toBeVisible()
     expect(screen.queryByText('passt nicht zusammen')).not.toBeInTheDocument()
   })
 
@@ -87,6 +95,19 @@ describe('FindingDetail', () => {
     expect(await screen.findByRole('link', { name: 'Notizentwurf aus Befund erstellen' })).toHaveAttribute('href', '/proposals/new?kind=FINDING&id=5')
   })
 
+  it('explains that a finding could not be checked yet and stays open', async () => {
+    respondWith({ ...finding, checkState: 'NICHT_PRUEFBAR' })
+    renderDetail()
+    expect(await screen.findByText(/Nicht prüfbar: Die Quelle dieses Befunds ist im Vault nicht durchsuchbar/)).toBeVisible()
+  })
+
+  it('shows no check notice for a finding that was checked', async () => {
+    respondWith({ ...finding, checkState: 'GEPRUEFT' })
+    renderDetail()
+    await screen.findByRole('heading', { name: finding.title })
+    expect(screen.queryByText(/Nicht prüfbar/)).toBeNull()
+  })
+
   it('shows searched areas and makes clear when a gap was not found', async () => {
     respondWith({ ...finding, type: 'FACHLICH_FEHLT', evidence: [
       { type: 'Quote', source: 2, path: 'README.md', ref: 'DEVELOP', commit: 'abc', text: 'Shop handles returns.' },
@@ -95,6 +116,8 @@ describe('FindingDetail', () => {
     renderDetail()
     expect(await screen.findByText('Im Vault nicht gefunden')).toBeVisible()
     expect(screen.getByText('fachlich/**')).toBeVisible()
+    expect(screen.getByText('„Shop handles returns.“')).toBeVisible()
+    expect(screen.queryByText('Passt nicht zusammen')).not.toBeInTheDocument()
   })
 
   it('requires a reason before accepting and shows a live-open notice', async () => {

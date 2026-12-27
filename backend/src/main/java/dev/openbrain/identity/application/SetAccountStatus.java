@@ -7,6 +7,7 @@ import dev.openbrain.identity.application.IdentityException.Code;
 import dev.openbrain.identity.application.port.AccountRepository;
 import dev.openbrain.identity.application.port.AuthEventLog;
 import dev.openbrain.identity.application.port.AuthEventLog.Kind;
+import dev.openbrain.identity.application.port.PersonalMcpTokenRepository;
 import dev.openbrain.identity.domain.Account;
 import java.time.Clock;
 import java.time.Instant;
@@ -27,18 +28,21 @@ public class SetAccountStatus {
     private final ApplicationEventPublisher events;
     private final Clock clock;
     private final TransactionOperations tx;
+    private final PersonalMcpTokenRepository tokens;
 
     public SetAccountStatus(
             AccountRepository accounts,
             AuthEventLog log,
             ApplicationEventPublisher events,
             Clock clock,
-            TransactionOperations tx) {
+            TransactionOperations tx,
+            PersonalMcpTokenRepository tokens) {
         this.accounts = accounts;
         this.log = log;
         this.events = events;
         this.clock = clock;
         this.tx = tx;
+        this.tokens = tokens;
     }
 
     public UserView set(CurrentUser by, UserId target, Account.Status wanted) {
@@ -57,6 +61,7 @@ public class SetAccountStatus {
                 accounts.setStatus(target, Account.Status.DEACTIVATED, now);
                 accounts.endSessions(target);
                 accounts.voidLinks(target, now);
+                tokens.revokeAll(target, now);
                 log.record(Kind.USER_DEACTIVATED, target, by.id());
                 events.publishEvent(new UserDeactivated(target));
                 return withStatus(account, Account.Status.DEACTIVATED);
