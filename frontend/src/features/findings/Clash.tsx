@@ -9,7 +9,7 @@ export default function Clash({ evidence, difference }: { evidence: FindingEvide
       <p>„{first.text}“</p>
       <footer>{first.path} · {first.ref} · {first.commit.slice(0, 8)}</footer>
     </blockquote>
-    <p className="clash-middle">{difference?.trim() || 'passt nicht zusammen'}</p>
+    {difference?.trim() && <p className="clash-middle">{difference.trim()}</p>}
     <blockquote>
       <p>„{second.text}“</p>
       <footer>{second.path} · {second.ref} · {second.commit.slice(0, 8)}</footer>

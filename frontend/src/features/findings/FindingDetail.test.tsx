@@ -52,9 +52,10 @@ describe('FindingDetail', () => {
     expect(apiMock.mock.calls.some((call) => String(call[0]).startsWith('/api/findings?'))).toBe(false)
   })
 
-  it('says the quotes do not fit together when the backend gives no difference', async () => {
+  it('shows both quotes without a middle claim when the backend gives no difference', async () => {
     renderDetail()
-    expect(await screen.findByText('passt nicht zusammen')).toBeVisible()
+    expect(await screen.findByText(/Retouren sind innerhalb von 14 Tagen möglich/)).toBeVisible()
+    expect(screen.queryByText('passt nicht zusammen')).not.toBeInTheDocument()
   })
 
   it('shows the short backend difference in the middle of the comparison', async () => {
