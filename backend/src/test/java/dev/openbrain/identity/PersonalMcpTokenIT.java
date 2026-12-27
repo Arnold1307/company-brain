@@ -2,6 +2,9 @@ package dev.openbrain.identity;
 
 import static dev.openbrain.identity.AccessScopeTestSupport.scopeOfAs;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -11,6 +14,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import jakarta.servlet.http.Cookie;
 import dev.openbrain.identity.application.SetAccountStatus;
 import dev.openbrain.identity.domain.Account;
+import dev.openbrain.knowledge.application.SearchKnowledge;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -18,6 +23,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 class PersonalMcpTokenIT extends IdentityTestBase {
     @MockitoBean AccessScopeResolver scopes;
+    @MockitoBean SearchKnowledge search;
     @Autowired SetAccountStatus accountStatus;
 
     @Test
@@ -72,6 +78,29 @@ class PersonalMcpTokenIT extends IdentityTestBase {
         mvc.perform(post("/mcp").header("Authorization", "Bearer " + secret)
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void personalTokenCallsFileContextWithOwnersScope() throws Exception {
+        UserId owner = createUser("context@example.test", Role.USER, PW);
+        var browser = browser();
+        assertThat(browser.signIn("context@example.test", PW).status()).isEqualTo(200);
+        String secret = browser.post("/api/account/mcp-access-tokens", "{\"name\":\"ACTOR\"}").text("token");
+        var scope = scopeOfAs(owner);
+        when(scopes.resolve(owner)).thenReturn(scope);
+        when(search.search(eq(scope), any())).thenReturn(List.of());
+
+        var response = mvc.perform(post("/mcp").header("Authorization", "Bearer " + secret)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"jsonrpc":"2.0","id":1,"method":"tools/call",
+                                 "params":{"name":"brain_context_for_files","arguments":{"paths":["src/A.java"]}}}
+                                """))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(response).contains("\"jsonrpc\":\"2.0\"", "\"id\":1", "\"isError\":false",
+                "\\\"src/A.java\\\":[]");
+        verify(search, times(2)).search(eq(scope), any());
     }
 
     @Test
