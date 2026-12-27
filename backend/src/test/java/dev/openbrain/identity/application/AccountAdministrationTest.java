@@ -47,7 +47,8 @@ class AccountAdministrationTest {
     private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
     private final TransactionOperations tx = TransactionOperations.withoutTransaction();
 
-    private final SetAccountStatus setStatus = new SetAccountStatus(accounts, log, events, clock, tx);
+    private final SetAccountStatus setStatus = new SetAccountStatus(accounts, log, events, clock, tx,
+            mock(dev.openbrain.identity.application.port.PersonalMcpTokenRepository.class));
     private final AssignGitLabUsername assignUsername =
             new AssignGitLabUsername(accounts, connections, log, clock, tx);
     private final IssueResetLink issueResetLink =

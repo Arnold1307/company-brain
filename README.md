@@ -4,6 +4,8 @@ Zeigt, wo die fachliche Doku und der Code eines Projekts auseinanderlaufen. Open
 
 Rolle im SDLC-Workspace (ADR-003, konsolidiert): Einheitliche Wissens-Plattform für Code-Wiki (`wiki`), Abweichungsprüfung (`drift`), Merge-Request-Prüfung (`review`), Code-zu-Doku-Erzeugung (`docgen`), Wissens-Chat mit Context-Ring, Kontext-Zirkeln, Ad-hoc-Uploads und Agenten. `POST /mcp` ist der lesende JSON-RPC-Server (`brain_search`, `brain_resolve_wiki_ref`, `brain_read_document`, `brain_list_projects`, `brain_context_for_files`) unter `AccessScope`. Gesamtbild: [`sdlc-plattform/PROJEKTUEBERSICHT.md`](../sdlc-plattform/PROJEKTUEBERSICHT.md).
 
+Für MCP-Clients lässt sich im eigenen Profil ein persönlicher Zugang erstellen und einmalig kopieren. Das Token gilt 30 Tage, ist dort widerrufbar und authentifiziert ausschließlich `POST /mcp` mit den aktuellen GitLab-Rechten des Kontos; bei Kontodeaktivierung wird es widerrufen. Dafür muss eine nutzbare persönliche GitLab-Verbindung bestehen. Die Speicherung erfolgt nur als Hash. Browser-Sitzungen und ihr CSRF-Schutz bleiben unverändert.
+
 ## Einstieg
 
 Für Onboarding siehe [INTRODUCTION.md](INTRODUCTION.md). Das Diagramm zeigt
@@ -42,7 +44,7 @@ Begriffe und ihre Namen im Code: [`CONTEXT.md`](CONTEXT.md). Design und Pläne: 
 |---|---|
 | Backend | Java 25, Spring Boot 4.2.0 (Spring Modulith 2.2.0, Spring AI 2.1.0), Module `catalog`, `ingestion`, `drift`, `changes`, `proposals`, `knowledge`, `assistant`, `identity`, `platform`, `settings`, `setup`, `context`, `agent`, `mcpclient`, `mcp`, `wiki`, `review`, `docgen`, `demo` |
 | Frontend | React 19, TypeScript, Vite (Ansichten: Heute, Befunde, Go-live, Vorschläge, Doku aus Code, Wissens-Chat mit Context-Ring, Kontext-Zirkel & Uploads, Agenten & MCP, Code-Wiki, Vault, Projekte, Konten) |
-| Datenbank | PostgreSQL 17 mit `pgvector` (Compose-Dienst `db`, Flyway V1–V22) |
+| Datenbank | PostgreSQL 17 mit `pgvector` (Compose-Dienst `db`, Flyway V1–V25) |
 
 ## Start
 

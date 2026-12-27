@@ -10,6 +10,7 @@ import dev.openbrain.identity.application.InviteUser;
 import dev.openbrain.identity.application.IssueResetLink;
 import dev.openbrain.identity.application.ListUsers;
 import dev.openbrain.identity.application.PurgeInactivePats;
+import dev.openbrain.identity.application.PersonalMcpTokens;
 import dev.openbrain.identity.application.ResumeSession;
 import dev.openbrain.identity.application.SetAccountStatus;
 import dev.openbrain.identity.application.ShowGitLabConnection;
@@ -20,6 +21,7 @@ import dev.openbrain.identity.application.port.AccountRepository;
 import dev.openbrain.identity.application.port.AuthEventLog;
 import dev.openbrain.identity.application.port.GitLabConnections;
 import dev.openbrain.identity.application.port.PasswordHasher;
+import dev.openbrain.identity.application.port.PersonalMcpTokenRepository;
 import dev.openbrain.identity.application.port.PatGateway;
 import dev.openbrain.identity.application.port.UserSettingsRepository;
 import dev.openbrain.identity.domain.AttemptLimit;
@@ -88,6 +90,11 @@ class IdentityConfig {
     }
 
     @Bean
+    PersonalMcpTokens personalMcpTokens(PersonalMcpTokenRepository tokens) {
+        return new PersonalMcpTokens(tokens, accounts, clock);
+    }
+
+    @Bean
     InviteUser inviteUser() {
         return new InviteUser(accounts, log, publicUrl, clock, tx);
     }
@@ -113,8 +120,8 @@ class IdentityConfig {
     }
 
     @Bean
-    SetAccountStatus setAccountStatus(ApplicationEventPublisher events) {
-        return new SetAccountStatus(accounts, log, events, clock, tx);
+    SetAccountStatus setAccountStatus(ApplicationEventPublisher events, PersonalMcpTokenRepository tokens) {
+        return new SetAccountStatus(accounts, log, events, clock, tx, tokens);
     }
 
     @Bean
