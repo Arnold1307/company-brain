@@ -25,7 +25,7 @@
     <errorprone.version>2.54.0</errorprone.version>
     <nullaway.version>0.14.4</nullaway.version>
     <jacoco.version>0.8.16</jacoco.version>
-    <pitest.version>1.31.0</pitest.version>
+    <pitest.version>1.31.1</pitest.version>
     <pitest-junit5.version>1.2.3</pitest-junit5.version>
     <bouncycastle.version>1.87</bouncycastle.version>
     <wiremock.version>3.13.3</wiremock.version>
@@ -202,7 +202,7 @@
         <!-- WS-21 T3: company-brain nutzt JDK 25 und Maven 3.9+ -->
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-enforcer-plugin</artifactId>
-        <version>3.7.0</version>
+        <version>3.8.0</version>
         <executions>
           <execution>
             <id>enforce-toolchain</id>
