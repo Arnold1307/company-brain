@@ -1,10 +1,11 @@
 package dev.openbrain.catalog;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.regex.Pattern;
 
 /** A git commit id (SHA-1 or SHA-256, lower-case hex). */
-public record CommitSha(String value) {
+public record CommitSha(@Schema(requiredMode = Schema.RequiredMode.REQUIRED) String value) {
     private static final Pattern HEX = Pattern.compile("[0-9a-f]{40}|[0-9a-f]{64}");
 
     public CommitSha {

@@ -9,26 +9,27 @@ import dev.openbrain.drift.domain.FindingStatus;
 import dev.openbrain.drift.domain.FindingStatusChange;
 import dev.openbrain.drift.domain.FindingType;
 import dev.openbrain.drift.domain.Quote;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 public record FindingView(
-        FindingId id,
-        FindingType type,
-        Set<SourceId> sources,
-        FindingOrigin origin,
-        FindingStatus status,
-        String stage,
-        String title,
-        String text,
-        List<Evidence> evidence,
-        List<FindingStatusChange> history,
-        Instant createdAt,
-        List<String> owners,
-        FindingCheckState checkState,
-        @Nullable String difference) {
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) FindingId id,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) FindingType type,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Set<SourceId> sources,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) FindingOrigin origin,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) FindingStatus status,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String stage,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String title,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String text,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Evidence> evidence,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<FindingStatusChange> history,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant createdAt,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<String> owners,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) FindingCheckState checkState,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, nullable = true) @Nullable String difference) {
     public FindingView {
         sources = Set.copyOf(sources);
         evidence = List.copyOf(evidence);

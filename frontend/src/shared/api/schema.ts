@@ -244,7 +244,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/mcp-tokens": {
+    "/api/premises": {
         parameters: {
             query?: never;
             header?: never;
@@ -252,6 +252,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["list"];
+        put?: never;
+        post: operations["create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mcp-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_1"];
         put?: never;
         post: operations["save_1"];
         delete?: never;
@@ -285,7 +301,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["create"];
+        post: operations["create_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -299,7 +315,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_1"];
+        get: operations["list_2"];
         put?: never;
         post: operations["start"];
         delete?: never;
@@ -347,7 +363,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_2"];
+        get: operations["list_3"];
         put?: never;
         post: operations["upload"];
         delete?: never;
@@ -363,9 +379,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_3"];
+        get: operations["list_4"];
         put?: never;
-        post: operations["create_1"];
+        post: operations["create_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -381,7 +397,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["create_2"];
+        post: operations["create_3"];
         delete?: never;
         options?: never;
         head?: never;
@@ -411,9 +427,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_4"];
+        get: operations["list_5"];
         put?: never;
-        post: operations["create_3"];
+        post: operations["create_4"];
         delete?: never;
         options?: never;
         head?: never;
@@ -459,7 +475,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_5"];
+        get: operations["list_6"];
         put?: never;
         post: operations["invite"];
         delete?: never;
@@ -523,9 +539,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_6"];
+        get: operations["list_7"];
         put?: never;
-        post: operations["create_4"];
+        post: operations["create_5"];
         delete?: never;
         options?: never;
         head?: never;
@@ -843,7 +859,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_7"];
+        get: operations["list_8"];
         put?: never;
         post?: never;
         delete?: never;
@@ -971,7 +987,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_8"];
+        get: operations["list_9"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1044,7 +1060,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/context/uploads/{id}": {
+    "/api/premises/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1055,6 +1071,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["delete_3"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/context/uploads/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete_4"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1109,7 +1141,7 @@ export interface components {
         };
         UserId: {
             /** Format: int64 */
-            value?: number;
+            value: number;
         };
         PatRequest: {
             pat?: string;
@@ -1240,7 +1272,7 @@ export interface components {
             checkedSpecs?: string[];
         };
         CommitSha: {
-            value?: string;
+            value: string;
         };
         Request: {
             title?: string;
@@ -1256,6 +1288,17 @@ export interface components {
             path?: string;
             commit?: string;
             url?: string;
+        };
+        CreateRequest: {
+            /** Format: int64 */
+            source: number;
+            /** @enum {string} */
+            ref: "MAIN" | "DEVELOP" | "LIVE";
+            path: string;
+        };
+        CreatedFilePremise: {
+            /** Format: int64 */
+            id: number;
         };
         TokenRequest: {
             name?: string;
@@ -1392,9 +1435,6 @@ export interface components {
         };
         LinkJson: {
             link?: string;
-        };
-        CreateRequest: {
-            name: string;
         };
         Issued: {
             metadata?: components["schemas"]["Metadata"];
@@ -1636,6 +1676,34 @@ export interface components {
             /** Format: int32 */
             readmeFreshness?: number;
         };
+        FilePremiseStateChange: {
+            /** @enum {string} */
+            state: "HOLDS" | "BROKEN" | "UNCHECKABLE" | "DORMANT";
+            commit: string | null;
+            /** Format: date-time */
+            at: string;
+            reason: string | null;
+        };
+        FilePremiseView: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            source: number;
+            /** @enum {string} */
+            ref: "MAIN" | "DEVELOP" | "LIVE";
+            path: string;
+            /** @enum {string} */
+            state: "HOLDS" | "BROKEN" | "UNCHECKABLE" | "DORMANT";
+            checkedCommit: string | null;
+            /** Format: date-time */
+            checkedAt: string | null;
+            lastPresentCommit: string | null;
+            reason: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            canDelete: boolean;
+            history: components["schemas"]["FilePremiseStateChange"][];
+        };
         SourceJson: {
             /** Format: int64 */
             id?: number;
@@ -1670,59 +1738,59 @@ export interface components {
             spec_ref?: components["schemas"]["SpecRef"];
             changedSince?: boolean;
         };
-        Evidence: unknown;
+        Evidence: components["schemas"]["Quote"] | components["schemas"]["SearchedArea"];
         FindingId: {
             /** Format: int64 */
-            value?: number;
+            value: number;
         };
         FindingPage: {
-            items?: components["schemas"]["FindingView"][];
+            items: components["schemas"]["FindingView"][];
         };
         FindingStatusChange: {
+            /** @enum {string|null} */
+            from: "OFFEN" | "IN_BEARBEITUNG" | "BEHOBEN" | "AKZEPTIERT" | null;
             /** @enum {string} */
-            from?: "OFFEN" | "IN_BEARBEITUNG" | "BEHOBEN" | "AKZEPTIERT";
-            /** @enum {string} */
-            to?: "OFFEN" | "IN_BEARBEITUNG" | "BEHOBEN" | "AKZEPTIERT";
-            actor?: components["schemas"]["UserId"];
+            to: "OFFEN" | "IN_BEARBEITUNG" | "BEHOBEN" | "AKZEPTIERT";
+            actor: components["schemas"]["UserId"];
             /** Format: date-time */
-            at?: string;
-            reason?: string;
+            at: string;
+            reason: string | null;
         };
         FindingView: {
-            id?: components["schemas"]["FindingId"];
+            id: components["schemas"]["FindingId"];
             /** @enum {string} */
-            type?: "WIDERSPRUCH" | "FACHLICH_FEHLT" | "TECHNIK_FEHLT" | "DOKU_NICHT_GEPFLEGT";
-            sources?: number[];
+            type: "WIDERSPRUCH" | "FACHLICH_FEHLT" | "TECHNIK_FEHLT" | "DOKU_NICHT_GEPFLEGT";
+            sources: number[];
             /** @enum {string} */
-            origin?: "NEU" | "BESTAND";
+            origin: "NEU" | "BESTAND";
             /** @enum {string} */
-            status?: "OFFEN" | "IN_BEARBEITUNG" | "BEHOBEN" | "AKZEPTIERT";
-            stage?: string;
-            title?: string;
-            text?: string;
-            evidence?: (components["schemas"]["Quote"] | components["schemas"]["SearchedArea"])[];
-            history?: components["schemas"]["FindingStatusChange"][];
+            status: "OFFEN" | "IN_BEARBEITUNG" | "BEHOBEN" | "AKZEPTIERT";
+            stage: string;
+            title: string;
+            text: string;
+            evidence: components["schemas"]["Evidence"][];
+            history: components["schemas"]["FindingStatusChange"][];
             /** Format: date-time */
-            createdAt?: string;
-            owners?: string[];
+            createdAt: string;
+            owners: string[];
             /** @enum {string} */
-            checkState?: "GEPRUEFT" | "NICHT_PRUEFBAR";
-            difference?: string;
+            checkState: "GEPRUEFT" | "NICHT_PRUEFBAR";
+            difference: string | null;
         };
-        Quote: components["schemas"]["Evidence"] & {
+        Quote: {
             /** Format: int64 */
-            source?: number;
-            path?: string;
+            source: number;
+            path: string;
             /** @enum {string} */
-            ref?: "MAIN" | "DEVELOP" | "LIVE";
-            commit?: components["schemas"]["CommitSha"];
-            text?: string;
+            ref: "MAIN" | "DEVELOP" | "LIVE";
+            commit: components["schemas"]["CommitSha"];
+            text: string;
         };
-        SearchedArea: components["schemas"]["Evidence"] & {
+        SearchedArea: {
             /** Format: int64 */
-            source?: number;
-            paths?: string[];
-            rejectedCandidates?: string[];
+            source: number;
+            paths: string[];
+            rejectedCandidates: string[];
         };
         DocumentJson: {
             /** Format: int64 */
@@ -2495,6 +2563,56 @@ export interface operations {
     list: {
         parameters: {
             query: {
+                scope: components["schemas"]["AccessScope"];
+                currentUser: components["schemas"]["CurrentUser"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FilePremiseView"][];
+                };
+            };
+        };
+    };
+    create: {
+        parameters: {
+            query: {
+                scope: components["schemas"]["AccessScope"];
+                currentUser: components["schemas"]["CurrentUser"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CreateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CreatedFilePremise"];
+                };
+            };
+        };
+    };
+    list_1: {
+        parameters: {
+            query: {
                 user: components["schemas"]["CurrentUser"];
             };
             header?: never;
@@ -2595,7 +2713,7 @@ export interface operations {
             };
         };
     };
-    create: {
+    create_1: {
         parameters: {
             query: {
                 user: components["schemas"]["CurrentUser"];
@@ -2621,7 +2739,7 @@ export interface operations {
             };
         };
     };
-    list_1: {
+    list_2: {
         parameters: {
             query: {
                 scope: components["schemas"]["AccessScope"];
@@ -2727,7 +2845,7 @@ export interface operations {
             };
         };
     };
-    list_2: {
+    list_3: {
         parameters: {
             query: {
                 user: components["schemas"]["CurrentUser"];
@@ -2777,7 +2895,7 @@ export interface operations {
             };
         };
     };
-    list_3: {
+    list_4: {
         parameters: {
             query: {
                 user: components["schemas"]["CurrentUser"];
@@ -2799,7 +2917,7 @@ export interface operations {
             };
         };
     };
-    create_1: {
+    create_2: {
         parameters: {
             query: {
                 user: components["schemas"]["CurrentUser"];
@@ -2825,7 +2943,7 @@ export interface operations {
             };
         };
     };
-    create_2: {
+    create_3: {
         parameters: {
             query: {
                 user: components["schemas"]["CurrentUser"];
@@ -2875,7 +2993,7 @@ export interface operations {
             };
         };
     };
-    list_4: {
+    list_5: {
         parameters: {
             query: {
                 user: components["schemas"]["CurrentUser"];
@@ -2897,7 +3015,7 @@ export interface operations {
             };
         };
     };
-    create_3: {
+    create_4: {
         parameters: {
             query: {
                 user: components["schemas"]["CurrentUser"];
@@ -2999,7 +3117,7 @@ export interface operations {
             };
         };
     };
-    list_5: {
+    list_6: {
         parameters: {
             query: {
                 user: components["schemas"]["CurrentUser"];
@@ -3121,7 +3239,7 @@ export interface operations {
             };
         };
     };
-    list_6: {
+    list_7: {
         parameters: {
             query: {
                 user: components["schemas"]["CurrentUser"];
@@ -3143,7 +3261,7 @@ export interface operations {
             };
         };
     };
-    create_4: {
+    create_5: {
         parameters: {
             query: {
                 user: components["schemas"]["CurrentUser"];
@@ -3691,7 +3809,7 @@ export interface operations {
             };
         };
     };
-    list_7: {
+    list_8: {
         parameters: {
             query: {
                 scope: components["schemas"]["AccessScope"];
@@ -3888,7 +4006,7 @@ export interface operations {
             };
         };
     };
-    list_8: {
+    list_9: {
         parameters: {
             query: {
                 scope: components["schemas"]["AccessScope"];
@@ -4036,6 +4154,29 @@ export interface operations {
         };
     };
     delete_3: {
+        parameters: {
+            query: {
+                scope: components["schemas"]["AccessScope"];
+                currentUser: components["schemas"]["CurrentUser"];
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_4: {
         parameters: {
             query: {
                 user: components["schemas"]["CurrentUser"];
