@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+backend/data/
+target/
+**/target/
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+.superpowers/
+*.log
+.DS_Store
