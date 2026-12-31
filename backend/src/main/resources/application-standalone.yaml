@@ -1,0 +1,9 @@
+open-brain:
+  events:
+    url: ""
+    token: ""
+    tenant-id: ""
+  ai:
+    gateway:
+      token: ""
+      tenant-id: ""

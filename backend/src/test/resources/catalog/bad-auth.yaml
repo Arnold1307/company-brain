@@ -1,0 +1,4 @@
+auth: {local: {enabled: "vielleicht"}}
+gitlab: {baseUrl: "https://gitlab.example.com", serviceTokenEnv: OPEN_BRAIN_GITLAB_SERVICE_TOKEN, webhookSecretEnv: OPEN_BRAIN_WEBHOOK_SECRET}
+vault: {project: wissen/company-vault}
+ai: {baseUrl: "https://llm.example.com/v1", apiKeyEnv: OPEN_BRAIN_AI_KEY, chatModel: c, embeddingModel: e, embeddingDimensions: 8}

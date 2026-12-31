@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "wiki-updated.payload.schema.json",
+  "title": "Payload wiki.updated (vorläufig)",
+  "description": "Payload des Ereignisses wiki.updated: company-brain (Modul wiki, POST /api/local/pages) hat eine Wiki-Seite geschrieben. spec_ref ist optional und fehlt, wenn die Seite keinen gültigen Spec-Bezug hat. VORLÄUFIG: Die Spec legt das Payload nicht fest.",
+  "$comment": "vorläufig",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["page", "revision"],
+  "properties": {
+    "page": { "type": "string", "minLength": 1 },
+    "revision": { "type": "string", "minLength": 1 },
+    "spec_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ref", "version", "checksum"],
+      "properties": {
+        "ref": { "type": "string", "minLength": 1 },
+        "version": { "type": "integer", "minimum": 1 },
+        "checksum": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+      }
+    }
+  }
+}

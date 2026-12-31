@@ -1,0 +1,37 @@
+# Vorlage für die Produktion (prod). Nicht geheime Werte sind Variablen, geheime Werte Secrets.
+# Ausgefüllt wird die Datei als Secret RUNTIME_ENV im GitHub-Environment `prod`.
+# Kein Wert gehört in dieses Repository.
+# Legende: [Secret] = geheim, [Variable] = nicht geheim, [optional] = leer lassen, wenn nicht genutzt.
+
+# Datenbank (Default `openbrain` ist nur lokal gedacht)
+OPEN_BRAIN_DB_URL=                    # [Variable] Pflicht, jdbc:postgresql://<host>:5432/openbrain
+OPEN_BRAIN_DB_USER=                   # [Variable] Pflicht
+DB_PASSWORD=                          # [Secret] Pflicht
+
+# Verschlüsselung gespeicherter PATs. Ohne Wert würde der Schlüssel im Container-Dateisystem landen.
+ENCRYPTION_KEY=                       # [Secret] Pflicht, Base64 von 32 Byte
+
+# Dienst-Token für /api/local/pages (Golden Path, Schritt 7)
+COMPANY_BRAIN_SERVICE_TOKEN=          # [Secret] Pflicht
+
+# KI über das company-mcp-Gateway
+OPEN_BRAIN_AI_GATEWAY_ALIAS=standard  # [Variable]
+OPEN_BRAIN_AI_GATEWAY_TOKEN=          # [Secret] Pflicht
+OPEN_BRAIN_AI_GATEWAY_TENANT_ID=      # [Variable] Pflicht
+
+# Ereignisse an company-mcp (wiki.updated). Ohne sie gilt Schritt 7 im Golden Path als nicht bestanden.
+COMPANY_MCP_EVENTS_URL=               # [Variable] Pflicht
+COMPANY_MCP_SERVICE_TOKEN=            # [Secret] Pflicht
+COMPANY_MCP_TENANT_ID=                # [Variable] Pflicht
+
+# Öffentliche Adresse und Proxy
+PUBLIC_URL=                           # [Variable] Pflicht hinter einem Reverse-Proxy
+OPEN_BRAIN_TRUSTED_PROXIES=           # [Variable] optional, z. B. 10.0.0.0/8
+
+# GitLab (optional; sonst Einrichtung im Browser)
+GITLAB_URL=https://gitlab.com         # [Variable]
+GITLAB_PAT=                           # [Secret] optional, Scopes read_api, read_repository
+GITLAB_WEBHOOK_SECRET=                # [Secret] optional
+
+# Websuche im Wissens-Chat (optional)
+SEARXNG_URL=                          # [Variable] optional

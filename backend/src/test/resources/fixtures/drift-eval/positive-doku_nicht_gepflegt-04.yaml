@@ -1,0 +1,4 @@
+﻿id: 'positive-doku_nicht_gepflegt-04'
+change: 'Change DOKU_NICHT_GEPFLEGT 4: behavior is updated.'
+notes: 'Note DOKU_NICHT_GEPFLEGT 4: previously documented behavior.'
+expected: 'DOKU_NICHT_GEPFLEGT'

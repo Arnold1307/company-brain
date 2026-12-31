@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open Brain, Onboarding-Entwurf</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%20role%3D%22img%22%20aria-label%3D%22Open%20Brain%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2215%22%20fill%3D%22%230D2C36%22%2F%3E%3Cg%20transform%3D%22translate(6.4%206.4)%20scale(.8)%22%3E%3Cpath%20d%3D%22M23.8%2054.6A24%2024%200%200%201%2023.8%209.4%22%20fill%3D%22none%22%20stroke%3D%22%238C7CF5%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M40.2%209.4A24%2024%200%200%201%2040.2%2054.6%22%20fill%3D%22none%22%20stroke%3D%22%232CC4B6%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M32%2012C17%2025%2047%2039%2032%2052%22%20fill%3D%22none%22%20stroke%3D%22%23FF4F8F%22%20stroke-width%3D%226.5%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E%0A">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#10242B;--soft:#566B73;--line:#DCE4E7;--canvas:#F3F6F7;--paper:#fff;
+  --deep:#0D2C36;--deep2:#16404C;--on-deep:#E7F1F3;--on-deep-soft:#9DBAC2;
+  --vault:#5A46DB;--vault-t:#ECE9FF;--code:#08857C;--code-t:#DDF4F1;
+  --drift:#D42468;--drift-t:#FFE4EE;--wait:#9A5B00;--wait-f:#F5B83D;--wait-t:#FFF2D2;
+  --display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
+  --body:"Instrument Sans","Segoe UI",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:15.5px/1.55 var(--body);color:var(--ink);background:var(--canvas)}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;padding:0}
+:focus-visible{outline:2px solid var(--vault);outline-offset:2px;border-radius:4px}
+h1,h2,h3{font-family:var(--display);font-weight:700;margin:0;letter-spacing:-.015em;line-height:1.12}
+p{margin:0}
+[hidden]{display:none!important}
+.mock{position:fixed;right:14px;bottom:12px;font-size:12px;color:var(--soft);background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:3px 9px;z-index:9}
+.btn{border-radius:10px;padding:10px 17px;font-weight:600;border:1px solid var(--line);background:var(--paper)}
+.btn:hover{border-color:var(--ink)}
+.btn.pri{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn.pri:hover{background:var(--deep2)}
+.btn[disabled]{opacity:.45;cursor:default}
+.field{display:block;margin-bottom:12px;font-weight:600;font-size:14px}
+.field input{display:block;width:100%;margin-top:5px;padding:10px 12px;border:1px solid #B9C7CC;border-radius:10px;background:#fff;font-weight:400}
+
+/* Login */
+.login{display:grid;grid-template-columns:1.1fr 1fr;min-height:100%}
+.login-art{background:var(--deep);color:var(--on-deep);padding:44px;display:flex;flex-direction:column;justify-content:center}
+.login-art h1{font-size:clamp(30px,3.6vw,50px);color:#fff;max-width:13ch;margin:0 0 14px}
+.login-art p{color:var(--on-deep-soft);max-width:44ch}
+.login-art svg{width:100%;max-width:560px;margin-top:30px}
+.login-form{display:flex;align-items:center;justify-content:center;padding:32px}
+.login-box{width:min(380px,100%)}
+.brand{display:flex;gap:10px;align-items:center;font:700 19px var(--display)}
+.login-box h2{font-size:27px;margin:26px 0 18px}
+.or{display:flex;align-items:center;gap:10px;color:var(--soft);font-size:13.5px;margin:18px 0}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.full{width:100%}
+.small{font-size:13.5px;color:var(--soft);margin-top:12px}
+
+/* Onboarding */
+.ob{display:grid;grid-template-columns:262px minmax(0,1fr);min-height:100%}
+.rail{background:var(--deep);color:var(--on-deep);padding:26px 22px;display:flex;flex-direction:column}
+.rail .brand{color:#fff;margin-bottom:30px}
+.steps{list-style:none;margin:0;padding:0;counter-reset:s;display:flex;flex-direction:column;gap:2px}
+.steps li{counter-increment:s}
+.steps button{display:grid;grid-template-columns:27px 1fr;gap:11px;align-items:center;width:100%;text-align:left;padding:8px 6px;border-radius:9px;color:var(--on-deep-soft)}
+.steps button::before{content:counter(s);width:27px;height:27px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:600;background:var(--deep2)}
+.steps button[disabled]{cursor:default;opacity:.6}
+.steps .now button{color:#fff;font-weight:600}
+.steps .now button::before{background:#fff;color:var(--ink)}
+.steps .done button{color:var(--on-deep)}
+.steps .done button::before{content:"✓";background:#2CC4B6;color:var(--deep)}
+.rail-foot{margin-top:auto;font-size:13px;color:var(--on-deep-soft)}
+.rail-foot button{color:#fff;text-decoration:underline}
+.page{padding:42px clamp(22px,5vw,70px) 90px;overflow:auto}
+.panel{display:none;max-width:800px}
+.panel.on{display:block}
+.title{font-size:clamp(28px,3.3vw,42px);margin-bottom:9px;max-width:22ch}
+.lead{color:var(--soft);max-width:62ch;margin-bottom:24px;font-size:16.5px}
+.nav-row{display:flex;gap:9px;align-items:center;margin-top:26px}
+.hint{color:var(--soft);font-size:14px;margin-left:6px}
+.sec{font:700 19px var(--display);margin:26px 0 9px}
+
+/* Willkommen */
+.demo{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:18px 20px;margin-bottom:6px}
+.demo svg{display:block;width:100%;height:auto}
+.demo text{font-family:var(--body)}
+.draw{stroke-dasharray:900;stroke-dashoffset:900;animation:d 1.2s .25s ease-out forwards}
+@keyframes d{to{stroke-dashoffset:0}}
+.key{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 16px;margin-top:12px;font-size:13.5px;color:var(--soft)}
+.key b{display:block;color:var(--ink);font-weight:600}
+.key i{display:block;width:26px;height:5px;border-radius:3px;margin-bottom:5px}
+.jobs{margin:0;padding:0;list-style:none}
+.jobs li{padding:11px 0;border-bottom:1px solid var(--line)}
+.jobs b{font-weight:600}
+
+/* PAT */
+.why{border-left:4px solid var(--vault);padding:3px 0 3px 13px;margin-bottom:22px;max-width:64ch}
+.guide{display:grid;grid-template-columns:1fr 1fr;gap:26px;align-items:start}
+.guide ol{margin:0;padding-left:21px}
+.guide li{margin-bottom:8px}
+.gl{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:13.5px}
+.gl-h{background:#292961;color:#fff;padding:7px 12px;font-weight:600}
+.gl-b{padding:12px}
+.gl-b label{display:flex;gap:7px;align-items:center;margin:2px 0}
+.gl-b .ro{border:1px solid var(--line);border-radius:6px;padding:4px 8px;margin:3px 0 9px;background:#F8FAFB}
+.check{accent-color:var(--vault)}
+.mark{background:var(--vault-t);border-radius:5px;padding:0 4px}
+.paste{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:18px 20px;margin-top:22px}
+.paste-row{display:flex;gap:8px}
+.paste-row input{flex:1;min-width:0;padding:10px 12px;border:1px solid #B9C7CC;border-radius:10px}
+.safety{font-size:13.5px;color:var(--soft);margin-top:9px}
+.demo-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px;align-items:center;font-size:13px;color:var(--soft)}
+.chip{border:1px solid var(--line);border-radius:14px;padding:2px 10px;background:#fff;color:var(--ink)}
+.result{margin-top:14px;font-size:14.5px}
+.result ul{list-style:none;margin:0;padding:0}
+.result li{padding:3px 0}
+.ok::before{content:"✓ ";color:var(--code);font-weight:700}
+.warn::before{content:"! ";color:var(--wait);font-weight:700}
+.bad::before{content:"✕ ";color:var(--drift);font-weight:700}
+.msg{border-radius:10px;padding:10px 13px;margin-top:10px}
+.msg.w{background:var(--wait-t)}
+.msg.e{background:var(--drift-t)}
+.msg.g{background:var(--code-t)}
+
+/* Quellen */
+.src{display:grid;grid-template-columns:12px 1fr auto;gap:0 12px;align-items:center;padding:12px 2px;border-bottom:1px solid var(--line)}
+.dot{width:12px;height:12px;border-radius:50%}
+.src small{display:block;color:var(--soft);font-size:13.5px}
+.tag{font-size:12.5px;font-weight:600;border-radius:7px;padding:1px 8px;white-space:nowrap}
+.t-v{background:var(--vault-t);color:var(--vault)}
+.t-c{background:var(--code-t);color:#06665F}
+.t-w{background:var(--wait-t);color:var(--wait)}
+
+/* Rolle */
+.roles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.role{border:1.5px solid var(--line);background:#fff;border-radius:14px;padding:14px;text-align:left}
+.role b{display:block;font:700 17px var(--display);margin-bottom:3px}
+.role span{font-size:13.5px;color:var(--soft)}
+.role[aria-pressed=true]{border-color:var(--vault);box-shadow:0 0 0 1.5px var(--vault)}
+.preview{margin-top:13px;padding:11px 14px;border-radius:10px;background:var(--vault-t);font-size:14.5px}
+.yn{display:flex;gap:8px;flex-wrap:wrap}
+.yn button{border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:7px 14px;font-weight:500}
+.yn button[aria-pressed=true]{border-color:var(--vault);box-shadow:0 0 0 1.5px var(--vault)}
+.obs{margin-top:12px;padding-left:21px}
+.obs li{margin-bottom:6px}
+.obs code{background:#E7EDEF;padding:0 5px;border-radius:5px;font-size:13.5px}
+.tog{display:flex;align-items:center;gap:9px;margin-top:4px}
+
+/* Fertig */
+.first{display:grid;grid-template-columns:1fr;gap:0}
+.first button{display:grid;grid-template-columns:1fr auto;gap:10px;text-align:left;padding:13px 2px;border-bottom:1px solid var(--line);width:100%;align-items:center}
+.first button:hover b{color:var(--vault)}
+.first b{font-weight:600;display:block}
+.first span span{color:var(--soft);font-size:13.5px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 16px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+
+@media (max-width:860px){
+  .login{grid-template-columns:1fr}
+  .login-art{padding:28px}
+  .login-art svg{display:none}
+  .ob{grid-template-columns:1fr}
+  .rail{padding:14px 16px}
+  .rail .brand{margin-bottom:10px}
+  .rail-foot{display:none}
+  .steps{flex-direction:row;overflow:auto}
+  .steps button{grid-template-columns:27px;white-space:nowrap}
+  .steps button span{display:none}
+  .steps .now button{grid-template-columns:27px auto}
+  .steps .now button span{display:inline}
+  .page{padding:24px 16px 80px}
+  .guide,.roles,.key{grid-template-columns:1fr 1fr}
+  .guide{grid-template-columns:1fr}
+  .roles{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){.draw{animation:none;stroke-dashoffset:0}*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<section class="login" id="login">
+  <div class="login-art">
+    <h1>Wissen, was gilt und was sich ändert.</h1>
+    <p>Fachliches Wissen aus dem Vault und technische Änderungen aus den Projekten, an einer Stelle.</p>
+    <svg viewBox="0 0 560 150" aria-hidden="true">
+      <line x1="10" x2="550" y1="30" y2="30" stroke="#8C7CF5" stroke-width="5" stroke-linecap="round"/>
+      <line x1="10" x2="330" y1="120" y2="120" stroke="#2CC4B6" stroke-width="5" stroke-linecap="round"/>
+      <line x1="330" x2="550" y1="120" y2="120" stroke="#F5B83D" stroke-width="5" stroke-dasharray="2 10" stroke-linecap="round"/>
+      <path class="draw" d="M420 120C420 60 90 90 90 30" fill="none" stroke="#FF4F8F" stroke-width="3"/>
+      <path class="draw" d="M210 120C210 80 250 70 250 30" fill="none" stroke="#6FE0D2" stroke-width="2.2"/>
+      <circle cx="90" cy="30" r="9" fill="#8C7CF5"/><circle cx="250" cy="30" r="7" fill="#8C7CF5"/>
+      <circle cx="210" cy="120" r="7" fill="#2CC4B6"/><circle cx="420" cy="120" r="10" fill="#FF4F8F"/>
+      <rect x="323" y="102" width="14" height="36" rx="4" fill="#fff"/>
+    </svg>
+  </div>
+  <div class="login-form">
+    <div class="login-box">
+      <div class="brand"><svg class="" width="32" height="32" viewBox="0 0 64 64" aria-hidden="true"><path d="M23.8 54.6A24 24 0 0 1 23.8 9.4" fill="none" stroke="#5A46DB" stroke-width="9" stroke-linecap="round"/><path d="M40.2 9.4A24 24 0 0 1 40.2 54.6" fill="none" stroke="#08857C" stroke-width="9" stroke-linecap="round"/><path d="M32 12C17 25 47 39 32 52" fill="none" stroke="#D42468" stroke-width="6.5" stroke-linecap="round"/></svg>Open Brain</div>
+      <h2>Anmelden</h2>
+      <label class="field">E-Mail<input type="email" autocomplete="off" placeholder="name@firma.de"></label>
+      <label class="field">Passwort<input type="password" autocomplete="off"></label>
+      <button class="btn pri full" data-enter>Anmelden</button>
+      <div class="or">oder</div>
+      <button class="btn full" data-enter>Mit Microsoft Entra ID anmelden</button>
+      <p class="small">Passwort vergessen? Dein Administrator schickt dir einen neuen Link.</p>
+      <p class="small">Im Entwurf: Der Entra-Knopf erscheint nur, wenn Entra ID eingerichtet ist.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ONBOARDING -->
+<section class="ob" id="ob" hidden>
+  <aside class="rail">
+    <div class="brand"><svg class="" width="30" height="30" viewBox="0 0 64 64" aria-hidden="true"><path d="M23.8 54.6A24 24 0 0 1 23.8 9.4" fill="none" stroke="#8C7CF5" stroke-width="9" stroke-linecap="round"/><path d="M40.2 9.4A24 24 0 0 1 40.2 54.6" fill="none" stroke="#2CC4B6" stroke-width="9" stroke-linecap="round"/><path d="M32 12C17 25 47 39 32 52" fill="none" stroke="#FF4F8F" stroke-width="6.5" stroke-linecap="round"/></svg>Open Brain</div>
+    <ol class="steps" id="steps">
+      <li><button data-step="0"><span>Willkommen</span></button></li>
+      <li><button data-step="1"><span>GitLab verbinden</span></button></li>
+      <li><button data-step="2"><span>Deine Quellen</span></button></li>
+      <li><button data-step="3"><span>So arbeitest du</span></button></li>
+      <li><button data-step="4"><span>Los geht's</span></button></li>
+    </ol>
+    <div class="rail-foot"><p>Dein Fortschritt bleibt gespeichert.</p><p style="margin-top:6px">Mara Weber, <button id="logout">abmelden</button></p></div>
+  </aside>
+
+  <main class="page">
+    <section class="panel" id="s0">
+      <h1 class="title">Hallo Mara, schön dass du da bist.</h1>
+      <p class="lead">Open Brain zeigt dir, was gerade gilt und was sich ändert. Es verbindet das fachliche Wissen im Vault mit den Änderungen aus den Projekten.</p>
+      <div class="demo">
+        <svg viewBox="0 0 760 170" role="img" aria-label="Beispiel: Eine Änderung im Shop Backend widerspricht einer Notiz im Vault">
+          <text x="0" y="39" font-size="14" font-weight="600" fill="#5A46DB">Vault</text>
+          <text x="0" y="129" font-size="14" font-weight="600" fill="#08857C">Projekt</text>
+          <line x1="70" x2="750" y1="34" y2="34" stroke="#5A46DB" stroke-width="5" opacity=".3" stroke-linecap="round"/>
+          <line x1="70" x2="440" y1="124" y2="124" stroke="#08857C" stroke-width="5" stroke-linecap="round"/>
+          <line x1="440" x2="750" y1="124" y2="124" stroke="#F5B83D" stroke-width="5" stroke-dasharray="2 9" stroke-linecap="round"/>
+          <path class="draw" d="M240 124C240 90 280 70 280 34" fill="none" stroke="#9BCFC9" stroke-width="2.4"/>
+          <path class="draw" d="M580 124C580 50 130 100 130 34" fill="none" stroke="#D42468" stroke-width="3"/>
+          <circle cx="130" cy="34" r="9" fill="#5A46DB"/><circle cx="280" cy="34" r="7" fill="#5A46DB"/>
+          <circle cx="240" cy="124" r="7" fill="#08857C"/><circle cx="580" cy="124" r="10" fill="#D42468"/><circle cx="680" cy="124" r="7" fill="#F5B83D"/>
+          <rect x="432" y="106" width="16" height="36" rx="4" fill="#0D2C36"/><text x="440" y="162" text-anchor="middle" font-size="13" fill="#566B73">prod</text>
+          <text x="130" y="16" text-anchor="middle" font-size="13" fill="#566B73">14 Tage Retoure</text>
+          <text x="580" y="162" text-anchor="middle" font-size="13" fill="#D42468">30 Tage Retoure</text>
+        </svg>
+        <div class="key">
+          <div><i style="background:var(--vault)"></i><b>Lila</b>Fachliches Wissen</div>
+          <div><i style="background:var(--code)"></i><b>Türkis</b>Technik, schon live</div>
+          <div><i style="background:var(--wait-f)"></i><b>Bernstein</b>Noch nicht live</div>
+          <div><i style="background:var(--drift)"></i><b>Rosa</b>Passt nicht zusammen</div>
+        </div>
+      </div>
+      <h2 class="sec">Das kannst du hier tun</h2>
+      <ul class="jobs">
+        <li><b>Änderungen verfolgen.</b> Du siehst, wann sich was geändert hat und was noch nicht live ist.</li>
+        <li><b>Widersprüche klären.</b> Das System zeigt dir, wo Fachlichkeit und Technik auseinanderlaufen.</li>
+        <li><b>Fragen stellen.</b> Die KI antwortet mit Quellen, die du selbst prüfen kannst. Ohne Beleg sagt sie das.</li>
+        <li><b>Wissen beitragen.</b> Du schlägst Änderungen fürs Vault vor, jemand prüft sie in GitLab.</li>
+      </ul>
+      <div class="nav-row"><button class="btn pri" data-next>GitLab verbinden</button></div>
+    </section>
+
+    <section class="panel" id="s1">
+      <h1 class="title">Verbinde dein GitLab-Konto.</h1>
+      <p class="lead">Dafür brauchst du einen persönlichen Zugang, einen Personal Access Token. Das dauert etwa zwei Minuten.</p>
+      <p class="why"><b>Warum?</b> So siehst du hier genau das, was du auch in GitLab sehen darfst. Und Vorschläge fürs Vault laufen unter deinem Namen.</p>
+      <div class="guide">
+        <ol>
+          <li>Öffne GitLab über den Knopf unten. Name und Rechte sind schon ausgefüllt.</li>
+          <li>Wähle ein Ablaufdatum, am besten in einem Jahr. Wir erinnern dich 14 Tage vorher.</li>
+          <li>Klicke auf <span class="mark">Create token</span> und kopiere den angezeigten Wert. GitLab zeigt ihn nur einmal.</li>
+          <li>Füge ihn hier unten ein.</li>
+        </ol>
+        <div class="gl" aria-hidden="true">
+          <div class="gl-h">GitLab: Add a personal access token</div>
+          <div class="gl-b">
+            Token name<div class="ro">Open Brain</div>
+            Expiration date<div class="ro">05.11.2027</div>
+            Scopes
+            <label><input class="check" type="checkbox" checked disabled> <span class="mark">read_api</span></label>
+            <label><input class="check" type="checkbox" checked disabled> <span class="mark">write_repository</span></label>
+          </div>
+        </div>
+      </div>
+      <button class="btn" data-toast="Im echten System öffnet sich hier GitLab">GitLab öffnen</button>
+      <div class="paste">
+        <label class="field" for="pat" style="margin-bottom:0">Dein Zugang</label>
+        <div class="paste-row" style="margin-top:5px">
+          <input id="pat" type="password" autocomplete="off" placeholder="Im Entwurf bitte nichts Echtes eintragen" aria-describedby="safe">
+          <button class="btn pri" id="check">Prüfen</button>
+        </div>
+        <p class="safety" id="safe">Wir speichern ihn verschlüsselt und zeigen ihn nie wieder an. Du trägst ihn nur einmal ein und kannst ihn jederzeit in deinem Profil entfernen.</p>
+        <div class="demo-chips">Im Entwurf ausprobieren:
+          <button class="chip" data-demo="ok">Alles passt</button>
+          <button class="chip" data-demo="read">Nur Leserechte</button>
+          <button class="chip" data-demo="bad">Ungültig</button>
+          <button class="chip" data-demo="expired">Abgelaufen</button>
+        </div>
+        <div class="result" id="result" role="status"></div>
+      </div>
+      <div class="nav-row"><button class="btn" data-back>Zurück</button><button class="btn pri" id="toSources" disabled>Weiter</button><span class="hint" id="patHint">Ohne Zugang kann das System dir nichts anzeigen.</span></div>
+    </section>
+
+    <section class="panel" id="s2">
+      <h1 class="title">Das siehst du in Open Brain.</h1>
+      <p class="lead">Die Liste kommt direkt aus deinen GitLab-Rechten. Auch die KI nutzt nur diese Quellen.</p>
+      <div class="src"><span class="dot" style="background:var(--vault)"></span><span>Company Vault<small>Fachliches Wissen</small></span><span class="tag t-v" id="vaultTag">Du kannst Vorschläge machen</span></div>
+      <div class="src"><span class="dot" style="background:var(--code)"></span><span>Shop Backend<small>README, Changelog, Doku</small></span><span class="tag t-c">Nur lesen</span></div>
+      <div class="src"><span class="dot" style="background:var(--code)"></span><span>Kundenportal<small>README, Changelog, Doku</small></span><span class="tag t-c">Nur lesen</span></div>
+      <div class="msg w" id="readNote" hidden style="margin-top:14px"><b>Du kannst lesen, aber nichts vorschlagen.</b> Dafür braucht dein Zugang das Recht <code>write_repository</code> und dein Konto im Vault die Rolle Developer. Das lässt sich später nachholen.</div>
+      <h2 class="sec">Fehlt ein Projekt?</h2>
+      <p style="max-width:60ch">Dann fehlen dir die Rechte in GitLab, oder das Projekt ist noch nicht eingebunden. Frag die Projektverantwortlichen nach der Rolle Reporter. Sobald du sie hast, erscheint es hier von selbst.</p>
+      <h2 class="sec">Gut zu wissen</h2>
+      <ul class="jobs">
+        <li><b>Projekte bleiben unverändert.</b> Open Brain schreibt nie in Projekt-Repos.</li>
+        <li><b>Nichts landet ungeprüft im Vault.</b> Vorschläge aus dem System gibt immer jemand in GitLab frei.</li>
+        <li><b>Was die KI bekommt.</b> Nur Abschnitte, die du lesen darfst und die zu deiner Frage passen.</li>
+      </ul>
+      <div class="nav-row"><button class="btn" data-back>Zurück</button><button class="btn pri" data-next>Weiter</button></div>
+    </section>
+
+    <section class="panel" id="s3">
+      <h1 class="title">Wie arbeitest du?</h1>
+      <p class="lead">Damit passen wir nur Startseite und Vorschläge an. Deine Rechte ändert das nicht, und du kannst es jederzeit umstellen.</p>
+      <div class="roles" id="roles">
+        <button class="role" aria-pressed="false" data-role="fach"><b>Fachbereich</b><span>Regeln, Abläufe, Kundenthemen</span></button>
+        <button class="role" aria-pressed="false" data-role="dev"><b>Entwicklung</b><span>Code, Doku, Releases</span></button>
+        <button class="role" aria-pressed="false" data-role="lead"><b>Leitung oder Support</b><span>Überblick, Go-lives, Rückfragen</span></button>
+      </div>
+      <div class="preview" id="rolePreview" hidden></div>
+      <h2 class="sec">Schreibst du Notizen in Obsidian?</h2>
+      <div class="yn" id="obsYn"><button aria-pressed="false" data-obs="yes">Ja, ich nutze Obsidian</button><button aria-pressed="false" data-obs="no">Nein, ich lese hier nur</button></div>
+      <ol class="obs" id="obsGuide" hidden>
+        <li>Klone das Vault-Repo: <code>git clone https://gitlab.example.com/wissen/company-vault.git</code></li>
+        <li>Öffne den Ordner in Obsidian und installiere das Plugin „Git“.</li>
+        <li>Änderungen pushst du direkt. Sie erscheinen wenige Minuten später hier.</li>
+        <li>Optional: <code>owner: dein-name</code> oben in der Notiz macht dich zur verantwortlichen Person.</li>
+      </ol>
+      <h2 class="sec">Benachrichtigungen</h2>
+      <label class="tog"><input class="check" type="checkbox" checked> E-Mail, wenn ein Befund dich betrifft oder ein Go-live bevorsteht</label>
+      <p class="small">Die E-Mail nennt nur Projekt und Art, die Details siehst du nach dem Klick hier.</p>
+      <div class="nav-row"><button class="btn" data-back>Zurück</button><button class="btn pri" data-next>Weiter</button><span class="hint">Du kannst das auch später festlegen.</span></div>
+    </section>
+
+    <section class="panel" id="s4">
+      <h1 class="title">Alles bereit.</h1>
+      <p class="lead">Fang am besten mit einem dieser drei Schritte an. Diese Einführung findest du jederzeit unter Hilfe wieder.</p>
+      <div class="first">
+        <button data-toast="Führt zur Startseite"><span><b>Sieh dir an, was bald live geht</b><span>Die Startseite zeigt Änderungen und Widersprüche auf einen Blick.</span></span><span class="tag t-w">2 offen</span></button>
+        <button data-toast="Öffnet den KI-Assistenten"><span><b>Stell deine erste Frage</b><span>Zum Beispiel: Wie lange gilt die Retourenfrist?</span></span><span class="tag t-v">KI</span></button>
+        <button data-toast="Führt zum Vault"><span><b>Stöbere im Vault</b><span>Die Wissenslandkarte zeigt, wie Notizen zusammenhängen.</span></span><span class="tag t-v">Vault</span></button>
+      </div>
+      <div class="nav-row"><button class="btn" data-back>Zurück</button><button class="btn pri" id="finish">Zur Startseite</button></div>
+    </section>
+  </main>
+</section>
+
+<div class="mock">Entwurf mit erfundenen Daten. Es wird nichts gesendet.</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+let step = 0, maxStep = 0, patOk = false;
+
+function show(i) {
+  step = i; maxStep = Math.max(maxStep, i);
+  $$('.panel').forEach((p, n) => p.classList.toggle('on', n === i));
+  $$('#steps li').forEach((li, n) => {
+    li.className = n === i ? 'now' : (n < maxStep || (n === 1 && patOk) ? (n < i || n <= maxStep ? 'done' : '') : '');
+    const b = $('button', li);
+    b.disabled = n > maxStep || (n > 1 && !patOk);
+    n === i ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current');
+  });
+  $('.page').scrollTop = 0; window.scrollTo(0, 0);
+  const h = $('.panel.on .title'); h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true });
+}
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2200); }
+
+$$('[data-enter]').forEach(b => b.addEventListener('click', () => { $('#login').hidden = true; $('#ob').hidden = false; show(0); }));
+$('#logout').addEventListener('click', () => { $('#ob').hidden = true; $('#login').hidden = false; });
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-next]')) show(step + 1);
+  if (e.target.closest('[data-back]')) show(step - 1);
+  const s = e.target.closest('[data-step]'); if (s && !s.disabled) show(+s.dataset.step);
+  const t = e.target.closest('[data-toast]'); if (t) toast(t.dataset.toast);
+});
+$('#toSources').addEventListener('click', () => show(2));
+
+const results = {
+  ok: { pass: true, read: false, html: '<ul><li class="ok">Zugang gültig</li><li class="ok">Konto: Mara Weber (mweber), passt zu deiner Anmeldung</li><li class="ok">Rechte: read_api, write_repository</li><li class="ok">Gilt bis 05.11.2027</li></ul><div class="msg g">Dein GitLab-Konto ist verbunden.</div>' },
+  read: { pass: true, read: true, html: '<ul><li class="ok">Zugang gültig</li><li class="ok">Konto: Mara Weber (mweber)</li><li class="warn">Rechte: nur read_api</li></ul><div class="msg w">Du kannst alles lesen und Fragen stellen, aber keine Vorschläge machen. Das reicht, wenn du nur lesen möchtest.</div>' },
+  bad: { pass: false, html: '<div class="msg e"><b>GitLab kennt diesen Zugang nicht.</b> Prüfe, ob du den ganzen Wert kopiert hast, oder erstelle einen neuen.</div>' },
+  expired: { pass: false, html: '<div class="msg e"><b>Dieser Zugang ist abgelaufen.</b> Erstelle in GitLab einen neuen und füge ihn hier ein.</div>' },
+};
+function applyResult(k) {
+  const r = results[k];
+  patOk = r.pass; $('#result').innerHTML = r.html; $('#pat').value = '';
+  $('#toSources').disabled = !r.pass; $('#patHint').hidden = r.pass;
+  $('#readNote').hidden = !r.read;
+  $('#vaultTag').textContent = r.read ? 'Nur lesen' : 'Du kannst Vorschläge machen';
+  $('#vaultTag').className = 'tag ' + (r.read ? 't-w' : 't-v');
+  show(1);
+}
+$$('[data-demo]').forEach(b => b.addEventListener('click', () => applyResult(b.dataset.demo)));
+$('#check').addEventListener('click', () => {
+  if (!$('#pat').value.trim()) { $('#result').innerHTML = '<div class="msg e">Füge zuerst deinen Zugang ein.</div>'; return; }
+  applyResult('bad');
+});
+
+const rolePreview = { fach: 'Deine Startseite zeigt zuerst Änderungen in Fachsprache. Vorschlag: „Was ändert sich beim nächsten Release für uns?“', dev: 'Deine Startseite zeigt zuerst Go-live und Doku-Stand. Vorschlag: „Welche Regeln betrifft mein Vorhaben?“', lead: 'Deine Startseite zeigt zuerst offene Befunde und Verantwortliche. Vorschlag: „Ist das ein Fehler oder gewollt, und seit wann?“' };
+$$('#roles .role').forEach(b => b.addEventListener('click', () => {
+  $$('#roles .role').forEach(x => x.setAttribute('aria-pressed', x === b));
+  const p = $('#rolePreview'); p.hidden = false; p.textContent = rolePreview[b.dataset.role];
+}));
+$$('#obsYn button').forEach(b => b.addEventListener('click', () => {
+  $$('#obsYn button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  $('#obsGuide').hidden = b.dataset.obs !== 'yes';
+}));
+$('#finish').addEventListener('click', () => toast('Weiter zur Startseite aus dem großen Entwurf'));
+</script>
+</body>
+</html>

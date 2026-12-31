@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sdlc-event-v1.schema.json",
+  "title": "sdlc-event/v1 (Ereignis-Umschlag)",
+  "description": "Umschlag für Übergaben zwischen den Systemen (Spec A-8). event_id ist die Idempotenz-Kennung; trace_id folgt W3C (32 Hex-Kleinbuchstaben).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["event_id", "event_type", "occurred_at", "trace_id", "source", "payload"],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "event_type": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$",
+      "description": "z. B. spec.approved, task.handoff, review.completed, review.feedback, wiki.updated, llm.run, release.deployed"
+    },
+    "occurred_at": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$"
+    },
+    "trace_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$"
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["system", "instance"],
+      "properties": {
+        "system": { "type": "string", "minLength": 1 },
+        "instance": { "type": "string", "minLength": 1 }
+      }
+    },
+    "spec_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ref", "version", "checksum"],
+      "properties": {
+        "ref": { "type": "string", "minLength": 1 },
+        "version": { "type": "integer", "minimum": 1 },
+        "checksum": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+      }
+    },
+    "payload": {
+      "type": "object"
+    }
+  }
+}
