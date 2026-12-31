@@ -22,6 +22,10 @@ updates:
       npm:
         patterns: ["*"]
     open-pull-requests-limit: 5
+    ignore:
+      # typescript-eslint 8 supports TypeScript only below 6.1. Remove once it accepts 7.
+      - dependency-name: typescript
+        versions: [">=6.1.0"]
   - package-ecosystem: maven
     directory: /backend
     schedule:
