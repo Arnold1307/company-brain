@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open Brain, klickbarer Entwurf</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%20role%3D%22img%22%20aria-label%3D%22Open%20Brain%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2215%22%20fill%3D%22%230D2C36%22%2F%3E%3Cg%20transform%3D%22translate(6.4%206.4)%20scale(.8)%22%3E%3Cpath%20d%3D%22M23.8%2054.6A24%2024%200%200%201%2023.8%209.4%22%20fill%3D%22none%22%20stroke%3D%22%238C7CF5%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M40.2%209.4A24%2024%200%200%201%2040.2%2054.6%22%20fill%3D%22none%22%20stroke%3D%22%232CC4B6%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M32%2012C17%2025%2047%2039%2032%2052%22%20fill%3D%22none%22%20stroke%3D%22%23FF4F8F%22%20stroke-width%3D%226.5%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E%0A">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#10242B; --soft:#566B73; --line:#DCE4E7; --canvas:#F3F6F7; --paper:#FFFFFF;
+  --deep:#0D2C36; --deep2:#16404C; --on-deep:#E7F1F3; --on-deep-soft:#9DBAC2;
+  --vault:#5A46DB; --vault-t:#ECE9FF; --code:#08857C; --code-t:#DDF4F1;
+  --drift:#D42468; --drift-t:#FFE4EE; --wait:#9A5B00; --wait-f:#F5B83D; --wait-t:#FFF2D2;
+  --display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
+  --body:"Instrument Sans","Segoe UI",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:15px/1.5 var(--body);color:var(--ink);background:var(--canvas)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+:focus-visible{outline:2px solid var(--vault);outline-offset:2px;border-radius:4px}
+h1,h2,h3{font-family:var(--display);font-weight:700;margin:0;letter-spacing:-.015em;line-height:1.12}
+p{margin:0}
+.shell{display:grid;grid-template-columns:196px minmax(0,1fr) 352px;height:100vh}
+
+/* Navigation */
+.nav{padding:22px 14px;display:flex;flex-direction:column;gap:3px;border-right:1px solid var(--line);background:var(--canvas)}
+.brand{display:flex;gap:10px;align-items:center;padding:0 8px 20px;font:700 18px var(--display)}
+.brand svg{flex:none}
+.nav button{display:flex;align-items:center;justify-content:space-between;text-align:left;padding:9px 10px;border-radius:9px;color:var(--soft);font-weight:500}
+.nav button:hover{background:#E7EDEF;color:var(--ink)}
+.nav button[aria-current=page]{background:var(--ink);color:#fff}
+.count{font-size:12px;font-weight:600;min-width:20px;text-align:center;border-radius:10px;padding:0 6px;background:var(--drift);color:#fff}
+.who{margin-top:auto;padding:12px 8px 0;border-top:1px solid var(--line);font-size:13px;color:var(--soft)}
+.who b{display:block;color:var(--ink);font-weight:600}
+
+/* Inhalt */
+.main{overflow:auto;padding:30px 36px 56px}
+.screen{display:none;max-width:1000px;margin:0 auto}
+.screen.on{display:block}
+.title{font-size:clamp(26px,3vw,38px);max-width:24ch;margin-bottom:6px}
+.lead{color:var(--soft);max-width:62ch;margin-bottom:22px}
+.section-h{font:700 19px var(--display);margin:30px 0 10px}
+.tag{display:inline-block;font-size:12.5px;font-weight:600;border-radius:7px;padding:1px 8px;white-space:nowrap}
+.t-drift{background:var(--drift-t);color:var(--drift)}
+.t-wait{background:var(--wait-t);color:var(--wait)}
+.t-code{background:var(--code-t);color:#06665F}
+.t-vault{background:var(--vault-t);color:var(--vault)}
+.link{color:var(--vault);font-weight:600}
+.link:hover{text-decoration:underline}
+.btn{border-radius:10px;padding:9px 15px;font-weight:600;border:1px solid var(--line);background:var(--paper)}
+.btn:hover{border-color:var(--ink)}
+.btn.pri{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn.pri:hover{background:var(--deep2)}
+.btn[disabled]{opacity:.5;cursor:default}
+
+/* Wissensstrom */
+.stream{background:var(--paper);border-radius:18px;padding:16px 18px 12px;border:1px solid var(--line)}
+.stream svg{display:block;width:100%;height:auto;overflow:visible}
+.lane-label{font:600 13.5px var(--body);fill:var(--ink)}
+.axis{font:12.5px var(--body);fill:var(--soft)}
+.hit{cursor:pointer}
+.hit:focus-visible{outline:none}
+.hit:focus-visible circle,.hit:hover circle{stroke:var(--ink);stroke-width:2.5}
+.arc{fill:none;stroke-width:2.2}
+.arc.bad{stroke:var(--drift);stroke-width:3}
+.arc.ok{stroke:#9BCFC9}
+.arc.gap{stroke:var(--drift);stroke-dasharray:3 6;stroke-width:3;stroke-linecap:round}
+.draw{stroke-dasharray:1200;stroke-dashoffset:1200;animation:draw 1.3s .25s ease-out forwards}
+.arc.gap.draw{animation:none;stroke-dasharray:3 6;stroke-dashoffset:0}
+@keyframes draw{to{stroke-dashoffset:0}}
+.caption{min-height:44px;padding:10px 2px 2px;color:var(--soft);font-size:14px;display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:6px}
+.caption b{color:var(--ink);font-weight:600}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px}
+.legend i{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.cols{display:grid;grid-template-columns:1.1fr 1fr;gap:34px}
+.row{display:grid;grid-template-columns:1fr auto;gap:2px 14px;padding:11px 2px;border-bottom:1px solid var(--line);width:100%;text-align:left}
+.row:hover .row-t{color:var(--vault)}
+.row-t{font-weight:600}
+.row-s{color:var(--soft);font-size:13.5px;grid-column:1}
+.row .tag{grid-row:1/3;grid-column:2;align-self:center}
+.meter{display:flex;gap:3px;margin-top:6px;grid-column:1}
+.meter span{height:7px;flex:1;border-radius:4px;max-width:44px}
+.m-ok{background:var(--code)}.m-bad{background:var(--drift)}.m-q{background:var(--wait-f)}
+
+/* Änderungen */
+.chips{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px}
+.chip{border:1px solid var(--line);background:var(--paper);border-radius:20px;padding:5px 13px;font-size:13.5px;font-weight:500}
+.chip[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.day{font:700 15px var(--display);margin:20px 0 6px}
+.ev{display:grid;grid-template-columns:5px 1fr auto;gap:0 14px;padding:11px 0;border-bottom:1px solid var(--line)}
+.ev::before{content:"";border-radius:3px;background:var(--c)}
+.ev-t{font-weight:600}
+.ev-s{color:var(--soft);font-size:13.5px}
+.ev-plain{margin-top:5px;font-size:14px;padding-left:10px;border-left:2px solid var(--vault)}
+.ev .tag{align-self:start}
+.switch{display:flex;align-items:center;gap:9px;font-size:13.5px;color:var(--soft);margin-left:auto}
+
+/* Projekt */
+.tabs{display:flex;gap:20px;border-bottom:1px solid var(--line);margin:16px 0 20px;overflow:auto}
+.tabs button{padding:8px 1px;color:var(--soft);font-weight:500;white-space:nowrap;border-bottom:2px solid transparent}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--ink);font-weight:600}
+.rails{background:var(--deep);color:var(--on-deep);border-radius:18px;padding:18px 20px}
+.rails svg{display:block;width:100%;height:auto}
+.rails h3{font-size:21px;margin-bottom:2px;color:#fff}
+.rails p{color:var(--on-deep-soft);font-size:14px;margin-bottom:8px}
+.bar-info{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:20px}
+.bar-info b{display:block;font:700 26px var(--display)}
+.bar-info span{color:var(--soft);font-size:13.5px}
+.readme{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:20px 24px;max-width:70ch}
+.readme h3{font-size:22px;margin-bottom:8px}
+
+/* Befund */
+.clash{display:grid;grid-template-columns:1fr 150px 1fr;background:var(--paper);border:1px solid var(--line);border-radius:18px;overflow:hidden;margin:18px 0}
+.side{padding:20px 22px}
+.side blockquote{font:500 20px/1.25 var(--display);margin:11px 0}
+.side small{color:var(--soft);font-size:13px;display:block}
+.side.v{border-top:5px solid var(--vault)}
+.side.c{border-top:5px solid var(--code)}
+.vs{background:var(--drift);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:12px;font:700 28px/1.05 var(--display)}
+.vs span{font:600 13px var(--body);margin:7px 0}
+.actions{display:flex;gap:9px;flex-wrap:wrap}
+.tree{display:flex;gap:9px;flex-wrap:wrap;margin-top:6px}
+
+/* Vault */
+.vgrid{display:grid;grid-template-columns:1.05fr 1fr;gap:20px;align-items:start}
+.graph{background:var(--deep);border-radius:18px;padding:8px}
+.graph svg{display:block;width:100%;height:auto}
+.node{cursor:pointer}
+.node text{font:600 13px var(--body);fill:var(--on-deep)}
+.node:focus-visible{outline:none}
+.node:focus-visible circle,.node:hover circle{stroke:#fff;stroke-width:2.5}
+.note{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:20px 22px}
+.note h3{font-size:25px;margin-bottom:3px}
+.note .meta{color:var(--soft);font-size:13.5px;margin-bottom:12px}
+.note .links{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:14px}
+.note .wl{color:var(--vault);font-weight:600}
+
+/* Vorschlag */
+.steps{display:flex;margin:6px 0 22px;list-style:none;padding:0;counter-reset:s}
+.steps li{flex:1;position:relative;padding:32px 8px 0 0;font-size:13.5px;color:var(--soft);counter-increment:s}
+.steps li::before{content:counter(s);position:absolute;top:0;left:0;width:25px;height:25px;border-radius:50%;background:var(--line);color:var(--soft);font-weight:600;display:grid;place-items:center;z-index:1;font-size:13px}
+.steps li::after{content:"";position:absolute;top:12px;left:0;right:0;height:2px;background:var(--line)}
+.steps li:last-child::after{display:none}
+.steps li.done{color:var(--ink);font-weight:600}
+.steps li.done::before{background:var(--vault);color:#fff}
+.steps li.done::after{background:var(--vault)}
+.diff{background:var(--paper);border:1px solid var(--line);border-radius:14px;overflow:hidden;font:14px/1.6 Consolas,"SF Mono",monospace}
+.diff div{padding:4px 16px}
+.diff .d{background:var(--drift-t)}
+.diff .a{background:var(--code-t)}
+.diffh{font:600 14px var(--body);border-bottom:1px solid var(--line);padding:10px 16px!important}
+.checks{display:flex;gap:18px;flex-wrap:wrap;margin:13px 0;font-size:14px;color:var(--soft)}
+.checks span::before{content:"✓ ";color:var(--code);font-weight:700}
+
+/* KI */
+.ai{background:var(--deep);color:var(--on-deep);display:flex;flex-direction:column;min-height:0}
+.ai-h{padding:18px 18px 12px}
+.ai-h h2{font-size:19px;color:#fff}
+.ctx{display:block;font-size:13px;color:var(--on-deep-soft);margin-top:3px}
+.modes{display:flex;background:var(--deep2);border-radius:10px;padding:3px;margin-top:12px}
+.modes button{flex:1;padding:5px 2px;border-radius:8px;font-size:13px;color:var(--on-deep-soft);font-weight:500}
+.modes button[aria-pressed=true]{background:#fff;color:var(--ink);font-weight:600}
+.feed{flex:1;overflow:auto;padding:4px 18px 12px;display:flex;flex-direction:column;gap:10px}
+.u{align-self:flex-end;background:var(--vault);color:#fff;border-radius:13px 13px 3px 13px;padding:8px 12px;max-width:88%}
+.a-wrap{font-size:14.5px}
+.stp{list-style:none;padding:0;margin:0 0 8px;font-size:13px;color:var(--on-deep-soft)}
+.stp li::before{content:"✓ ";color:#6FE0D2}
+.cites{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
+.cite{font-size:12.5px;padding:2px 8px;border-radius:7px;background:var(--deep2);color:var(--on-deep);text-align:left}
+.cite:hover{background:#215767}
+.cite em{font-style:normal;color:#FFCF70}
+.lbl{font-weight:600;color:#6FE0D2}
+.lbl.idea{color:#FFCF70}
+.sug{display:flex;gap:6px;flex-wrap:wrap;padding:0 18px 10px}
+.sug button{font-size:12.5px;border:1px solid #2D5A67;border-radius:14px;padding:3px 10px;color:var(--on-deep);text-align:left}
+.sug button:hover{background:var(--deep2)}
+.ask{display:flex;gap:7px;padding:0 18px 18px}
+.ask input{flex:1;min-width:0;font:inherit;background:var(--deep2);border:1px solid #2D5A67;border-radius:10px;padding:9px 11px;color:#fff}
+.ask input::placeholder{color:var(--on-deep-soft)}
+.ask button{background:#fff;color:var(--ink);font-weight:600;border-radius:10px;padding:0 13px}
+.draft{margin-top:9px;background:#fff;color:var(--ink);border-radius:9px;padding:6px 11px;font-weight:600;font-size:13.5px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 16px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+.demo{font-size:12px;color:var(--soft);padding:10px 8px 0}
+.ai-toggle{display:none}
+
+@media (max-width:1180px){
+  .shell{grid-template-columns:170px minmax(0,1fr)}
+  .ai{position:fixed;top:0;right:0;bottom:0;width:min(370px,92vw);transform:translateX(100%);transition:transform .2s;z-index:5}
+  .ai.open{transform:none}
+  .ai-toggle{display:flex;position:fixed;right:18px;bottom:18px;z-index:6;background:var(--deep);color:#fff;font-weight:600;padding:10px 16px;border-radius:24px}
+}
+@media (max-width:760px){
+  .shell{grid-template-columns:1fr;grid-template-rows:auto 1fr;height:100dvh}
+  .nav{flex-direction:row;overflow:auto;padding:9px;border-right:0;border-bottom:1px solid var(--line)}
+  .brand,.who,.demo{display:none}
+  .nav button{white-space:nowrap;gap:6px}
+  .main{padding:20px 16px 76px}
+  .cols,.vgrid,.bar-info{grid-template-columns:1fr}
+  .clash{grid-template-columns:1fr}
+  .steps{flex-direction:column;gap:12px}
+  .steps li{padding:2px 0 0 34px}
+  .steps li::after{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .draw{animation:none;stroke-dashoffset:0}
+  *{transition:none!important}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="nav" aria-label="Hauptnavigation">
+    <div class="brand">
+      <svg class="" width="30" height="30" viewBox="0 0 64 64" aria-hidden="true"><path d="M23.8 54.6A24 24 0 0 1 23.8 9.4" fill="none" stroke="#5A46DB" stroke-width="9" stroke-linecap="round"/><path d="M40.2 9.4A24 24 0 0 1 40.2 54.6" fill="none" stroke="#08857C" stroke-width="9" stroke-linecap="round"/><path d="M32 12C17 25 47 39 32 52" fill="none" stroke="#D42468" stroke-width="6.5" stroke-linecap="round"/></svg>
+      Open Brain
+    </div>
+    <button data-go="start">Start</button>
+    <button data-go="changes">Änderungen</button>
+    <button data-go="project">Projekte</button>
+    <button data-go="vault">Vault</button>
+    <button data-go="finding">Befunde <span class="count">3</span></button>
+    <button data-go="proposal">Vorschläge</button>
+    <div class="who"><b>Mara Weber</b>Zugang gilt noch 62 Tage</div>
+    <div class="demo">Alle Inhalte sind erfunden.</div>
+  </nav>
+
+  <main class="main">
+    <!-- START -->
+    <section class="screen" id="start">
+      <h1 class="title">Das Shop Backend geht bald live, und zwei Änderungen passen nicht zum Vault.</h1>
+      <p class="lead">Lila ist fachliches Wissen, Türkis ist Technik. Jede Linie verbindet eine Änderung mit dem passenden Wissen im Vault.</p>
+      <div class="stream">
+        <svg viewBox="0 0 900 336" role="img" aria-label="Wissensstrom der letzten zwei Wochen über Vault und drei Projekte">
+          <text class="axis" x="130" y="14">vor 2 Wochen</text><text class="axis" x="852" y="14" text-anchor="end">heute</text>
+          <text class="lane-label" x="0" y="54" fill="#5A46DB">Vault</text>
+          <text class="lane-label" x="0" y="134">Shop Backend</text>
+          <text class="lane-label" x="0" y="214">Kundenportal</text>
+          <text class="lane-label" x="0" y="294">Zahlungsdienst</text>
+          <line x1="130" x2="860" y1="50" y2="50" stroke="#5A46DB" stroke-width="5" stroke-linecap="round" opacity=".28"/>
+          <line x1="130" x2="560" y1="130" y2="130" stroke="#08857C" stroke-width="5" stroke-linecap="round"/>
+          <line x1="560" x2="860" y1="130" y2="130" stroke="#F5B83D" stroke-width="5" stroke-dasharray="2 9" stroke-linecap="round"/>
+          <line x1="130" x2="860" y1="210" y2="210" stroke="#08857C" stroke-width="5" stroke-linecap="round"/>
+          <line x1="130" x2="490" y1="290" y2="290" stroke="#08857C" stroke-width="5" stroke-linecap="round"/>
+          <line x1="490" x2="860" y1="290" y2="290" stroke="#F5B83D" stroke-width="5" stroke-dasharray="2 9" stroke-linecap="round"/>
+          <path class="arc ok draw" d="M420 210C420 130 400 120 400 50"/>
+          <path class="arc ok draw" d="M300 130C300 90 270 90 270 50"/>
+          <path class="arc bad draw" d="M640 130C640 60 150 110 150 50"/>
+          <path class="arc gap draw" d="M720 130C720 100 720 80 720 58"/>
+          <g fill="#0D2C36"><rect x="552" y="112" width="16" height="36" rx="4"/><rect x="852" y="192" width="16" height="36" rx="4"/><rect x="482" y="272" width="16" height="36" rx="4"/></g>
+          <g class="axis"><text x="560" y="166" text-anchor="middle">prod</text><text x="860" y="246" text-anchor="middle">prod</text><text x="490" y="326" text-anchor="middle">prod</text></g>
+          <g class="hit" tabindex="0" role="button" data-go="vault" data-tip="<b>Retouren.md</b>, zuletzt vor 8 Monaten geändert"><circle cx="150" cy="50" r="9" fill="#5A46DB"/></g>
+          <g class="hit" tabindex="0" role="button" data-go="vault" data-tip="<b>Rechnung.md</b> aktualisiert, passt zu Shop Backend 2.13.2"><circle cx="270" cy="50" r="7" fill="#5A46DB"/></g>
+          <g class="hit" tabindex="0" role="button" data-go="vault" data-tip="<b>Anmeldung.md</b> aktualisiert, passt zum Kundenportal 1.8.0"><circle cx="400" cy="50" r="7" fill="#5A46DB"/></g>
+          <g class="hit" tabindex="0" role="button" data-go="finding" data-tip="<b>Im Vault nicht gefunden:</b> Es gibt keine Notiz zur Versandart Express"><circle cx="720" cy="50" r="9" fill="#fff" stroke="#D42468" stroke-width="3" stroke-dasharray="3 3"/></g>
+          <g class="hit" tabindex="0" role="button" data-go="project" data-tip="<b>Rechnungsexport erweitert</b>, Shop Backend 2.13.2, live"><circle cx="300" cy="130" r="7" fill="#08857C"/></g>
+          <g class="hit" tabindex="0" role="button" data-go="finding" data-tip="<b>Widerspruch:</b> Changelog sagt 30 Tage Retourenfrist, Vault sagt 14 Tage"><circle cx="640" cy="130" r="10" fill="#D42468"/></g>
+          <g class="hit" tabindex="0" role="button" data-go="finding" data-tip="<b>Neue Versandart Express</b>, noch nicht live, im Vault nicht gefunden"><circle cx="720" cy="130" r="10" fill="#D42468"/></g>
+          <g class="hit" tabindex="0" role="button" data-go="project" data-tip="<b>Sendungsverfolgung verbessert</b>, noch nicht live, passt zum Vault"><circle cx="800" cy="130" r="7" fill="#F5B83D"/></g>
+          <g class="hit" tabindex="0" role="button" data-go="project" data-tip="<b>Login mit Passkey</b>, Kundenportal 1.8.0, seit Montag live"><circle cx="420" cy="210" r="7" fill="#08857C"/></g>
+          <g class="hit" tabindex="0" role="button" data-go="project" data-tip="<b>Zahlungsdienst 3.2.0</b>, live"><circle cx="250" cy="290" r="7" fill="#08857C"/></g>
+          <g class="hit" tabindex="0" role="button" data-go="finding" data-tip="<b>Doku nicht gepflegt:</b> Code unterscheidet sich von prod, Changelog und Doku sind gleich"><circle cx="670" cy="290" r="9" fill="#fff" stroke="#9A5B00" stroke-width="3"/></g>
+        </svg>
+        <div class="caption">
+          <span id="tip">Zeig auf einen Punkt, um zu sehen, was passiert ist.</span>
+          <span class="legend"><span><i style="background:var(--drift)"></i>Widerspruch oder Lücke</span><span><i style="background:#9BCFC9"></i>passt</span><span><i style="background:var(--wait-f)"></i>noch nicht live</span></span>
+        </div>
+      </div>
+      <div class="cols">
+        <div>
+          <h2 class="section-h">Geht bald live</h2>
+          <button class="row" data-go="project"><span class="row-t">Shop Backend</span><span class="tag t-wait">Merge nach prod offen</span><span class="row-s">3 Änderungen warten, 2 passen nicht</span><span class="meter"><span class="m-bad"></span><span class="m-bad"></span><span class="m-ok"></span></span></button>
+          <button class="row" data-go="project"><span class="row-t">Zahlungsdienst</span><span class="tag t-wait">Doku fehlt</span><span class="row-s">Code hat sich geändert, die Doku nicht</span><span class="meter"><span class="m-q"></span></span></button>
+        </div>
+        <div>
+          <h2 class="section-h">Zuletzt geändert</h2>
+          <button class="row" data-go="changes"><span class="row-t">Neue Versandart Express</span><span class="tag t-code">Shop Backend</span><span class="row-s">gestern von Sena Yilmaz</span></button>
+          <button class="row" data-go="vault"><span class="row-t">Anmeldung aktualisiert</span><span class="tag t-vault">Vault</span><span class="row-s">Montag von Mara Weber</span></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ÄNDERUNGEN -->
+    <section class="screen" id="changes">
+      <h1 class="title">Was hat sich wann geändert?</h1>
+      <p class="lead">Technik und Fachlichkeit stehen in einer Liste. Die Fachsprache schreibt die KI, das Original bleibt daneben.</p>
+      <div class="chips" id="filters">
+        <button class="chip" aria-pressed="true" data-f="all">Alles</button>
+        <button class="chip" aria-pressed="false" data-f="wait">Noch nicht live</button>
+        <button class="chip" aria-pressed="false" data-f="vault">Vault</button>
+        <button class="chip" aria-pressed="false" data-f="bad">Mit Befund</button>
+        <label class="switch"><input type="checkbox" id="plain" checked> In Fachsprache erklären</label>
+      </div>
+      <div id="evlist">
+        <h2 class="day">Gestern</h2>
+        <div class="ev" style="--c:var(--drift)" data-k="wait bad"><div><div class="ev-t">Add express shipping method</div><div class="ev-s">Shop Backend 2.14.0, Sena Yilmaz</div><div class="ev-plain">Kunden können bald Expressversand wählen. Das steht noch nirgends im Vault.</div></div><button class="tag t-drift" data-go="finding">Im Vault nicht gefunden</button></div>
+        <h2 class="day">Vor 2 Tagen</h2>
+        <div class="ev" style="--c:var(--drift)" data-k="wait bad"><div><div class="ev-t">Default return window set to 30 days</div><div class="ev-s">Shop Backend 2.14.0, Tom Lang</div><div class="ev-plain">Kunden können Ware künftig 30 statt 14 Tage zurückgeben.</div></div><button class="tag t-drift" data-go="finding">Widerspruch</button></div>
+        <div class="ev" style="--c:var(--wait-f)" data-k="wait"><div><div class="ev-t">Improve tracking status updates</div><div class="ev-s">Shop Backend 2.14.0, Tom Lang</div><div class="ev-plain">Der Sendungsstatus wird häufiger aktualisiert.</div></div><span class="tag t-wait">Noch nicht live</span></div>
+        <h2 class="day">Montag</h2>
+        <div class="ev" style="--c:var(--vault)" data-k="vault"><div><div class="ev-t">Anmeldung.md aktualisiert</div><div class="ev-s">Vault, Mara Weber, direkt gepusht aus Obsidian</div></div><span class="tag t-vault">Vault</span></div>
+        <div class="ev" style="--c:var(--code)" data-k="live"><div><div class="ev-t">Passkey login</div><div class="ev-s">Kundenportal 1.8.0, Jan Ott</div><div class="ev-plain">Kunden können sich ohne Passwort anmelden.</div></div><span class="tag t-code">Seit Montag live</span></div>
+      </div>
+    </section>
+
+    <!-- PROJEKT -->
+    <section class="screen" id="project">
+      <h1 class="title">Shop Backend</h1>
+      <p class="lead">Ein Merge nach prod ist offen. Der Go-live steht bevor.</p>
+      <div class="tabs" role="tablist" id="ptabs">
+        <button role="tab" aria-selected="true" data-t="golive">Go-live</button>
+        <button role="tab" aria-selected="false" data-t="log">Changelog</button>
+        <button role="tab" aria-selected="false" data-t="readme">README</button>
+        <button role="tab" aria-selected="false" data-t="docs">Doku</button>
+      </div>
+      <div id="p-golive">
+        <div class="rails">
+          <h3>Das liegt zwischen main und prod</h3>
+          <p>Alles rechts der Marke ist noch nicht live.</p>
+          <svg viewBox="0 0 800 112" role="img" aria-label="Drei Änderungen liegen zwischen prod und main">
+            <line x1="20" x2="290" y1="56" y2="56" stroke="#6FE0D2" stroke-width="6" stroke-linecap="round"/>
+            <line x1="290" x2="780" y1="56" y2="56" stroke="#F5B83D" stroke-width="6" stroke-dasharray="2 11" stroke-linecap="round"/>
+            <rect x="279" y="30" width="22" height="52" rx="5" fill="#fff"/>
+            <text x="290" y="104" text-anchor="middle" fill="#fff" font-size="14" font-weight="600">prod</text>
+            <text x="780" y="104" text-anchor="end" fill="#fff" font-size="14" font-weight="600">main</text>
+            <g class="hit" tabindex="0" role="button" data-go="finding"><circle cx="420" cy="56" r="14" fill="#FF4F8F"/></g><text x="420" y="26" text-anchor="middle" fill="#fff" font-size="13.5">Retourenfrist</text>
+            <g class="hit" tabindex="0" role="button" data-go="finding"><circle cx="560" cy="56" r="14" fill="#FF4F8F"/></g><text x="560" y="26" text-anchor="middle" fill="#fff" font-size="13.5">Express</text>
+            <circle cx="700" cy="56" r="10" fill="#F5B83D"/><text x="700" y="26" text-anchor="middle" fill="#fff" font-size="13.5">Sendungsstatus</text>
+          </svg>
+        </div>
+        <div class="bar-info">
+          <div><b>3</b><span>Änderungen warten auf prod</span></div>
+          <div><b style="color:var(--drift)">2</b><span>passen nicht zum Vault</span></div>
+          <div><b>3 Monate</b><span>seit die README zuletzt geändert wurde, 34 Commits zurück</span></div>
+        </div>
+        <h2 class="section-h">Noch nicht live</h2>
+        <button class="row" data-go="finding"><span class="row-t">Retourenfrist 30 Tage</span><span class="tag t-drift">Widerspruch</span><span class="row-s">Kunden können Ware künftig 30 statt 14 Tage zurückgeben.</span></button>
+        <button class="row" data-go="finding"><span class="row-t">Versandart Express</span><span class="tag t-drift">Im Vault nicht gefunden</span><span class="row-s">Kunden können bald Expressversand wählen.</span></button>
+        <div class="row"><span class="row-t">Sendungsstatus</span><span class="tag t-code">Passt zum Vault</span><span class="row-s">Der Sendungsstatus wird häufiger aktualisiert.</span></div>
+      </div>
+      <div id="p-log" hidden>
+        <div class="readme"><h3>2.14.0, noch nicht live</h3><p>Added: express shipping method.<br>Changed: default return window set to 30 days.<br>Changed: improve tracking status updates.</p><h3 style="margin-top:18px">2.13.2, live</h3><p>Changed: extend invoice export with cost centre.</p></div>
+      </div>
+      <div id="p-readme" hidden>
+        <div class="readme"><span class="tag t-wait">Stand: seit 34 Commits nicht geändert</span><h3 style="margin-top:10px">Shop Backend</h3><p>Der Dienst verwaltet Bestellungen, Versand und Retouren. Fragen dazu kannst du rechts an den KI-Assistenten stellen; er zeigt dir, aus welcher Datei die Antwort stammt.</p></div>
+      </div>
+      <div id="p-docs" hidden>
+        <button class="row"><span class="row-t">docs/architecture.md</span><span class="tag t-code">vor 3 Tagen</span><span class="row-s">Aufbau des Dienstes</span></button>
+        <button class="row"><span class="row-t">docs/returns.md</span><span class="tag t-wait">vor 7 Monaten</span><span class="row-s">Ablauf einer Retoure</span></button>
+      </div>
+    </section>
+
+    <!-- BEFUND -->
+    <section class="screen" id="finding">
+      <h1 class="title">Vault und Changelog nennen unterschiedliche Retourenfristen.</h1>
+      <p class="lead">Die Änderung ist noch nicht live. Jetzt lässt sich noch klären, welche Frist gilt.</p>
+      <div class="clash">
+        <div class="side v"><span class="tag t-vault">Vault, main</span><blockquote>„Retouren sind innerhalb von 14 Tagen möglich.“</blockquote><small>fachlich/Retouren.md, Stand a1f3c9</small><small>vor 8 Monaten von Mara Weber</small></div>
+        <div class="vs">14<span>statt</span>30</div>
+        <div class="side c"><span class="tag t-wait">Shop Backend, nicht in prod</span><blockquote>„Default return window set to 30 days.“</blockquote><small>CHANGELOG.md 2.14.0, Stand 7be210</small><small>vor 2 Tagen von Tom Lang</small></div>
+      </div>
+      <div class="actions">
+        <button class="btn pri" data-go="proposal">Vault-Vorschlag erstellen</button>
+        <button class="btn" data-toast="Befund ist in Bearbeitung">In Bearbeitung nehmen</button>
+        <button class="btn" data-toast="Hier wäre eine Begründung nötig">Akzeptieren mit Begründung</button>
+      </div>
+      <h2 class="section-h">Weitere offene Befunde</h2>
+      <div class="row"><span class="row-t">Versandart Express fehlt im Vault</span><span class="tag t-drift">Im Vault nicht gefunden</span><span class="row-s">Durchsucht: fachlich/Versand und fachlich/Bestellung</span></div>
+      <div class="row"><span class="row-t">Zahlungsdienst: Doku nicht gepflegt</span><span class="tag t-wait">Hinweis</span><span class="row-s">Code unterscheidet sich von prod, Changelog und Doku sind gleich</span></div>
+    </section>
+
+    <!-- VAULT -->
+    <section class="screen" id="vault">
+      <h1 class="title">Vault</h1>
+      <p class="lead">Klick auf eine Notiz. Rosa Ringe zeigen offene Befunde, türkise Punkte sind Projekte.</p>
+      <div class="vgrid">
+        <div class="graph">
+          <svg viewBox="0 0 480 430" role="img" aria-label="Wissenslandkarte aus Notizen und Projekten">
+            <g stroke="#3B6875" stroke-width="1.6">
+              <line x1="240" y1="205" x2="110" y2="110"/><line x1="240" y1="205" x2="370" y2="115"/><line x1="240" y1="205" x2="120" y2="310"/>
+              <line x1="110" y1="110" x2="240" y2="50"/><line x1="370" y1="115" x2="240" y2="50"/><line x1="240" y1="205" x2="365" y2="325"/><line x1="120" y1="310" x2="240" y2="385"/>
+            </g>
+            <line x1="240" y1="205" x2="365" y2="325" stroke="#FF4F8F" stroke-width="3"/>
+            <g class="node" tabindex="0" role="button" data-note="retouren"><circle cx="240" cy="205" r="25" fill="#7C6AF0" stroke="#FF4F8F" stroke-width="4"/><text x="240" y="250" text-anchor="middle">Retouren</text></g>
+            <g class="node" tabindex="0" role="button" data-note="versand"><circle cx="110" cy="110" r="17" fill="#7C6AF0"/><text x="110" y="145" text-anchor="middle">Versand</text></g>
+            <g class="node" tabindex="0" role="button" data-note="faq"><circle cx="370" cy="115" r="17" fill="#7C6AF0"/><text x="370" y="150" text-anchor="middle">FAQ Kunden</text></g>
+            <g class="node" tabindex="0" role="button" data-note="bestellung"><circle cx="240" cy="50" r="17" fill="#7C6AF0"/><text x="240" y="24" text-anchor="middle">Bestellung</text></g>
+            <g class="node" tabindex="0" role="button" data-note="rechnung"><circle cx="120" cy="310" r="17" fill="#7C6AF0"/><text x="120" y="345" text-anchor="middle">Rechnung</text></g>
+            <g class="node" tabindex="0" role="button" data-go="project"><circle cx="365" cy="325" r="19" fill="#2CC4B6"/><text x="365" y="362" text-anchor="middle">Shop Backend</text></g>
+            <g class="node" tabindex="0" role="button" data-go="project"><circle cx="240" cy="385" r="15" fill="#2CC4B6"/><text x="240" y="418" text-anchor="middle">Zahlungsdienst</text></g>
+          </svg>
+        </div>
+        <article class="note" id="note"></article>
+      </div>
+    </section>
+
+    <!-- VORSCHLAG -->
+    <section class="screen" id="proposal">
+      <h1 class="title">Retourenfrist im Vault korrigieren</h1>
+      <p class="lead">Die KI hat den Entwurf geschrieben. Du prüfst ihn, erst dein Klick erstellt den Branch.</p>
+      <ol class="steps" id="steps"><li class="done">Entwurf prüfen</li><li>Branch und MR erstellen</li><li>In GitLab freigeben</li><li>Im Vault verfügbar</li></ol>
+      <div class="diff">
+        <div class="diffh">fachlich/Retouren.md</div>
+        <div class="d">- Retouren sind innerhalb von 14 Tagen möglich.</div>
+        <div class="a">+ Retouren sind innerhalb von 30 Tagen möglich.</div>
+        <div>  Die Frist beginnt mit dem Erhalt der Ware.</div>
+      </div>
+      <div class="checks"><span>Kein Secret gefunden</span><span>Notiz seit dem Entwurf unverändert</span><span>Ziel ist das Vault</span></div>
+      <div class="actions"><button class="btn pri" id="createMr">Branch und MR erstellen</button><button class="btn" data-toast="Hier öffnet sich der Editor">Bearbeiten</button><button class="btn" data-toast="Vorschlag verworfen">Verwerfen</button></div>
+      <h2 class="section-h">Offen im Vault</h2>
+      <div id="mrs">
+        <div class="row"><span class="row-t">!42 Versandart Express ergänzen</span><span class="tag t-wait">Wartet auf Freigabe</span><span class="row-s">Sena Yilmaz, Branch open-brain/syilmaz/express-4f2</span></div>
+      </div>
+    </section>
+  </main>
+
+  <aside class="ai" id="ai" aria-label="KI-Assistent">
+    <div class="ai-h">
+      <h2 style="display:flex;align-items:center;gap:8px"><svg class="" width="22" height="22" viewBox="0 0 64 64" aria-hidden="true"><path d="M23.8 54.6A24 24 0 0 1 23.8 9.4" fill="none" stroke="#8C7CF5" stroke-width="9" stroke-linecap="round"/><path d="M40.2 9.4A24 24 0 0 1 40.2 54.6" fill="none" stroke="#2CC4B6" stroke-width="9" stroke-linecap="round"/><path d="M32 12C17 25 47 39 32 52" fill="none" stroke="#FF4F8F" stroke-width="6.5" stroke-linecap="round"/></svg>KI-Assistent</h2>
+      <span class="ctx" id="ctx"></span>
+      <div class="modes" id="modes">
+        <button aria-pressed="true" data-m="frage">Frage</button>
+        <button aria-pressed="false" data-m="fehler">Fehler</button>
+        <button aria-pressed="false" data-m="ideen">Brainstorming</button>
+      </div>
+    </div>
+    <div class="feed" id="feed" aria-live="polite"></div>
+    <div class="sug" id="sug"></div>
+    <form class="ask" id="ask"><input id="q" placeholder="Frag etwas zu dieser Seite" aria-label="Frage an die KI"><button>Fragen</button></form>
+  </aside>
+</div>
+<button class="ai-toggle" id="aiToggle" style="align-items:center;gap:7px"><svg class="" width="18" height="18" viewBox="0 0 64 64" aria-hidden="true"><path d="M23.8 54.6A24 24 0 0 1 23.8 9.4" fill="none" stroke="#8C7CF5" stroke-width="9" stroke-linecap="round"/><path d="M40.2 9.4A24 24 0 0 1 40.2 54.6" fill="none" stroke="#2CC4B6" stroke-width="9" stroke-linecap="round"/><path d="M32 12C17 25 47 39 32 52" fill="none" stroke="#FF4F8F" stroke-width="6.5" stroke-linecap="round"/></svg> KI-Assistent</button>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const pages = {
+  start: { ctx: 'Sieht gerade: Startseite', sug: ['Was geht diese Woche live?', 'Wo ist das größte Risiko?'] },
+  changes: { ctx: 'Sieht gerade: Änderungen', sug: ['Was wurde fachlich geändert?', 'Fass die Woche zusammen'] },
+  project: { ctx: 'Sieht gerade: Shop Backend', sug: ['Was ändert sich für Kunden?', 'Wie aktuell ist die Doku?'] },
+  finding: { ctx: 'Sieht gerade: Befund Retourenfrist', sug: ['Welche Seite stimmt?', 'Wer muss das entscheiden?'] },
+  vault: { ctx: 'Sieht gerade: Notiz im Vault', sug: ['Fass diese Notiz zusammen', 'Was hängt daran?'] },
+  proposal: { ctx: 'Sieht gerade: Vorschlag Retouren.md', sug: ['Fehlt noch etwas im Entwurf?', 'Welche Notizen betrifft das auch?'] },
+};
+
+function go(id) {
+  $$('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+  $$('.nav button').forEach(b => b.dataset.go === id ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  $('#ctx').textContent = pages[id].ctx;
+  renderSug(id);
+  $('.main').scrollTop = 0;
+}
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-go]');
+  if (t) go(t.dataset.go);
+  const n = e.target.closest('[data-toast]');
+  if (n) toast(n.dataset.toast);
+  const note = e.target.closest('[data-note]');
+  if (note) showNote(note.dataset.note);
+});
+document.addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('svg [tabindex]')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
+});
+
+function toast(msg) {
+  const el = $('#toast'); el.textContent = msg; el.classList.add('on');
+  clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2200);
+}
+
+const tipDefault = $('#tip').innerHTML;
+$$('.hit[data-tip]').forEach(h => {
+  const show = () => { $('#tip').innerHTML = h.dataset.tip; };
+  h.addEventListener('mouseenter', show); h.addEventListener('focus', show);
+  h.addEventListener('mouseleave', () => { $('#tip').innerHTML = tipDefault; });
+});
+
+$$('#filters .chip').forEach(c => c.addEventListener('click', () => {
+  $$('#filters .chip').forEach(x => x.setAttribute('aria-pressed', x === c));
+  $$('#evlist .ev').forEach(ev => { ev.hidden = !(c.dataset.f === 'all' || ev.dataset.k.includes(c.dataset.f)); ev.style.display = ev.hidden ? 'none' : ''; });
+  $$('#evlist .day').forEach(d => {
+    let n = d.nextElementSibling, any = false;
+    while (n && n.classList.contains('ev')) { any = any || !n.hidden; n = n.nextElementSibling; }
+    d.style.display = any ? '' : 'none';
+  });
+}));
+$('#plain').addEventListener('change', e => $$('.ev-plain').forEach(p => p.style.display = e.target.checked ? '' : 'none'));
+
+$$('#ptabs button').forEach(b => b.addEventListener('click', () => {
+  $$('#ptabs button').forEach(x => x.setAttribute('aria-selected', x === b));
+  ['golive', 'log', 'readme', 'docs'].forEach(k => $('#p-' + k).hidden = k !== b.dataset.t);
+}));
+
+const notes = {
+  retouren: { t: 'Retouren', m: 'Vor 8 Monaten von Mara Weber', b: 'Retouren sind innerhalb von 14 Tagen möglich. Die Frist beginnt mit dem Erhalt der Ware. Den Ablauf beschreibt <span class="wl">[[Versand]]</span>, Kundenantworten stehen in <span class="wl">[[FAQ Kunden]]</span>.', x: '<span class="tag t-drift">1 offener Befund</span> <button class="link" data-go="finding">Befund ansehen</button>', l: 'Verlinkt von FAQ Kunden und Bestellung. Passende Änderung: Shop Backend 2.14.0, noch nicht live.' },
+  versand: { t: 'Versand', m: 'Vor 2 Monaten von Sena Yilmaz', b: 'Wir versenden per Standardversand innerhalb von 2 Werktagen. Rücksendungen laufen wie in <span class="wl">[[Retouren]]</span> beschrieben.', x: '', l: 'Verlinkt von Retouren und Bestellung.' },
+  faq: { t: 'FAQ Kunden', m: 'Vor 5 Monaten von Mara Weber', b: 'Wie lange kann ich zurückgeben? Innerhalb von 14 Tagen, siehe <span class="wl">[[Retouren]]</span>.', x: '', l: 'Verlinkt von Bestellung.' },
+  bestellung: { t: 'Bestellung', m: 'Vor 3 Wochen von Tom Lang', b: 'Eine Bestellung durchläuft Prüfung, Zahlung und <span class="wl">[[Versand]]</span>.', x: '', l: 'Verlinkt von Versand und FAQ Kunden.' },
+  rechnung: { t: 'Rechnung', m: 'Vor 9 Tagen von Mara Weber', b: 'Rechnungen enthalten künftig die Kostenstelle. Sie entstehen nach dem Versand und nutzen den <span class="wl">Zahlungsdienst</span>.', x: '<span class="tag t-code">Passt zu Shop Backend 2.13.2</span>', l: 'Verlinkt von Retouren.' },
+};
+function showNote(k) {
+  const n = notes[k];
+  $('#note').innerHTML = `<h3>${n.t}</h3><div class="meta">${n.m}</div><p>${n.b}</p><p style="margin-top:12px">${n.x}</p><div class="links">${n.l}</div>`;
+  pages.vault.ctx = 'Sieht gerade: Notiz ' + n.t;
+  if ($('#vault').classList.contains('on')) $('#ctx').textContent = pages.vault.ctx;
+}
+
+$('#createMr').addEventListener('click', e => {
+  const li = $$('#steps li'); li[1].classList.add('done');
+  e.target.disabled = true; e.target.textContent = 'Branch und MR erstellt';
+  $('#mrs').insertAdjacentHTML('afterbegin', '<div class="row"><span class="row-t">!43 Retourenfrist korrigieren</span><span class="tag t-wait">Wartet auf Freigabe</span><span class="row-s">Mara Weber, Branch open-brain/mweber/retouren-9c1</span></div>');
+  toast('Branch und MR erstellt, die Freigabe passiert in GitLab');
+});
+
+/* KI */
+let mode = 'frage';
+$$('#modes button').forEach(b => b.addEventListener('click', () => {
+  mode = b.dataset.m;
+  $$('#modes button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  $('#q').placeholder = { frage: 'Frag etwas zu dieser Seite', fehler: 'Beschreib den Fehler', ideen: 'Worüber möchtest du nachdenken?' }[mode];
+}));
+function renderSug(id) {
+  const box = $('#sug'); box.innerHTML = '';
+  pages[id].sug.forEach(s => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = s;
+    b.addEventListener('click', () => ask(s)); box.append(b);
+  });
+}
+const answers = {
+  frage: {
+    steps: ['Aktuelle Seite gelesen', 'Gesucht nach Retoure, Frist, Widerruf', '3 Abschnitte verwendet'],
+    html: '<span class="lbl">Belegt:</span> Die Quellen klären nicht, welche Frist gewollt ist. Der Changelog ist neuer, die FAQ nennt ebenfalls 14 Tage. Das sollte der Fachbereich vor dem Go-live entscheiden.',
+    cites: [['Retouren.md', 'vault'], ['FAQ Kunden', 'vault'], ['CHANGELOG 2.14.0', 'project', 'noch nicht live']],
+    draft: true,
+  },
+  fehler: {
+    steps: ['Fehlerbeschreibung gelesen', 'Änderungen der letzten 14 Tage geprüft', 'Doku zu Retouren durchsucht'],
+    html: '<span class="lbl">Belegt:</span> Die Frist wurde in Shop Backend 2.14.0 geändert, ist aber noch nicht live.<br><span class="lbl idea">Vermutung:</span> Wer auf einer Testumgebung prüft, sieht vermutlich schon 30 Tage. Prüfe als Nächstes, welchen Stand diese Umgebung hat.',
+    cites: [['CHANGELOG 2.14.0', 'project', 'noch nicht live'], ['docs/returns.md', 'project', '7 Monate alt']],
+  },
+  ideen: {
+    steps: ['Vault und Changelogs nach Retouren durchsucht', 'Ideen von Belegen getrennt'],
+    html: '<span class="lbl">Belegt:</span> Heute stehen 14 Tage im Vault, 30 Tage im Changelog.<br><span class="lbl idea">Idee:</span> Die Frist pro Warengruppe festlegen, damit Sperrgut kürzere Fristen behalten kann.<br><span class="lbl idea">Idee:</span> Die FAQ automatisch aus derselben Notiz befüllen, damit sie nicht auseinanderläuft.',
+    cites: [['Retouren.md', 'vault'], ['CHANGELOG 2.14.0', 'project', 'noch nicht live']],
+    draft: true,
+  },
+};
+function addU(text) { const d = document.createElement('div'); d.className = 'u'; d.textContent = text; $('#feed').append(d); scrollFeed(); }
+function scrollFeed() { const f = $('#feed'); f.scrollTop = f.scrollHeight; }
+function ask(text, instant) {
+  addU(text);
+  const a = answers[mode], wrap = document.createElement('div');
+  wrap.className = 'a-wrap';
+  const ul = document.createElement('ul'); ul.className = 'stp'; wrap.append(ul);
+  $('#feed').append(wrap);
+  const fast = instant || reduced;
+  const finish = () => {
+    const p = document.createElement('div'); p.innerHTML = a.html; wrap.append(p);
+    const c = document.createElement('div'); c.className = 'cites';
+    a.cites.forEach(([label, to, note]) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'cite'; b.dataset.go = to;
+      b.innerHTML = label + (note ? ` <em>${note}</em>` : ''); c.append(b);
+    });
+    wrap.append(c);
+    if (a.draft) { const d = document.createElement('button'); d.type = 'button'; d.className = 'draft'; d.dataset.go = 'proposal'; d.textContent = 'Als Vault-Vorschlag entwerfen'; wrap.append(d); }
+    scrollFeed();
+  };
+  a.steps.forEach((s, i) => {
+    const add = () => { const li = document.createElement('li'); li.textContent = s; ul.append(li); scrollFeed(); };
+    fast ? add() : setTimeout(add, 450 * (i + 1));
+  });
+  fast ? finish() : setTimeout(finish, 450 * (a.steps.length + 1));
+}
+$('#ask').addEventListener('submit', e => { e.preventDefault(); const v = $('#q').value.trim(); if (!v) return; $('#q').value = ''; ask(v); });
+$('#aiToggle').addEventListener('click', () => $('#ai').classList.toggle('open'));
+
+showNote('retouren');
+go('start');
+setTimeout(() => $$('.draw').forEach(a => a.classList.remove('draw')), 1700);
+ask('Welche Retourenfrist stimmt denn nun?', true);
+</script>
+</body>
+</html>

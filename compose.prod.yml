@@ -1,0 +1,48 @@
+# Produktions-Overlay für company-brain (Open Brain) hinter Caddy (Auto-TLS).
+# Start:
+#   cp env-prod.example .env && chmod 600 .env   # BRAIN_DOMAIN, ACME_EMAIL, DB_PASSWORD, ENCRYPTION_KEY setzen
+#   docker compose -f docker-compose.yml -f compose.prod.yml up -d --build
+#
+# Sicherheit:
+#   - Datenbank- und App-Host-Ports werden mit !override entfernt (nur Caddy exponiert 80/443).
+#   - Profil `prod` erzwingt starkes DB_PASSWORD und gesetzten ENCRYPTION_KEY (ProductionSecurityGuard).
+
+services:
+  db:
+    restart: unless-stopped
+    ports: !override []
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD setzen (kein Default in Produktion)}
+
+  app:
+    restart: unless-stopped
+    ports: !override []
+    expose:
+      - "8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD setzen (kein Default in Produktion)}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?ENCRYPTION_KEY setzen (Base64 von 32 Byte)}
+      PUBLIC_URL: https://${BRAIN_DOMAIN:?BRAIN_DOMAIN setzen, z. B. brain.example.com}
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_started
+    environment:
+      BRAIN_DOMAIN: ${BRAIN_DOMAIN:?BRAIN_DOMAIN setzen, z. B. brain.example.com}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile.prod:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

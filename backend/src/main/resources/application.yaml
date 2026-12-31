@@ -1,0 +1,99 @@
+spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.ai.model.openai.autoconfigure.OpenAiChatAutoConfiguration
+      - org.springframework.ai.model.openai.autoconfigure.OpenAiEmbeddingAutoConfiguration
+      - org.springframework.ai.model.openai.autoconfigure.OpenAiImageAutoConfiguration
+      - org.springframework.ai.model.openai.autoconfigure.OpenAiAudioSpeechAutoConfiguration
+      - org.springframework.ai.model.openai.autoconfigure.OpenAiAudioTranscriptionAutoConfiguration
+      - org.springframework.ai.model.openai.autoconfigure.OpenAiModerationAutoConfiguration
+      # Neu in Spring AI 2.1.0: bringt ein OpenAiDecisionModel-Bean mit, das ohne Credential nicht startet.
+      - org.springframework.ai.model.openai.autoconfigure.OpenAiDecisionAutoConfiguration
+  ai:
+    model:
+      chat: none
+      embedding: none
+  application:
+    name: open-brain
+  datasource:
+    url: ${OPEN_BRAIN_DB_URL:jdbc:postgresql://localhost:5432/openbrain}
+    username: ${OPEN_BRAIN_DB_USER:openbrain}
+    password: ${DB_PASSWORD:${OPEN_BRAIN_DB_PASSWORD:openbrain}}
+  flyway:
+    enabled: true
+  session:
+    # idle limit of the session store; the 7-day absolute limit is enforced by the identity module
+    timeout: 12h
+    jdbc:
+      # tables come from Flyway (V3__user.sql)
+      initialize-schema: never
+
+open-brain:
+  config: ${OPEN_BRAIN_CONFIG:}
+  # partial git clones live under <data-dir>/clones/<sourceId>
+  data-dir: ${OPEN_BRAIN_DATA_DIR:./data}
+  # base of one-time links, e.g. https://brain.example.com; empty gives a relative link
+  public-url: ${PUBLIC_URL:${OPEN_BRAIN_PUBLIC_URL:}}
+  web-search:
+    # SearXNG base URL for optional web search in the chat; empty disables it
+    searxng-url: ${SEARXNG_URL:}
+  server:
+    # comma-separated addresses of reverse proxies whose X-Forwarded-For is believed (exact match, no ranges).
+    # Empty: X-Forwarded-For is ignored and the TCP peer counts for the per-address sign-in limit.
+    trusted-proxies: ${OPEN_BRAIN_TRUSTED_PROXIES:}
+  service-token: ${COMPANY_BRAIN_SERVICE_TOKEN:${OPEN_BRAIN_SERVICE_TOKEN:}}
+  docgen:
+    daily-file-limit: ${DOCGEN_DAILY_FILE_LIMIT:2000}
+  events:
+    url: ${COMPANY_MCP_EVENTS_URL:}
+    token: ${COMPANY_MCP_SERVICE_TOKEN:}
+    tenant-id: ${COMPANY_MCP_TENANT_ID:}
+  # Opt-in. With a token, AI_BASE_URL must end at /llm/v1. Provider keys stay until they are removed centrally.
+  ai:
+    gateway:
+      token: ${OPEN_BRAIN_AI_GATEWAY_TOKEN:}
+      tenant-id: ${OPEN_BRAIN_AI_GATEWAY_TENANT_ID:}
+      alias: ${OPEN_BRAIN_AI_GATEWAY_ALIAS:standard}
+      data-class: ${OPEN_BRAIN_AI_DATA_CLASS:vertraulich}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name:open-brain}
+  tracing:
+    sampling:
+      probability: ${SDLC_TRACE_SAMPLING:1.0}
+    baggage:
+      remote-fields:
+        - sdlc.spec_ref
+      correlation:
+        fields:
+          - sdlc.spec_ref
+    export:
+      otlp:
+        # Standalone compose has no collector. Turn this on only together with a reachable traces URL.
+        enabled: ${OTEL_TRACES_EXPORT_ENABLED:false}
+  otlp:
+    metrics:
+      export:
+        # Micrometer reads OTEL_EXPORTER_OTLP_ENDPOINT as a base and appends /v1/metrics.
+        # A traces URL in that variable becomes …/v1/traces/v1/metrics and is refused every minute.
+        enabled: ${OTEL_METRICS_EXPORT_ENABLED:false}
+        url: ${OTEL_METRICS_ENDPOINT:http://localhost:4318/v1/metrics}
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTEL_TRACES_ENDPOINT:${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318/v1/traces}}
+
+logging:
+  pattern:
+    level: "%5p [%X{correlationId:-}]"

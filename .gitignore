@@ -1,13 +1,29 @@
+.superpowers/
+target/
+node_modules/
+dist/
+.env
+
+# Ausgefüllte Umgebungsdateien (Vorlagen: env-dev.example, env-prod.example)
+env-dev
+env-prod
+
+# Geheimnisse gehören nie ins Repo
 .env
 .env.*
 !.env.example
+!.env.*.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa
+id_ed25519
 backend/data/
-target/
 **/target/
-node_modules/
 **/node_modules/
-dist/
 **/dist/
-.superpowers/
 *.log
 .DS_Store

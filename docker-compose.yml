@@ -1,0 +1,87 @@
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: openbrain
+      POSTGRES_USER: openbrain
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-${OPEN_BRAIN_DB_PASSWORD:-openbrain}}
+    ports:
+      - "127.0.0.1:${OPEN_BRAIN_DB_HOST_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U openbrain -d openbrain"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: ${OPEN_BRAIN_SPRING_PROFILES:-standalone}
+      OPEN_BRAIN_DB_URL: jdbc:postgresql://db:5432/openbrain
+      OPEN_BRAIN_DB_USER: openbrain
+      DB_PASSWORD: ${DB_PASSWORD:-${OPEN_BRAIN_DB_PASSWORD:-openbrain}}
+      OPEN_BRAIN_DATA_DIR: /app/data
+      OPEN_BRAIN_CONFIG: ${OPEN_BRAIN_CONFIG:-}
+      OPEN_BRAIN_JOBS_ENABLED: ${OPEN_BRAIN_JOBS_ENABLED:-true}
+      GITLAB_URL: ${GITLAB_URL:-}
+      GITLAB_PAT: ${GITLAB_PAT:-}
+      GITLAB_WEBHOOK_SECRET: ${GITLAB_WEBHOOK_SECRET:-}
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_CHAT_MODEL: ${AI_CHAT_MODEL:-}
+      AI_EMBEDDING_MODEL: ${AI_EMBEDDING_MODEL:-}
+      OPEN_BRAIN_AI_GATEWAY_TOKEN: ${OPEN_BRAIN_AI_GATEWAY_TOKEN:-}
+      OPEN_BRAIN_AI_GATEWAY_TENANT_ID: ${OPEN_BRAIN_AI_GATEWAY_TENANT_ID:-}
+      OPEN_BRAIN_AI_GATEWAY_ALIAS: ${OPEN_BRAIN_AI_GATEWAY_ALIAS:-standard}
+      OPEN_BRAIN_AI_DATA_CLASS: ${OPEN_BRAIN_AI_DATA_CLASS:-vertraulich}
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
+      SEARXNG_URL: ${SEARXNG_URL:-}
+      COMPANY_BRAIN_SERVICE_TOKEN: ${COMPANY_BRAIN_SERVICE_TOKEN:-}
+      COMPANY_MCP_EVENTS_URL: ${COMPANY_MCP_EVENTS_URL:-}
+      COMPANY_MCP_SERVICE_TOKEN: ${COMPANY_MCP_SERVICE_TOKEN:-}
+      COMPANY_MCP_TENANT_ID: ${COMPANY_MCP_TENANT_ID:-}
+      # Kein Collector in dieser Datei. localhost:4318 im Container wird abgelehnt.
+      # OTEL_EXPORTER_OTLP_ENDPOINT nicht setzen: Micrometer hängt /v1/metrics an eine Trace-URL.
+      OTEL_TRACES_EXPORT_ENABLED: ${OTEL_TRACES_EXPORT_ENABLED:-false}
+      OTEL_METRICS_EXPORT_ENABLED: ${OTEL_METRICS_EXPORT_ENABLED:-false}
+      OTEL_TRACES_ENDPOINT: ${OTEL_TRACES_ENDPOINT:-http://localhost:4318/v1/traces}
+    volumes:
+      - app-data:/app/data
+    ports:
+      # Im SDLC-Workspace mit OPEN_BRAIN_HTTP_PORT=8083 starten (Prometheus/Probe in sdlc-plattform).
+      - "127.0.0.1:${OPEN_BRAIN_HTTP_PORT:-8080}:8080"
+
+  demo-gitlab:
+    profiles: ["local-demo"]
+    image: python:3.13-alpine
+    command: ["python", "/app/local_demo_gitlab.py"]
+    environment:
+      LOCAL_DEMO_GITLAB_TOKEN: ${LOCAL_DEMO_GITLAB_TOKEN:-glpat-local-demo-token} # portcullis:allow synthetic token in local-demo profile only
+    volumes:
+      - ./tools/local_demo_gitlab.py:/app/local_demo_gitlab.py:ro
+
+  demo-ai:
+    profiles: ["local-demo"]
+    image: python:3.13-alpine
+    command: ["python", "/app/local_demo_ai.py"]
+    environment:
+      LOCAL_DEMO_AI_KEY: ${LOCAL_DEMO_AI_KEY:-local-demo-ai-key}
+    volumes:
+      - ./tools/local_demo_ai.py:/app/local_demo_ai.py:ro
+
+  searxng:
+    profiles: ["websearch"]
+    image: searxng/searxng:latest
+    ports:
+      - "127.0.0.1:8088:8080"
+    restart: unless-stopped
+
+volumes:
+  db-data:
+  app-data:

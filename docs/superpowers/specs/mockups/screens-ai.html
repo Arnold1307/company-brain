@@ -1,0 +1,129 @@
+<style>
+  .ob-wrap{display:flex;flex-direction:column;gap:22px;margin:14px 0 26px}
+  .ob-title{font-weight:600;margin:0 0 3px;font-size:15px}
+  .ob-note{font-size:13px;opacity:.75;margin:0 0 8px}
+  .ob{font:13px/1.4 system-ui,sans-serif;color:#1f2933;background:#f5f6f8;text-align:left;display:flex;min-height:330px;width:100%;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden}
+  .ob *{box-sizing:border-box}
+  .ob-nav{width:108px;background:#1f2a37;color:#cbd5e1;padding:11px 8px;flex:none;font-size:12px}
+  .ob-nav b{color:#fff;display:block;margin-bottom:10px;font-size:13px}
+  .ob-nav div{padding:4px 6px;border-radius:5px;margin-bottom:2px}
+  .ob-nav .on{background:#374151;color:#fff}
+  .ob-main{flex:1;padding:13px;min-width:0}
+  .ob-main h4{margin:0 0 6px;font-size:15px;color:#1f2933}
+  .ob-sec{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:#64748b;margin:10px 0 5px}
+  .ob-box{background:#fff;border:1px solid #e2e8f0;border-radius:7px;padding:8px 9px;margin-bottom:6px}
+  .ob-row{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+  .ob-mut{color:#64748b;font-size:12px}
+  .ob-tag{font-size:11px;border-radius:9px;padding:1px 7px;white-space:nowrap}
+  .t-red{background:#fee2e2;color:#991b1b}.t-amb{background:#fef3c7;color:#92400e}.t-grn{background:#dcfce7;color:#166534}.t-blu{background:#dbeafe;color:#1e40af}.t-vio{background:#ede9fe;color:#5b21b6}
+  .ob-ai{width:250px;flex:none;background:#fff;border-left:1px solid #e2e8f0;padding:11px;display:flex;flex-direction:column}
+  .ob-msg{background:#eef2ff;border-radius:7px;padding:7px 8px;margin-bottom:6px}
+  .ob-ans{background:#f1f5f9}
+  .ob-cite{font-size:11px;color:#1e40af;display:block;margin-top:3px}
+  .ob-input{border:1px solid #cbd5e1;border-radius:7px;padding:7px;color:#64748b;background:#fff;margin-top:auto}
+  .ob-2{display:flex;gap:8px}.ob-2>div{flex:1;min-width:0}
+  .ob-quote{border-left:3px solid #ef4444;padding-left:7px;margin:5px 0;font-style:italic}
+  .ob-btn{display:inline-block;border:1px solid #94a3b8;border-radius:6px;padding:3px 9px;margin:3px 4px 0 0;background:#fff;font-size:12px;color:#1f2933}
+  .ob-pri{background:#1f2a37;color:#fff;border-color:#1f2a37}
+  .ob-tabs{border-bottom:1px solid #e2e8f0;margin-bottom:8px;display:flex;gap:12px;font-size:12px;color:#64748b}
+  .ob-tabs span{padding-bottom:4px}.ob-tabs .on{color:#1f2933;border-bottom:2px solid #1f2a37;font-weight:600}
+  .ob-steps{font-size:11px;color:#475569;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:6px;padding:6px;margin-bottom:6px}
+  .ob-steps div{margin-bottom:2px}
+  .ob-code{font:12px/1.5 Consolas,monospace;background:#fff;border:1px solid #e2e8f0;border-radius:6px;padding:8px;white-space:pre-wrap}
+  .ob-add{background:#dcfce7}.ob-del{background:#fee2e2}
+  .ob-link{color:#1e40af}
+  .ai-table{width:100%;border-collapse:collapse;font-size:13px}
+  .ai-table td,.ai-table th{border-bottom:1px solid rgba(127,127,127,.3);padding:6px 8px;text-align:left;vertical-align:top}
+</style>
+
+<h2>Wichtigste Seiten und die Rolle der KI</h2>
+<p class="subtitle">Alle Inhalte sind erfundene Beispiele. Schreib im Terminal, was fehlt, stört oder anders sein soll.</p>
+
+<div class="ob-wrap">
+
+  <div>
+    <p class="ob-title">1 · Projekt, Reiter Go-live</p>
+    <p class="ob-note">Beantwortet: Was geht als Nächstes live, und passt das zum Vault? Die KI erklärt Technik in Fachsprache.</p>
+    <div class="ob">
+      <div class="ob-nav"><b>Open Brain</b><div>Start</div><div>Änderungen</div><div class="on">Projekte</div><div>Vault</div><div>Befunde</div><div>Vorschläge</div></div>
+      <div class="ob-main">
+        <div class="ob-row"><h4>Shop Backend</h4><span class="ob-tag t-amb">MR nach prod offen: Go-live steht bevor</span></div>
+        <div class="ob-tabs"><span class="on">Go-live</span><span>Changelog</span><span>README</span><span>Doku</span><span>Befunde (3)</span></div>
+        <div class="ob-sec">Noch nicht live: 2 Einträge, 2 Befunde</div>
+        <div class="ob-box"><div class="ob-row"><b>Retourenfrist konfigurierbar, Standard 30 Tage</b><span class="ob-tag t-red">Widerspruch</span></div><div class="ob-mut">Changelog 2.14.0 · T. Lang · vor 2 Tagen</div><div style="margin-top:4px"><span class="ob-tag t-vio">KI</span> Für Kunden: Retouren sind künftig 30 statt 14 Tage möglich. <span class="ob-link">Befund ansehen</span></div></div>
+        <div class="ob-box"><div class="ob-row"><b>Neue Versandart Express</b><span class="ob-tag t-amb">im Vault nicht gefunden</span></div><div class="ob-mut">Changelog 2.14.0 · S. Yilmaz · gestern</div></div>
+        <div class="ob-sec">Doku-Stand</div>
+        <div class="ob-box ob-mut">README seit 34 Commits und 3 Monaten nicht geändert</div>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <p class="ob-title">2 · Befund im Detail, mit KI an der Seite</p>
+    <p class="ob-note">Beide Belege stehen nebeneinander. Die KI kennt den Befund, zeigt ihre Arbeitsschritte und kann einen Entwurf machen. Die Entscheidung trifft ein Mensch.</p>
+    <div class="ob">
+      <div class="ob-nav"><b>Open Brain</b><div>Start</div><div>Änderungen</div><div>Projekte</div><div>Vault</div><div class="on">Befunde</div><div>Vorschläge</div></div>
+      <div class="ob-main">
+        <div class="ob-row"><h4>Retourenfrist: Vault und Changelog widersprechen sich</h4><span class="ob-tag t-red">offen</span></div>
+        <div class="ob-mut" style="margin-bottom:7px">Änderung noch nicht live · KI-Befund, Zitate wörtlich geprüft</div>
+        <div class="ob-2">
+          <div class="ob-box"><b>Vault</b> <span class="ob-tag t-blu">main</span><div class="ob-quote">„Retouren sind innerhalb von 14 Tagen möglich.“</div><div class="ob-mut">fachlich/Retouren.md · a1f3c9 · vor 8 Monaten</div></div>
+          <div class="ob-box"><b>Shop Backend</b> <span class="ob-tag t-amb">main, nicht in prod</span><div class="ob-quote">„Standard-Retourenfrist auf 30 Tage erhöht.“</div><div class="ob-mut">CHANGELOG.md 2.14.0 · 7be210 · vor 2 Tagen</div></div>
+        </div>
+        <div><span class="ob-btn ob-pri">Vault-Vorschlag erstellen</span><span class="ob-btn">In Bearbeitung</span><span class="ob-btn">Akzeptieren (mit Begründung)</span></div>
+      </div>
+      <div class="ob-ai">
+        <b style="margin-bottom:6px">KI-Assistent</b>
+        <div class="ob-msg">Welche Seite stimmt, und was hängt daran?</div>
+        <div class="ob-steps"><div>✓ Befund und beide Quellen gelesen</div><div>✓ Gesucht: „Retoure, Frist, Widerruf“</div><div>✓ 3 Abschnitte verwendet</div></div>
+        <div class="ob-msg ob-ans">Die Quellen klären nicht, welche Frist gewollt ist. Der Changelog ist neuer. Auch die FAQ nennt 14 Tage.<span class="ob-cite">Retouren.md · FAQ-Kunden.md · CHANGELOG 2.14.0</span></div>
+        <div class="ob-input">Nachfragen oder „Entwurf erstellen“ …</div>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <p class="ob-title">3 · Vorschlag prüfen und einreichen</p>
+    <p class="ob-note">Die KI schreibt den Entwurf, du siehst genau, was sich ändert, und erst dein Klick erstellt Branch und MR. Freigegeben wird in GitLab.</p>
+    <div class="ob">
+      <div class="ob-nav"><b>Open Brain</b><div>Start</div><div>Änderungen</div><div>Projekte</div><div>Vault</div><div>Befunde</div><div class="on">Vorschläge</div></div>
+      <div class="ob-main">
+        <h4>Vorschlag: fachlich/Retouren.md</h4>
+        <div class="ob-mut" style="margin-bottom:6px">Ursprung: Befund Retourenfrist · KI-Entwurf, von dir bearbeitbar</div>
+        <div class="ob-code"><span class="ob-del">- Retouren sind innerhalb von 14 Tagen möglich.</span>
+<span class="ob-add">+ Retouren sind innerhalb von 30 Tagen möglich.</span>
+  Die Frist beginnt mit dem Erhalt der Ware.</div>
+        <div class="ob-box" style="margin-top:7px"><div class="ob-row"><span>✓ Kein Secret gefunden · ✓ Notiz seit Entwurf unverändert</span><span class="ob-mut">Ziel: main im Vault</span></div></div>
+        <span class="ob-btn ob-pri">Branch und MR erstellen</span><span class="ob-btn">Bearbeiten</span><span class="ob-btn">Verwerfen</span>
+        <div class="ob-sec">Offene Vorschläge im Vault</div>
+        <div class="ob-box"><div class="ob-row"><span>!42 Versandart Express ergänzen</span><span class="ob-tag t-amb">wartet auf Freigabe</span></div><div class="ob-mut">S. Yilmaz · Branch open-brain/syilmaz/express-4f2 · <span class="ob-link">in GitLab öffnen</span></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <p class="ob-title">4 · Vault-Notiz</p>
+    <p class="ob-note">Liest sich wie Obsidian im Browser, mit Backlinks, Tags und passenden Änderungen aus den Projekten.</p>
+    <div class="ob">
+      <div class="ob-nav"><b>Open Brain</b><div>Start</div><div>Änderungen</div><div>Projekte</div><div class="on">Vault</div><div>Befunde</div><div>Vorschläge</div></div>
+      <div style="width:130px;flex:none;background:#fff;border-right:1px solid #e2e8f0;padding:10px;font-size:12px;color:#475569"><b>Ordner</b><div style="margin-top:6px">▾ fachlich</div><div style="padding-left:10px;color:#1f2933;font-weight:600">Retouren</div><div style="padding-left:10px">Versand</div><div>▸ entscheidungen</div><div>▸ inbox</div></div>
+      <div class="ob-main">
+        <div class="ob-row"><h4>Retouren</h4><span class="ob-tag t-red">1 Befund</span></div>
+        <div class="ob-mut">zuletzt geändert vor 8 Monaten · M. Weber · a1f3c9 · #fachlich</div>
+        <p style="margin:8px 0">Retouren sind innerhalb von 14 Tagen möglich. Details zum Ablauf stehen unter <span class="ob-link">[[Versand]]</span> und <span class="ob-link">[[FAQ-Kunden]]</span>.</p>
+        <div class="ob-2"><div class="ob-box"><b>Verlinkt von</b><div class="ob-mut">FAQ-Kunden · Rückgabeprozess</div></div><div class="ob-box"><b>Passende Änderungen</b><div class="ob-mut">Shop Backend 2.14.0 <span class="ob-tag t-amb">noch nicht live</span></div></div></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<h3>So weit ist die KI eingebunden (mein Vorschlag)</h3>
+<table class="ai-table">
+  <tr><th>Rolle</th><th>Was sie tut</th><th>Wann</th><th>Wer entscheidet</th></tr>
+  <tr><td><b>Antworten</b></td><td>Fragen, Fehleranalyse, Brainstorming mit Quellen; kennt die aktuelle Seite</td><td>wenn jemand fragt</td><td>Mensch bewertet</td></tr>
+  <tr><td><b>Übersetzen</b></td><td>Erklärt Changelog-Einträge in Fachsprache, als „KI“ markiert</td><td>beim Öffnen, danach gespeichert</td><td>Original bleibt immer sichtbar</td></tr>
+  <tr><td><b>Prüfen</b></td><td>Sucht Drift und erstellt Befunde mit Belegen</td><td>automatisch nach Änderungen</td><td>Mensch bearbeitet den Befund</td></tr>
+  <tr><td><b>Entwerfen</b></td><td>Schreibt Entwürfe für Vault-Notizen</td><td>auf Anfrage</td><td>Mensch reicht ein, Mensch gibt in GitLab frei</td></tr>
+  <tr><td><b>Darf nie</b></td><td colspan="3">in Projekt-Repos schreiben, selbst pushen oder mergen, Befunde akzeptieren, Inhalte außerhalb der GitLab-Rechte der Person sehen</td></tr>
+</table>
