@@ -24,13 +24,16 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD setzen (kein Default in Produktion)}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?ENCRYPTION_KEY setzen (Base64 von 32 Byte)}
       PUBLIC_URL: https://${BRAIN_DOMAIN:?BRAIN_DOMAIN setzen, z. B. brain.example.com}
+      # Ohne Vertrauen in Caddy zählen alle Anmeldungen auf dessen Adresse und sperren sich gegenseitig aus.
+      # Die App hat hier keinen Host-Port; im Docker-Netz erreicht sie nur Caddy.
+      OPEN_BRAIN_TRUSTED_PROXIES: ${OPEN_BRAIN_TRUSTED_PROXIES:-172.16.0.0/12,192.168.0.0/16}
 
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
     depends_on:
       app:
-        condition: service_started
+        condition: service_healthy
     environment:
       BRAIN_DOMAIN: ${BRAIN_DOMAIN:?BRAIN_DOMAIN setzen, z. B. brain.example.com}
       ACME_EMAIL: ${ACME_EMAIL:-}
