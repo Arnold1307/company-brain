@@ -1,6 +1,7 @@
 package dev.openbrain.mcp.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
@@ -156,6 +157,13 @@ class McpServerServiceTest {
                 "jsonrpc", "2.0", "id", 11, "method", "tools/call",
                 "params", Map.of("name", McpToolRegistry.TOOL_RESOLVE_WIKI_REF, "arguments", Map.of("ref", "bad/ref"))));
         assertThat(fieldText(errResp, "result")).contains("Page not found", "isError=true");
+
+        when(wikiService.resolveGlobal(scope, "db/down", null, null))
+                .thenThrow(new IllegalStateException("select secret from doc"));
+        assertThatThrownBy(() -> call(Map.of(
+                "jsonrpc", "2.0", "id", 12, "method", "tools/call",
+                "params", Map.of("name", McpToolRegistry.TOOL_RESOLVE_WIKI_REF, "arguments", Map.of("ref", "db/down")))))
+                .isInstanceOf(IllegalStateException.class);
     }
 
     @Test

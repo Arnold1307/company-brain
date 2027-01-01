@@ -151,7 +151,8 @@ public class McpServerService {
         try {
             var resolved = wikiService.resolveGlobal(scope, ref, stringParam(args, "project"), stringParam(args, "since"));
             return ok(id, toolOk(resolved));
-        } catch (RuntimeException err) {
+        } catch (IllegalArgumentException err) {
+            // Only rejected references are explained; anything else becomes a generic 500 without internals.
             return ok(id, toolError(err.getMessage() == null ? "Invalid wiki reference." : err.getMessage()));
         }
     }

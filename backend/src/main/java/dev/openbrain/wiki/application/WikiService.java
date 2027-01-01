@@ -45,6 +45,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class WikiService {
     private static final SecretScanner SECRET_SCANNER = new SecretScanner();
+    private static final int TAR_NAME_BYTES = 100;
 
     private final WikiQueryPort wiki;
     private final WikiEventPort events;
@@ -356,7 +357,7 @@ public class WikiService {
         if (candidate == null || candidate.isBlank()) {
             throw new InvalidWikiRef("Project not found for reference: " + rawRef + ". Specify a project path or id.", 404);
         }
-        Optional<ProjectMatch> project = candidate.matches("^\\d+$")
+        Optional<ProjectMatch> project = candidate.matches("^\\d{1,18}$")
                 ? wiki.findReadableProjectById(scope, Long.parseLong(candidate))
                 : wiki.findReadableProjectByPath(scope, candidate);
         return resolveForProject(
@@ -463,10 +464,14 @@ public class WikiService {
                     md.append(renderSection(s));
                 }
                 byte[] data = md.toString().getBytes(StandardCharsets.UTF_8);
-                writeTarHeader(raw, entryName, data.length);
-                raw.write(data);
-                int pad = (512 - (data.length % 512)) % 512;
-                if (pad > 0) raw.write(new byte[pad]);
+                byte[] nameBytes = entryName.getBytes(StandardCharsets.UTF_8);
+                if (nameBytes.length > TAR_NAME_BYTES) {
+                    byte[] pax = paxPathRecord(nameBytes);
+                    writeTarHeader(raw, "PaxHeaders/path", pax.length, 'x');
+                    writePadded(raw, pax);
+                }
+                writeTarHeader(raw, entryName, data.length, '0');
+                writePadded(raw, data);
             }
             // Two 512-byte zero blocks mark end-of-archive.
             raw.write(new byte[1024]);
@@ -481,16 +486,33 @@ public class WikiService {
         }
     }
 
-    private static void writeTarHeader(ByteArrayOutputStream out, String name, int size) throws IOException {
+    private static void writePadded(ByteArrayOutputStream out, byte[] data) throws IOException {
+        out.write(data);
+        out.write(new byte[(512 - (data.length % 512)) % 512]);
+    }
+
+    /** The ustar name field holds 100 bytes; a longer path goes into a PAX record, whose length counts itself. */
+    private static byte[] paxPathRecord(byte[] name) {
+        int payload = " path=".length() + name.length + 1;
+        int length = payload + Integer.toString(payload).length();
+        length = payload + Integer.toString(length).length();
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        out.writeBytes((length + " path=").getBytes(StandardCharsets.UTF_8));
+        out.writeBytes(name);
+        out.write('\n');
+        return out.toByteArray();
+    }
+
+    private static void writeTarHeader(ByteArrayOutputStream out, String name, int size, char type) throws IOException {
         byte[] header = new byte[512];
-        putAscii(header, 0, 100, name);
+        putAscii(header, 0, TAR_NAME_BYTES, name);
         putOctal(header, 100, 8, 0644);
         putOctal(header, 108, 8, 0);
         putOctal(header, 116, 8, 0);
         putOctal(header, 124, 12, size);
         putOctal(header, 136, 12, 0);
         for (int i = 148; i < 156; i++) header[i] = ' ';
-        header[156] = '0';
+        header[156] = (byte) type;
         putAscii(header, 257, 6, "ustar");
         putAscii(header, 263, 2, "00");
         int sum = 0;

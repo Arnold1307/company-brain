@@ -351,7 +351,7 @@ public final class WikiRefRules {
         }
     }
 
-    public static final class InvalidWikiRef extends RuntimeException {
+    public static final class InvalidWikiRef extends IllegalArgumentException {
         private final int statusCode;
 
         public InvalidWikiRef(String message, int statusCode) {

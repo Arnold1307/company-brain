@@ -11,13 +11,17 @@ import static org.mockito.Mockito.when;
 import dev.openbrain.wiki.application.WikiService.LocalPageWriteInput;
 import dev.openbrain.wiki.application.port.WikiEventPort;
 import dev.openbrain.wiki.application.port.WikiQueryPort;
+import dev.openbrain.wiki.application.port.WikiQueryPort.DocFileEntry;
 import dev.openbrain.wiki.application.port.WikiQueryPort.SectionRow;
 import dev.openbrain.wiki.application.port.WikiQueryPort.StoredLocalPage;
 import dev.openbrain.wiki.domain.WikiRefRules.InvalidWikiRef;
 import dev.openbrain.wiki.domain.WikiRefRules.SpecRef;
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.zip.GZIPInputStream;
 import org.junit.jupiter.api.Test;
 
 class WikiServiceTest {
@@ -25,6 +29,25 @@ class WikiServiceTest {
     private static final String SHA_1 = "1111111111111111111111111111111111111111";
     private static final String SHA_2 = "2222222222222222222222222222222222222222";
     private static final SpecRef SPEC = new SpecRef("SPEC-GP-PASSWD", "1", "sha256:" + "a".repeat(64));
+
+    @Test
+    void archiveKeepsPathsBeyondTheTarNameField() throws Exception {
+        String path = "wiki/" + "abschnitt/".repeat(12) + "seite.md";
+        byte[] archive = WikiService.toDeterministicTarGz(
+                List.of(new DocFileEntry(path, "Seite", List.of(new SectionRow(List.of(), "", "Inhalt")))));
+
+        byte[] tar;
+        try (GZIPInputStream gzip = new GZIPInputStream(new ByteArrayInputStream(archive))) {
+            tar = gzip.readAllBytes();
+        }
+        // First a PAX header ('x') with the full path and its own length, then the regular file.
+        String record = (path.length() + 10) + " path=" + path + "\n";
+        assertThat(record).hasSize(path.length() + 10);
+        assertThat((char) tar[156]).isEqualTo('x');
+        assertThat(new String(tar, 512, record.length(), StandardCharsets.UTF_8)).isEqualTo(record);
+        assertThat((char) tar[1024 + 156]).isEqualTo('0');
+        assertThat(new String(tar, 1536, 6, StandardCharsets.UTF_8)).isEqualTo("Inhalt");
+    }
 
     @Test
     void rejectsMissingOrWrongServiceToken() {
