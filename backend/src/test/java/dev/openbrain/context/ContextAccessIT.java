@@ -6,17 +6,20 @@ import dev.openbrain.PostgresTestBase;
 import dev.openbrain.context.application.CircleService;
 import dev.openbrain.context.application.CircleView;
 import dev.openbrain.context.application.UploadService;
+import dev.openbrain.context.domain.UploadRules;
 import dev.openbrain.identity.UserId;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.servlet.autoconfigure.MultipartProperties;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 class ContextAccessIT extends PostgresTestBase {
     @Autowired CircleService circles;
     @Autowired UploadService uploads;
     @Autowired JdbcTemplate jdbc;
+    @Autowired MultipartProperties multipart;
     private UserId owner;
     private UserId other;
 
@@ -68,6 +71,11 @@ class ContextAccessIT extends PostgresTestBase {
                 .extracting(dev.openbrain.context.application.port.UploadRepository.UploadSearchHit::uploadId)
                 .containsExactly(id);
         assertThat(uploads.search(other, "Quartalsbericht")).isEmpty();
+    }
+
+    @Test void serverAcceptsUploadsUpToTheDocumentedLimit() {
+        assertThat(multipart.getMaxFileSize().toBytes()).isEqualTo(UploadRules.MAX_BYTES);
+        assertThat(multipart.getMaxRequestSize().toBytes()).isGreaterThan(UploadRules.MAX_BYTES);
     }
 
     private UserId user(String email) {
