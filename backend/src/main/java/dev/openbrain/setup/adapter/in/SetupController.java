@@ -5,6 +5,7 @@ import dev.openbrain.catalog.StoredSource;
 import dev.openbrain.catalog.application.SaveSources;
 import dev.openbrain.identity.CurrentUser;
 import dev.openbrain.identity.Role;
+import dev.openbrain.platform.web.ClientAddress;
 import dev.openbrain.settings.Setting;
 import dev.openbrain.setup.SetupState;
 import dev.openbrain.setup.application.CompleteSetup;
@@ -56,6 +57,7 @@ class SetupController {
     private final ListGitLabProjects gitLabProjects;
     private final ProbeAi probeAi;
     private final Clock clock;
+    private final ClientAddress clientAddress;
     private final SecurityContextRepository contexts = new HttpSessionSecurityContextRepository();
 
     SetupController(
@@ -63,12 +65,14 @@ class SetupController {
             CompleteSetup completeSetup,
             ListGitLabProjects gitLabProjects,
             ProbeAi probeAi,
-            Clock clock) {
+            Clock clock,
+            ClientAddress clientAddress) {
         this.setupState = setupState;
         this.completeSetup = completeSetup;
         this.gitLabProjects = gitLabProjects;
         this.probeAi = probeAi;
         this.clock = clock;
+        this.clientAddress = clientAddress;
     }
 
     record SetupStatusJson(
@@ -165,7 +169,7 @@ class SetupController {
             HttpServletRequest request,
             HttpServletResponse response) {
         CurrentUser admin = completeSetup.createAdmin(
-                codeHeader, request.getRemoteAddr(), body.email(), body.name(), body.password());
+                codeHeader, clientAddress.of(request), body.email(), body.name(), body.password());
         startSession(admin, request, response);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(new AdminCreatedJson(admin.id().value(), admin.email(), admin.name(), admin.role().name()));
@@ -176,7 +180,7 @@ class SetupController {
             @RequestHeader(name = SETUP_CODE_HEADER, required = false) @Nullable String codeHeader,
             @RequestBody GitLabSetupRequest body,
             HttpServletRequest request) {
-        completeSetup.verifyCodeOrAdmin(codeHeader, currentUser(request), request.getRemoteAddr());
+        completeSetup.verifyCodeOrAdmin(codeHeader, currentUser(request), clientAddress.of(request));
         return GitLabCheckedJson.of(gitLabProjects.verifyAndSave(body.url(), body.pat()));
     }
 
@@ -191,7 +195,7 @@ class SetupController {
             @RequestParam(name = "search", defaultValue = "") String search,
             @RequestParam(name = "page", defaultValue = "1") int page,
             HttpServletRequest request) {
-        completeSetup.verifyCodeOrAdmin(codeHeader, currentUser(request), request.getRemoteAddr());
+        completeSetup.verifyCodeOrAdmin(codeHeader, currentUser(request), clientAddress.of(request));
         return gitLabProjects.listProjects(search, page);
     }
 
@@ -200,7 +204,7 @@ class SetupController {
             @RequestHeader(name = SETUP_CODE_HEADER, required = false) @Nullable String codeHeader,
             @RequestBody SaveSourcesRequest body,
             HttpServletRequest request) {
-        completeSetup.verifyCodeOrAdmin(codeHeader, currentUser(request), request.getRemoteAddr());
+        completeSetup.verifyCodeOrAdmin(codeHeader, currentUser(request), clientAddress.of(request));
         saveSourcesInternal(body);
         return ResponseEntity.noContent().build();
     }
@@ -211,7 +215,7 @@ class SetupController {
             @RequestHeader(name = AI_KEY_HEADER, required = false) @Nullable String aiKeyHeader,
             @RequestParam(name = "baseUrl", defaultValue = "") String baseUrl,
             HttpServletRequest request) {
-        completeSetup.verifyCodeOrAdmin(codeHeader, currentUser(request), request.getRemoteAddr());
+        completeSetup.verifyCodeOrAdmin(codeHeader, currentUser(request), clientAddress.of(request));
         return new AiModelsJson(probeAi.models(baseUrl, aiKeyHeader));
     }
 
@@ -220,7 +224,7 @@ class SetupController {
             @RequestHeader(name = SETUP_CODE_HEADER, required = false) @Nullable String codeHeader,
             @RequestBody AiSetupRequest body,
             HttpServletRequest request) {
-        completeSetup.verifyCodeOrAdmin(codeHeader, currentUser(request), request.getRemoteAddr());
+        completeSetup.verifyCodeOrAdmin(codeHeader, currentUser(request), clientAddress.of(request));
         return probeAi.verifyAndSave(body.baseUrl(), body.apiKey(), body.chatModel(), body.embeddingModel());
     }
 

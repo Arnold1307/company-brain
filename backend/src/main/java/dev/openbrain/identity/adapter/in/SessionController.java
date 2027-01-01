@@ -7,6 +7,7 @@ import dev.openbrain.identity.application.ShowGitLabConnection;
 import dev.openbrain.identity.application.SignIn;
 import dev.openbrain.identity.application.SignOut;
 import dev.openbrain.identity.application.UpdateOnboarding;
+import dev.openbrain.platform.web.ClientAddress;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -15,7 +16,6 @@ import jakarta.validation.constraints.NotNull;
 import java.time.Clock;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -52,13 +52,13 @@ class SessionController {
             ShowGitLabConnection gitlab,
             UpdateOnboarding onboarding,
             Clock clock,
-            @Value("${open-brain.server.trusted-proxies:}") List<String> trustedProxies) {
+            ClientAddress clientAddress) {
         this.signIn = signIn;
         this.signOut = signOut;
         this.gitlab = gitlab;
         this.onboarding = onboarding;
         this.clock = clock;
-        this.clientAddress = new ClientAddress(trustedProxies);
+        this.clientAddress = clientAddress;
     }
 
     record SignInRequest(@NotNull String email, @NotNull String password) {
