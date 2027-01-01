@@ -149,12 +149,13 @@ class AgentJdbcRepository implements AgentRepository {
     @Override
     public Optional<PendingRun> findRun(long executionId) {
         return jdbc.query("""
-                select e.id, e.agent_id, a.owner_id, e.status, e.input, a.steps::text as steps
+                select e.id, e.agent_id, a.owner_id, e.status, e.input, a.steps::text as steps,
+                    a.max_runtime_min
                 from agent_execution e join agent_definition a on a.id = e.agent_id
                 where e.id = ?
                 """, (rs, n) -> new PendingRun(rs.getLong("id"), rs.getLong("agent_id"),
                 new UserId(rs.getLong("owner_id")), rs.getString("status"), rs.getString("input"),
-                steps(rs.getString("steps"))), executionId).stream().findFirst();
+                steps(rs.getString("steps")), rs.getInt("max_runtime_min")), executionId).stream().findFirst();
     }
 
     @Override

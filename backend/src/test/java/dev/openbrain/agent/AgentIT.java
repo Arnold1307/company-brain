@@ -6,23 +6,29 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import dev.openbrain.PostgresTestBase;
 import dev.openbrain.agent.application.AgentService;
 import dev.openbrain.agent.application.RunAgentExecution;
+import dev.openbrain.agent.application.port.AgentRepository;
 import dev.openbrain.agent.domain.AgentRules;
 import dev.openbrain.agent.domain.AgentStep;
 import dev.openbrain.assistant.application.AnswerResult;
 import dev.openbrain.assistant.application.AskQuestion;
 import dev.openbrain.assistant.application.ChatId;
 import dev.openbrain.assistant.application.PageRef;
+import dev.openbrain.assistant.application.port.ChatRepository;
 import dev.openbrain.assistant.domain.Mode;
 import dev.openbrain.catalog.SourceId;
 import dev.openbrain.identity.AccessScope;
 import dev.openbrain.identity.AccessScopeResolver;
 import dev.openbrain.identity.CurrentUser;
+import dev.openbrain.identity.GitLabConnectionRequired;
 import dev.openbrain.identity.UserId;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.List;
@@ -32,11 +38,15 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import tools.jackson.databind.json.JsonMapper;
 
 /** An agent answers only from the sources its owner may read; other people see and start nothing of it. */
 class AgentIT extends PostgresTestBase {
     @Autowired AgentService agents;
     @Autowired RunAgentExecution runs;
+    @Autowired AgentRepository repository;
+    @Autowired ChatRepository chats;
+    @Autowired JsonMapper json;
     @Autowired JdbcTemplate jdbc;
     @MockitoBean AskQuestion ask;
     @MockitoBean AccessScopeResolver scopes;
@@ -86,6 +96,55 @@ class AgentIT extends PostgresTestBase {
         var run = agents.executions(id, owner).orElseThrow().get(0);
         assertThat(run.status()).isEqualTo("FAILED");
         assertThat(run.error()).isEqualTo("Lauf fehlgeschlagen (IllegalStateException)");
+    }
+
+    @Test void missingGitLabConnectionEndsRunAsFailedInsteadOfRunningForever() {
+        when(scopes.resolve(owner)).thenThrow(new GitLabConnectionRequired());
+        long id = simpleAgent();
+        long execution = agents.trigger(id, owner, null, "MANUAL").orElseThrow();
+
+        runs.run(execution);
+
+        var run = agents.executions(id, owner).orElseThrow().get(0);
+        assertThat(run.status()).isEqualTo("FAILED");
+        assertThat(run.error()).isEqualTo("Lauf fehlgeschlagen (GitLabConnectionRequired)");
+    }
+
+    @Test void runCutOffByARestartEndsAsFailedAndAsksNothingAgain() {
+        long id = simpleAgent();
+        long execution = agents.trigger(id, owner, null, "MANUAL").orElseThrow();
+        jdbc.update("update agent_execution set status = 'RUNNING' where id = ?", execution);
+
+        runs.run(execution);
+
+        var run = agents.executions(id, owner).orElseThrow().get(0);
+        assertThat(run.status()).isEqualTo("FAILED");
+        assertThat(run.error()).contains("Neustart");
+        assertThat(run.completedAt()).isNotNull();
+        verifyNoInteractions(ask);
+    }
+
+    @Test void runtimeLimitStopsBeforeTheNextStep() {
+        Instant start = Instant.parse("2026-12-01T10:00:00Z");
+        Clock clock = mock(Clock.class);
+        when(clock.instant()).thenReturn(start, start, start.plusSeconds(61));
+        when(ask.answer(any(CurrentUser.class), any(AccessScope.class), any(ChatId.class), any(String.class),
+                any(String.class), any(), any(PageRef.class), any())).thenReturn(new AnswerResult("Erste", List.of()));
+        long id = agents.create(owner, "Lang", null, "MANUAL", null,
+                List.of(new AgentStep("ASK", "Eins", "FRAGE", List.of()), new AgentStep("ASK", "Zwei", "FRAGE", List.of())), 1);
+        long execution = agents.trigger(id, owner, null, "MANUAL").orElseThrow();
+
+        new RunAgentExecution(repository, scopes, chats, ask, json, clock).run(execution);
+
+        var run = agents.executions(id, owner).orElseThrow().get(0);
+        assertThat(run.status()).isEqualTo("FAILED");
+        assertThat(run.output()).isEqualTo("Erste");
+        assertThat(run.error()).isEqualTo("Laufzeitgrenze von 1 Minuten erreicht");
+    }
+
+    private long simpleAgent() {
+        return agents.create(owner, "Test", null, "MANUAL", null,
+                List.of(new AgentStep("ASK", "Frage", "FRAGE", List.of())), null);
     }
 
     @Test void otherPeopleSeeAndStartNothing() {
