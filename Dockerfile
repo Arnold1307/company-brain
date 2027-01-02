@@ -8,6 +8,7 @@ RUN npm run build
 FROM maven:3.10.2-eclipse-temurin-27 AS backend
 WORKDIR /build
 COPY backend/pom.xml ./
+COPY backend/libs ./libs
 RUN mvn -B -q dependency:go-offline
 COPY backend/ ./
 COPY --from=frontend /build/dist ./src/main/resources/static
