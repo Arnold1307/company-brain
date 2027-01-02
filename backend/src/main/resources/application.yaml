@@ -21,6 +21,11 @@ spring:
     password: ${DB_PASSWORD:${OPEN_BRAIN_DB_PASSWORD:openbrain}}
   flyway:
     enabled: true
+  servlet:
+    multipart:
+      # Same limit as UploadRules.MAX_BYTES; Spring's default of 1 MB would refuse larger files first.
+      max-file-size: 10MB
+      max-request-size: 11MB
   session:
     # idle limit of the session store; the 7-day absolute limit is enforced by the identity module
     timeout: 12h
@@ -38,8 +43,8 @@ open-brain:
     # SearXNG base URL for optional web search in the chat; empty disables it
     searxng-url: ${SEARXNG_URL:}
   server:
-    # comma-separated addresses of reverse proxies whose X-Forwarded-For is believed (exact match, no ranges).
-    # Empty: X-Forwarded-For is ignored and the TCP peer counts for the per-address sign-in limit.
+    # comma-separated addresses or CIDR ranges of reverse proxies whose X-Forwarded-For is believed.
+    # Empty: X-Forwarded-For is ignored and the TCP peer counts for the per-address limits of sign-in and setup.
     trusted-proxies: ${OPEN_BRAIN_TRUSTED_PROXIES:}
   service-token: ${COMPANY_BRAIN_SERVICE_TOKEN:${OPEN_BRAIN_SERVICE_TOKEN:}}
   docgen:

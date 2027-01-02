@@ -16,8 +16,19 @@ public final class SecretScanner {
     private static final List<Rule> RULES = List.of(
             new Rule("private-key", Pattern.compile(
                     "-----BEGIN [A-Z ]*PRIVATE KEY-----[\\s\\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)")),
-            new Rule("gitlab-pat", Pattern.compile("glpat-[A-Za-z0-9_-]{20,}")),
-            new Rule("aws-access-key", Pattern.compile("\\bAKIA[0-9A-Z]{16}\\b")),
+            // the optional tail is the routable format: <payload>.<2 chars>.<9 chars>
+            new Rule("gitlab-pat", Pattern.compile("glpat-[A-Za-z0-9_-]{20,}(?:\\.[0-9a-z]{2}\\.[0-9a-z]{9})?")),
+            new Rule("gitlab-token", Pattern.compile(
+                    "\\bgl(?:dt|rt|cbt|ptt|ft|soat|agent|oas|imt)-[A-Za-z0-9_-]{20,}(?:\\.[0-9a-z]{2}\\.[0-9a-z]{9})?")),
+            new Rule("github-token", Pattern.compile(
+                    "\\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,})")),
+            new Rule("ai-api-key", Pattern.compile(
+                    "\\bsk-(?:(?:ant|or|proj|svcacct|admin)-[A-Za-z0-9_-]{20,}|[A-Za-z0-9]{32,})")),
+            new Rule("google-api-key", Pattern.compile("\\bAIza[0-9A-Za-z_-]{35}")),
+            new Rule("slack-token", Pattern.compile("\\bxox[abeoprs]-[A-Za-z0-9-]{10,}")),
+            new Rule("jwt", Pattern.compile(
+                    "\\beyJ[A-Za-z0-9_-]{10,}\\.eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}")),
+            new Rule("aws-access-key", Pattern.compile("\\b(?:AKIA|ASIA)[0-9A-Z]{16}\\b")),
             new Rule("bearer-token", Pattern.compile("(?i)\\bBearer\\s+[A-Za-z0-9._~+/=-]{16,}")));
 
     public List<SecretHit> scan(String text) {

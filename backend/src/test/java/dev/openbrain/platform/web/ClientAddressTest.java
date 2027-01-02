@@ -1,6 +1,7 @@
-package dev.openbrain.identity.adapter.in;
+package dev.openbrain.platform.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -31,6 +32,26 @@ class ClientAddressTest {
 
         // the client may prepend anything; only what the trusted proxies appended counts
         assertThat(address.of(from("10.0.0.1", "1.1.1.1, 203.0.113.9, 10.0.0.5"))).isEqualTo("203.0.113.9");
+    }
+
+    @Test
+    void trustedRangesCoverAProxyWithAChangingAddress() {
+        var address = new ClientAddress(List.of("172.16.0.0/12", "fd00::/8"));
+
+        assertThat(address.of(from("172.20.0.3", "203.0.113.9"))).isEqualTo("203.0.113.9");
+        assertThat(address.of(from("fd12::3", "203.0.113.9"))).isEqualTo("203.0.113.9");
+        assertThat(address.of(from("172.32.0.3", "203.0.113.9"))).isEqualTo("172.32.0.3");
+    }
+
+    @Test
+    void hopThatIsNoAddressIsNotTrusted() {
+        assertThat(new ClientAddress(List.of("10.0.0.1")).of(from("10.0.0.1", "203.0.113.9, unknown")))
+                .isEqualTo("unknown");
+    }
+
+    @Test
+    void invalidProxyEntryIsRefused() {
+        assertThatThrownBy(() -> new ClientAddress(List.of("10.0.0.0/99"))).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

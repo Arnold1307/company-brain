@@ -13,6 +13,11 @@
         Permissions-Policy "camera=(), microphone=(), geolocation=()"
     }
 
+    # Größter zulässiger Body ist ein Upload mit 10 MB; die Webhooks lesen ihn vor der Signaturprüfung ganz ein.
+    request_body {
+        max_size 12MB
+    }
+
     @blocked_actuator {
         path /actuator/*
         not path /actuator/health /actuator/health/*

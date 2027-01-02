@@ -21,7 +21,7 @@ public interface AgentRepository {
 
     /** A run as the worker needs it: the agent's owner and steps, and the execution's current status. */
     record PendingRun(long executionId, long agentId, UserId owner, String status, @Nullable String input,
-            List<AgentStep> steps) {}
+            List<AgentStep> steps, int maxRuntimeMin) {}
 
     record CreatedAgent(long id, @Nullable String webhookToken, @Nullable String webhookSecret) {}
 

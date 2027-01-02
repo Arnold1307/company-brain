@@ -35,11 +35,14 @@ services:
       AI_API_KEY: ${AI_API_KEY:-}
       AI_CHAT_MODEL: ${AI_CHAT_MODEL:-}
       AI_EMBEDDING_MODEL: ${AI_EMBEDDING_MODEL:-}
+      AI_EMBEDDING_DIMENSIONS: ${AI_EMBEDDING_DIMENSIONS:-}
       OPEN_BRAIN_AI_GATEWAY_TOKEN: ${OPEN_BRAIN_AI_GATEWAY_TOKEN:-}
       OPEN_BRAIN_AI_GATEWAY_TENANT_ID: ${OPEN_BRAIN_AI_GATEWAY_TENANT_ID:-}
       OPEN_BRAIN_AI_GATEWAY_ALIAS: ${OPEN_BRAIN_AI_GATEWAY_ALIAS:-standard}
       OPEN_BRAIN_AI_DATA_CLASS: ${OPEN_BRAIN_AI_DATA_CLASS:-vertraulich}
       PUBLIC_URL: ${PUBLIC_URL:-}
+      OPEN_BRAIN_TRUSTED_PROXIES: ${OPEN_BRAIN_TRUSTED_PROXIES:-}
+      DOCGEN_DAILY_FILE_LIMIT: ${DOCGEN_DAILY_FILE_LIMIT:-2000}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
       SEARXNG_URL: ${SEARXNG_URL:-}
       COMPANY_BRAIN_SERVICE_TOKEN: ${COMPANY_BRAIN_SERVICE_TOKEN:-}
@@ -56,6 +59,12 @@ services:
     ports:
       # Im SDLC-Workspace mit OPEN_BRAIN_HTTP_PORT=8083 starten (Prometheus/Probe in sdlc-plattform).
       - "127.0.0.1:${OPEN_BRAIN_HTTP_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8080/actuator/health/readiness"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
 
   demo-gitlab:
     profiles: ["local-demo"]
